@@ -55,11 +55,17 @@ public final class FarProjection {
     /** Sets the sampler input for one terrain worker while its writes use local coordinates. */
     public static <T> T withGenerationOrigin(int localBlockX, int localBlockZ, long blockX, long blockZ,
             Supplier<T> task) {
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.origin("long", localBlockX, localBlockZ, blockX, blockZ);
+        }
         return withGenerationOrigin(localBlockX, localBlockZ, BigInteger.valueOf(blockX), BigInteger.valueOf(blockZ), task);
     }
 
     public static <T> T withGenerationOrigin(int localBlockX, int localBlockZ, BigInteger blockX, BigInteger blockZ,
             Supplier<T> task) {
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.origin("BigInteger", localBlockX, localBlockZ, blockX, blockZ);
+        }
         GenerationOrigin previous = GENERATION_ORIGIN.get();
         GENERATION_ORIGIN.set(new GenerationOrigin(localBlockX, localBlockZ, blockX, blockZ, false));
         try {
@@ -74,12 +80,25 @@ public final class FarProjection {
     }
 
     public static <T> T withGenerationFrame(FrameCoordinates frame, ChunkPos local, Supplier<T> task) {
+        return withGenerationFrame(frame, local, task, false);
+    }
+
+    public static <T> T withGenerationFrame(FrameCoordinates frame, ChunkPos local, Supplier<T> task,
+            boolean probeTerrain) {
         if (frame.sectionOrigin().x().signum() == 0 && frame.sectionOrigin().z().signum() == 0) {
             return task.get();
         }
-        return withGenerationOrigin(local.getMinBlockX(), local.getMinBlockZ(),
-                frame.absoluteChunkX(local.x()).shiftLeft(SectionPos.SECTION_BITS),
-                frame.absoluteChunkZ(local.z()).shiftLeft(SectionPos.SECTION_BITS), task);
+        BigInteger chunkX = frame.absoluteChunkX(local.x());
+        BigInteger chunkZ = frame.absoluteChunkZ(local.z());
+        BigInteger x = chunkX.shiftLeft(SectionPos.SECTION_BITS);
+        BigInteger z = chunkZ.shiftLeft(SectionPos.SECTION_BITS);
+        int localX = local.getMinBlockX();
+        int localZ = local.getMinBlockZ();
+        if (probeTerrain) {
+            return GenerationCoordinateProbe.terrain(chunkX, chunkZ, localX, localZ, x, z,
+                    () -> withGenerationOrigin(localX, localZ, x, z, task));
+        }
+        return withGenerationOrigin(localX, localZ, x, z, task);
     }
 
     /** Scope for ShiftB, whose noise coordinates are (world Z, world X, 0). */
@@ -114,8 +133,13 @@ public final class FarProjection {
             return (double) v;
         }
         // Keep the relative offset in the density stack's wrapped int domain.
-        return origin.shiftBAxes() ? samplerCoordinate(origin.blockZ(), v - origin.localBlockZ())
-                : samplerCoordinate(origin.blockX(), v - origin.localBlockX());
+        BigInteger base = origin.shiftBAxes() ? origin.blockZ() : origin.blockX();
+        int offset = v - (origin.shiftBAxes() ? origin.localBlockZ() : origin.localBlockX());
+        double value = samplerCoordinate(base, offset);
+        return GenerationCoordinateProbe.ENABLED
+                ? GenerationCoordinateProbe.projection(origin.shiftBAxes() ? "X(ShiftB/world Z)" : "X",
+                        v, base, offset, value)
+                : value;
     }
 
     /** Y is a horizontal coordinate only inside the permuted ShiftB volume. */
@@ -130,7 +154,10 @@ public final class FarProjection {
         if (origin == null || origin.shiftBAxes()) {
             return (double) v;
         }
-        return samplerCoordinate(origin.blockZ(), v - origin.localBlockZ());
+        int offset = v - origin.localBlockZ();
+        double value = samplerCoordinate(origin.blockZ(), offset);
+        return GenerationCoordinateProbe.ENABLED
+                ? GenerationCoordinateProbe.projection("Z", v, origin.blockZ(), offset, value) : value;
     }
 
     /** Absolute low words for vanilla's packed point-sample cache. */

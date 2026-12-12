@@ -2,6 +2,7 @@ package com.farlands.g1.mixin;
 
 import com.farlands.g1.runtime.FarRandom;
 import com.farlands.g1.util.FarProjection;
+import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.util.WideIdentity;
 import com.farlands.g1.window.FrameCoordinates;
 import com.farlands.g1.window.LocalGenerationBounds;
@@ -64,6 +65,6 @@ public abstract class NoiseBasedChunkGeneratorWideOriginMixin {
 
         FarProjection.countTestgenInterpolation();
         return CompletableFuture.supplyAsync(() -> FarRandom.inFrame(frame,
-                () -> FarProjection.withGenerationFrame(frame, local, task)), executor);
+                () -> FarProjection.withGenerationFrame(frame, local, task, GenerationCoordinateProbe.ENABLED)), executor);
     }
 }

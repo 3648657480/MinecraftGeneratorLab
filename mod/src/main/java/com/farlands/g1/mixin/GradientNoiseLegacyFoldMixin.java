@@ -1,6 +1,7 @@
 package com.farlands.g1.mixin;
 
 import com.farlands.g1.util.FarConfig;
+import com.farlands.g1.util.GenerationCoordinateProbe;
 import net.minecraft.world.level.levelgen.synth.GradientNoise;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -33,12 +34,22 @@ public class GradientNoiseLegacyFoldMixin {
         // 26.2's PerlinNoise.wrap: x - Mth.lfloor(x / 2^25 + 0.5) * 2^25.
         // (long) Math.floor == Mth.lfloor for every value incl. saturation.
         double out = x - ((long) Math.floor(x / 3.3554432E7 + 0.5)) * 3.3554432E7;
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.fold("aligned", x, out);
+        }
         if (Boolean.getBoolean("farlands.diag.fold") && Math.abs(x) >= 1.6777216E7
             && farlands$foldCalls.incrementAndGet() <= 3000) {
             System.out.println("[FarFold] " + x + " -> " + out);
             System.out.flush();
         }
         cir.setReturnValue(out);
+    }
+
+    @Inject(method = "wrap", at = @At("RETURN"))
+    private static void farlands$probeFold(double x, CallbackInfoReturnable<Double> cir) {
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.fold("engine", x, cir.getReturnValueD());
+        }
     }
 
     @Unique

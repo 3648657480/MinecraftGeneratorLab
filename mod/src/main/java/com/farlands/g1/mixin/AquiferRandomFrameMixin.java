@@ -4,6 +4,7 @@ import com.farlands.g1.runtime.FarRandom;
 import com.farlands.g1.runtime.VanillaBlockPosKey;
 import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.FarProjection;
+import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.util.WideChunkKeys;
 import com.farlands.g1.window.FrameCoordinates;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -13,13 +14,24 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(targets = "net.minecraft.world.level.levelgen.Aquifer$NoiseBasedAquifer")
 abstract class AquiferRandomFrameMixin {
+    @Inject(method = "computeSubstance", at = @At("RETURN"))
+    private void farlands$traceFinalDensity(int x, int y, int z, double density,
+            CallbackInfoReturnable<BlockState> cir) {
+        if (GenerationCoordinateProbe.ENABLED && !Double.isFinite(density)) {
+            GenerationCoordinateProbe.aquiferDensity(x, y, z, density, cir.getReturnValue());
+        }
+    }
+
     @Redirect(method = "computeSubstance", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/core/BlockPos;asLong(III)J"))
     private long farlands$packCenter(int x, int y, int z) {
@@ -30,7 +42,12 @@ abstract class AquiferRandomFrameMixin {
         }
         int absoluteX = x + farlands$blockOriginX();
         int absoluteZ = z + farlands$blockOriginZ();
-        return VanillaBlockPosKey.pack(absoluteX, y, absoluteZ);
+        long key = VanillaBlockPosKey.pack(absoluteX, y, absoluteZ);
+        if (GenerationCoordinateProbe.active()) {
+            GenerationCoordinateProbe.aquifer(FarProjection.samplerBlockX(x), absoluteX, VanillaBlockPosKey.x(key),
+                    FarProjection.samplerBlockZ(z), absoluteZ, VanillaBlockPosKey.z(key));
+        }
+        return key;
     }
 
     // Vanilla subtracts the absolute query from the decoded center using int arithmetic.

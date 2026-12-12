@@ -5,6 +5,16 @@
 
 更新：2026-12-12
 
+## K0 ～ 26.3 绝对坐标与密度诊断
+
+- **closed**。起点 `7a1f87b`，V5 已关闭。原本地 TASK 已逐字节归档。诊断入口为默认关闭的 `-Dfarlands.gen.coordProbe=true`，配合非零帧的单目标 `testgen.grid=1`。固定 26.3 identity fork、种子 1729、普通主世界、结构和并行关闭、视距与模拟距离 4、`terrain.mode=vanilla`、基线 `terrain.cacheKeys=vanilla`。每次新世界，目标 FULL 含所需邻块。远域试次均 flush、停服，记录标记 `testgen-grid-v4` 和 `CoordProbe k0-v1`。
+- K0.01–02 请求绝对区块 `BigInteger (113047773059701280866304,0)`，绝对方块 `BigInteger (1808764368955220493860864,0)`；`withGenerationOrigin` 收到同一对绝对 BigInteger 和局部 int `(0,0)`。fork `PerlinNoise.addToVolume` 的补丁入口收局部 int `(0,0)`，投影输出 double `(1.8087643689552205E24,0.0)`，raw bits `(0x44f7f05501b506d5,0x0000000000000000)`。首个边缘采样局部 `(-16,-16)` 对应 `(k0−16,-16)`，X 按 2^28 ULP 正确舍入到同一个 double。主噪声折叠前没有绝对地址的 long/int 窄化。[vanilla 原日志](../build/k0/release-vanilla/console.log) · [aligned 原日志](../build/k0/release-aligned/console.log)
+- K0.02 缩放后输入 `3.0948500982134514E26`（`0x4570000000000001`）在 fork 的 `GradientNoise.java:76` 走 26.3 double 折叠，输出 `0.0`。在 `GradientNoiseLegacyFoldMixin.java:35`，商取整 double `9223372036854777856` 转 long 饱和到 `9223372036854775807`，折叠输出 `68719476736`（`0x4230000000000000`）。这是两模式首次数值分歧。
+- K0.03 `aligned` 下，fork 的 `SmearedPerlinNoise.java:92–96` 折叠后 X 加偏移为 `68719476854.0782`（`0x4230000000761405`），`MthFloorMixin.java:11` 实测 `floor(double) → long 68719476854 → int 118`。随后 `double → float` 的相对坐标为 `6.871948E10`，`Mth.smoothstep(float)` 输出 `+Infinity`，`SmearedPerlinNoise.java:156` 写入 `DensityBuffer` 的值为 `NaN`。最终 `computeSubstance` 在局部 `(0,255,0)` 收到 `double NaN`，返回空气。含水层兼容支路 `AquiferRandomFrameMixin.java:43–49,99–101` 另有 `BigInteger (1808764368955220493860853,-14) → 低位 int (1342177269,-14) → 26 位水平键解码 (-11,-14)`。只改 `terrain.cacheKeys=wide` 会改变地下方块，水面仍是 Y=62。
+- K0.03 `vanilla` 和 `aligned` 在目标区块的 256 列最高非空气均为 Y=62 的水，X/Z 各 240 对相邻列的顶面高差均为 0。vanilla 最高非液体 Y=55/56/57/58 各 48/99/104/5 列，aligned 在 Y=-64..319 内没有非液体方块。单独把 Z 改为 k0 复核历史对角线时，26.3 aligned 仍为 Y=62 ×256。G1 §8.3 的 Y=251–252 来自 26.2 对角线机测，§8.4 可见墙记录在 X=1808764368955220359643137。诊断构建与对应折叠基线的方块状态一致。[地形统计](../build/k0/terrain-release.json) · [G1 记录](EXPERIMENTS.md)
+- K0.04 探针关闭的近域 `(3,-2)` 解压 NBT 与 V3 基线逐字节一致（30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`）；k0 aligned 两帧原点 X 相差一节，98,304 个方块状态逐格相同。JDK 25 离线 `:mod:build :patcher-cli:build` 通过，含 `frameCoordinateCheck`。重打 fork 后 32,876 个文件项内容逐一相同。mod 已覆盖安装，构建件、运行件和安装件 SHA-256 为 `bca5514b48bcc2982a95059772b8271e30c0a4ea290f1f678864c3bc1680a069`；配套已安装 fork 为 `9ba9fda02ed8c74b6563047cd5c4d5bdf6719d9aae8447be5580e1894cf2986e`。原 mod 已备份为 `.jar.before-k0-7a1f87b`。[近域](../build/k0/near-release-result.log) · [帧对比](../build/k0/frame-release.json) · [构建](../build/k0/build-release.log) · [安装](../build/k0/install.log)
+- **paused（G1 形态兼容）**。诊断和安装完成，尚未实施兼容生成。恢复条件为按 26.2 参考逐节点建立 `aligned` 的兼容密度路径，保留折叠和晶格语义，用 double 计算梯度、插值和混合，待限幅后再验证可否安全回到 float。先对照 26.2 同种子同坐标的格点密度与 k0−1/k0 高度，再独立验证近域 NBT、两帧及 G1 的墙位置。
+
 ## V5 · 远域光照与生物生成
 
 - **closed**。2^31 邻域和极远存读的历史结果见 V5.01–06。极远陆地复测见 V5.07–10，显式 `mode=vanilla` 下天然地下及地表、火把光照均达标，被动和敌对生物均非零。此验收适用于种子 1729 和所选陆地坐标。

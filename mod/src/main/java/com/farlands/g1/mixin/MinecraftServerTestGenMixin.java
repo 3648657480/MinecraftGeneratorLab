@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.FarProjection;
+import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.window.FrameCoordinates;
 
 import java.math.BigInteger;
@@ -1303,9 +1304,11 @@ public abstract class MinecraftServerTestGenMixin {
         }
         var frame = FrameCoordinates.of(level);
         boolean hasBenchmarkOrigin = System.getProperty("farlands.testgen.origin") != null;
-        int centerX = hasBenchmarkOrigin ? frame.localChunkX(new BigInteger(center[0].trim()))
+        BigInteger requestedX = hasBenchmarkOrigin ? new BigInteger(center[0].trim()) : null;
+        BigInteger requestedZ = hasBenchmarkOrigin ? new BigInteger(center[1].trim()) : null;
+        int centerX = hasBenchmarkOrigin ? frame.localChunkX(requestedX)
                 : Integer.parseInt(center[0].trim());
-        int centerZ = hasBenchmarkOrigin ? frame.localChunkZ(new BigInteger(center[1].trim()))
+        int centerZ = hasBenchmarkOrigin ? frame.localChunkZ(requestedZ)
                 : Integer.parseInt(center[1].trim());
         // For even widths, the extra row and column are on the negative sides.
         int minX = Math.subtractExact(centerX, grid / 2);
@@ -1335,6 +1338,10 @@ public abstract class MinecraftServerTestGenMixin {
         System.out.flush();
 
         long interpBefore = FarProjection.testgenInterpolationCount();
+        if (GenerationCoordinateProbe.ENABLED && hasBenchmarkOrigin && grid == 1
+                && (origin.x().signum() != 0 || origin.z().signum() != 0)) {
+            GenerationCoordinateProbe.request(requestedX, requestedZ);
+        }
         int index = 0;
         long start = System.nanoTime();
         if (grid == 1 && Boolean.getBoolean("farlands.testgen.isolated")) {

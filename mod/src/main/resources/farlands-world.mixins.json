@@ -74,6 +74,7 @@
         "FlowingFluidRateLimitMixin",
         "GradientNoiseNativeMixin",
         "GradientNoiseLegacyFoldMixin",
+        "SmearedPerlinCoordinateProbeMixin",
         "GeodeFeatureRealCoordsMixin",
         "NoiseBasedCountFrameMixin",
         "FlowingFluidNativeMixin",
