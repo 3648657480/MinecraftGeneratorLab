@@ -3,7 +3,28 @@
 > 规则见 `AGENTS.md` R11：每条战线只能是 **closed / paused / in progress** 之一；
 > 状态变更与代码同一次提交；探针/调试渲染不是交付物。
 
-更新：2026-12-12
+更新：2026-12-13
+
+## post118 第一轮 · 26.2 噪声折叠
+
+- **closed（FOLD.01–05）**。起点 `e4085c2`。固定种子 1729、普通主世界、结构关闭、串行、视距和模拟距离 4、`terrain.mode=vanilla`。主矩阵固定 `mode=vanilla`、`terrain.cacheKeys=vanilla` 和 Z=0。每次使用独立新世界和单目标 FULL。核对 `testgen-grid-v4`、帧坐标、缓存键、落盘 FULL、远域 `save-all flush` 与正常停服。各桶以绝对方块 X=1808764368955220493860864 为 k0，相邻桶相差 2^28 方块。原本地 TASK 和修改前安装哈希已归档。[共享状态](../build/post118-fold/shared-state.txt) · [修改前基线](../build/post118-fold/baseline.json)
+- FOLD.02 fork 的 `-Dfarlands.noise.fold=mc263|mc262` 默认 `mc263`。`mc262` 在官方旗标和小值路径前直接执行 26.2 的 `d - Mth.lfloor(d / 3.3554432E7 + 0.5) * 3.3554432E7`。默认 `mc263` 时世界的 `mode=native` 仍可跳过折叠。显式 `mc262` 在任何世界执行旧算式，世界模式的流体处理和旗标校验仍适用。直调探针覆盖 23 个输入、默认及两种显式配置、官方旗标开关，验过有符号零、快路径阈值、正负 long 饱和和非法模式。初次直调对照误把 26.3 阈值写成 2^24，按原版字节码校正为 `Math.nextDown(2^24)` 后通过。identity fork 重打后，32,876 个文件项只有 `GradientNoise.class` 内容改变。[fork 构建](../build/post118-fold/fork-build.log) · [直调验证](../build/post118-fold/fork-verification.log)
+- FOLD.03 近域零帧 `(3,-2)` 两种显式折叠及无开关的默认世界均与历史解压 NBT 逐字节一致，30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。三桶的 `mc263` 各自与修改前逐格、逐字节一致。下表按 256 列统计最高非空气方块 Y，水面计入。σ 为总体标准差，最高非液体的“无”表示 256 列均无非液体方块。[逐列结果与比较](../build/post118-fold/acceptance.json)
+
+| X 桶 | 折叠 | 最高非空气 min / max / σ | Y≥300 列数 | 非空气列数 | 最高非液体 min / max / σ |
+|---|---|---|---:|---:|---|
+| k0−1 | mc263 | 62 / 62 / 0 | 0 | 256 | 55 / 59 / 1.041 |
+| k0−1 | mc262 | 62 / 62 / 0 | 0 | 256 | 无 |
+| k0 | mc263 | 62 / 62 / 0 | 0 | 256 | 55 / 58 / 0.778 |
+| k0 | mc262 | 62 / 62 / 0 | 0 | 256 | 无 |
+| k0+1 | mc263 | 62 / 62 / 0 | 0 | 256 | 55 / 59 / 1.059 |
+| k0+1 | mc262 | 62 / 62 / 0 | 0 | 256 | 无 |
+
+- FOLD.03 的 `mc262` 在 k0 未出现近建造上限的地表或条板墙。k0 的 X、Z 各 240 对相邻顶面均无高差。补测 Z=k0 时，种子 1729 的两种折叠均为 Y=62 ×256；只把种子改为 12345 再测 `mc262`，仍为 Y=62 ×256、无非液体列。G1 §8.3 在 26.2 上以对角线测得 Y=251–252，其中种子 12345 为 Y=252。G1 §8.4 的可见墙记录位于 X=1808764368955220359643137，相邻桶试次取桶中心。[G1 §8.3–8.4](EXPERIMENTS.md#83-起点机测定案2026-09-242-种子) · [同种子对角线结果](../build/post118-fold/historical.json)
+- FOLD.03 的 k0 日志记录同一折叠输入 `0x4570000000000001`。mc263 返回 0，mc262 得 68,719,476,736，随后晶格相对坐标进入 float `smoothstep` 得 `Infinity`，`DensityBuffer.addTo` 写入 `NaN`，含水层在取样点返回空气。[mc263 日志](../build/post118-fold/post118-candidate-k0-mc263-vanilla/console.log) · [mc262 日志](../build/post118-fold/post118-candidate-k0-mc262-vanilla/console.log)
+- FOLD.04 在绝对区块 `(134217711,0)`，每种折叠与每种缓存键的组合均只移动一节原点，四组皆为 0/98,304 方块差异且解压 NBT 一致。两种缓存键分别与各自的修改前基线比较也均为零差异。缓存键 `vanilla` 与 `wide` 之间的 3,620 格差异和修改前相同。[回归对比](../build/post118-fold/acceptance.json)
+- FOLD.05 JDK 25 离线 `:mod:build :patcher-cli:build` 成功，含 `frameCoordinateCheck`。已覆盖安装 `26.3-A FarLands` 配套件。构建、运行、安装各自的 SHA-256 一致，fork 为 `0f5079ce93763d28fe4150e9a61051a0f31f8572b166de78115d2866a7995fbf`，mod 为 `c292b14ef2ae8bce147378e02d65d2f77d70335ec0e1d7b02b2c851b7533d1a8`。旧配套件均备份为 `.jar.before-post118-e4085c2`。[构建](../build/post118-fold/build.log) · [安装](../build/post118-fold/install.log)
+- **paused（G1 形态兼容）**。边界为已验证的折叠切换，兼容采样尚未开始。恢复时从种子 12345、固定格点和同一折叠输出开始，逐项对照 26.2 `ImprovedNoise` 与 26.3 `SmearedPerlinNoise` 的晶格下取整、相对坐标、梯度索引值与 fade/lerp 精度。先只把已测溢出的 float 路径改为 double 对照，记录首次密度分歧，再决定是否另测梯度表；以近域 NBT、两帧、k0 相邻桶和 G1 的墙坐标分别验收。单点直调和坐标跟踪均为探针。
 
 ## K0 ～ 26.3 绝对坐标与密度诊断
 
@@ -13,7 +34,7 @@
 - K0.03 `aligned` 下，fork 的 `SmearedPerlinNoise.java:92–96` 折叠后 X 加偏移为 `68719476854.0782`（`0x4230000000761405`），`MthFloorMixin.java:11` 实测 `floor(double) → long 68719476854 → int 118`。随后 `double → float` 的相对坐标为 `6.871948E10`，`Mth.smoothstep(float)` 输出 `+Infinity`，`SmearedPerlinNoise.java:156` 写入 `DensityBuffer` 的值为 `NaN`。最终 `computeSubstance` 在局部 `(0,255,0)` 收到 `double NaN`，返回空气。含水层兼容支路 `AquiferRandomFrameMixin.java:43–49,99–101` 另有 `BigInteger (1808764368955220493860853,-14) → 低位 int (1342177269,-14) → 26 位水平键解码 (-11,-14)`。只改 `terrain.cacheKeys=wide` 会改变地下方块，水面仍是 Y=62。
 - K0.03 `vanilla` 和 `aligned` 在目标区块的 256 列最高非空气均为 Y=62 的水，X/Z 各 240 对相邻列的顶面高差均为 0。vanilla 最高非液体 Y=55/56/57/58 各 48/99/104/5 列，aligned 在 Y=-64..319 内没有非液体方块。单独把 Z 改为 k0 复核历史对角线时，26.3 aligned 仍为 Y=62 ×256。G1 §8.3 的 Y=251–252 来自 26.2 对角线机测，§8.4 可见墙记录在 X=1808764368955220359643137。诊断构建与对应折叠基线的方块状态一致。[地形统计](../build/k0/terrain-release.json) · [G1 记录](EXPERIMENTS.md)
 - K0.04 探针关闭的近域 `(3,-2)` 解压 NBT 与 V3 基线逐字节一致（30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`）；k0 aligned 两帧原点 X 相差一节，98,304 个方块状态逐格相同。JDK 25 离线 `:mod:build :patcher-cli:build` 通过，含 `frameCoordinateCheck`。重打 fork 后 32,876 个文件项内容逐一相同。mod 已覆盖安装，构建件、运行件和安装件 SHA-256 为 `bca5514b48bcc2982a95059772b8271e30c0a4ea290f1f678864c3bc1680a069`；配套已安装 fork 为 `9ba9fda02ed8c74b6563047cd5c4d5bdf6719d9aae8447be5580e1894cf2986e`。原 mod 已备份为 `.jar.before-k0-7a1f87b`。[近域](../build/k0/near-release-result.log) · [帧对比](../build/k0/frame-release.json) · [构建](../build/k0/build-release.log) · [安装](../build/k0/install.log)
-- **paused（G1 形态兼容）**。诊断和安装完成，尚未实施兼容生成。恢复条件为按 26.2 参考逐节点建立 `aligned` 的兼容密度路径，保留折叠和晶格语义，用 double 计算梯度、插值和混合，待限幅后再验证可否安全回到 float。先对照 26.2 同种子同坐标的格点密度与 k0−1/k0 高度，再独立验证近域 NBT、两帧及 G1 的墙位置。
+- G1 形态兼容的暂停边界和恢复条件见上方 post118 第一轮。
 
 ## V5 · 远域光照与生物生成
 
@@ -176,7 +197,8 @@
 | **W：ChunkPos 2048b / SectionPos 2560b** | **paused** | 边界：停止全局 long 化；重启条件：用户重新立项 | 身份层已有；运行时键仍 64-bit（ChunkPos referrers 260、SectionPos 172、BlockPos 1646）。W0 结论：真正的天花板是 BlockPos 打包 long，不是 ChunkPos.pack（后者本就 32+32） |
 | **F3/UI（26.4 风格调试屏 + 配置/设置页）** | **closed** | 只修回归 | 双栏分组架构、中文化、侧车/书签/F3+C/生成器栏、分组开关、缩放/分行/CPU-GPU；设置分常规/调试屏幕；字体计划已移除（用户自备资源包） |\n| **Y-C2（远 Y 生成）** | **paused** | 边界：CWG 前 Y 保持 320；重启条件：CWG 立项 | Y-C1 存储/band 已验 |
 | **CWG 噪声** | **paused**（用户明确后置） | 重启条件：用户下令 | 无 |
-| **pre118 / post118 噪声** | **not started** | 未立项 | 无 |
+| **pre118 噪声** | **paused** | 等待立项 | 无 |
+| **post118 噪声** | **paused** | FOLD.01–05 已关闭；按本页 post118 第一轮的采样对照条件恢复 G1 形态兼容 | 两种折叠、零帧 NBT、三桶地形和远域帧／缓存键回归 |
 | **UI（G2 移植）** | **paused** | 边界：仅编译验证；客户端可启动但未逐屏点验 | `TitleScreenMixin` 等 |
 | **滑动原点 int 移植** | **paused** | 边界：房主 tick、列票据与存档地址适配已接入；重启条件：本机 JDK 25 运行 `:mod:compileJava` 并取得结果 | 两个独立 JDK 测试通过；已核对 26.3 缓存 JAR 的相关 int ABI 和 mixin 注册 |
 | **B1：帧传输** | **paused** | 边界：仅 FrameChange / FrameAck 和日志。重启条件：用户运行 `:mod:compileJava` 并安排游戏内收发验收 | 26.3 缓存 JAR 的 codec 与处理入口已用 javap 核对，变更 Java 源文件通过 JDK 25 javac 编译。实机预期：同 section 无发送；首次建立帧及 X/Y/Z 原点变化每次各广播一次；客户端逐包记录并回 ACK；错序只告警，写包失败只记录 |

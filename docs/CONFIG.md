@@ -140,13 +140,17 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 **语义边界**：三种模式都**没有** epoch / laps / 本地域；`aligned` 走的是宽身份方向，
 不是旧的"本地域 + 原点"路径。`mode` 只切换**地形生成器**。
 
-**与真旗标的关系**：`native` 等价于 26.3 的 `-DMC_DEBUG_ENABLED -DMC_DEBUG_ENABLE_FARLANDS
+**与真旗标的关系**：使用默认折叠时，`native` 对应 26.3 的 `-DMC_DEBUG_ENABLED -DMC_DEBUG_ENABLE_FARLANDS
 -DMC_DEBUG_DISABLE_LIQUID_SPREADING -DMC_DEBUG_DISABLE_FLUID_GENERATION`
 （无需 JVM 参数；完整旗标名以 `THREE-STATES.md` 为准）。
 
 **混用（fail-fast）**：若 JVM 带了官方旗标（`MC_DEBUG_ENABLED` + `MC_DEBUG_ENABLE_FARLANDS`）而世界
 `mode≠native` → **进入该世界时 `POLICY VIOLATION` 直接中断**（不静默覆盖，保证实验可归因）。
-出路：去掉 JVM 旗标，或把世界改 `mode=native`；`mode=native` + 旗标同开 = 一致，放行。
+出路：去掉 JVM 旗标，或把世界改 `mode=native`。
+
+#### JVM 噪声折叠开关
+
+配套 fork 启动时读取 `-Dfarlands.noise.fold=mc263|mc262`。默认 `mc263` 使用 26.3 折叠，`mode=native` 仍可跳过折叠。显式选择 `mc262` 时，所有世界的 `GradientNoise.wrap` 使用 26.2 的 `Mth.lfloor` 算式，小值和官方调试旗标也走该算式。世界模式的流体行为和旗标校验照常生效。切换折叠需要重启 JVM，只影响新生成区块。
 
 ---
 

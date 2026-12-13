@@ -167,7 +167,7 @@ override globally with `-Dfarlands.mode=<value>`.
 domain; `aligned` follows the wide-identity direction, not the old "local
 domain + origin" path. `mode` only switches the **terrain generator**.
 
-**Relation to the real flags**: `native` is equivalent to 26.3's `-DMC_DEBUG_ENABLED
+**Relation to the real flags**: with the default fold, `native` corresponds to 26.3's `-DMC_DEBUG_ENABLED
 -DMC_DEBUG_ENABLE_FARLANDS -DMC_DEBUG_DISABLE_LIQUID_SPREADING
 -DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; the full flag names in
 `THREE-STATES.md` are authoritative).
@@ -175,8 +175,11 @@ domain + origin" path. `mode` only switches the **terrain generator**.
 **Mixing (fail-fast)**: if the JVM carries the official flags (`MC_DEBUG_ENABLED` +
 `MC_DEBUG_ENABLE_FARLANDS`) and a world's `mode!=native`, entering that world triggers
 **`POLICY VIOLATION` -> world-load abort** (no silent override; keeps attribution clean).
-Fix: remove the JVM flags, or set the world to `mode=native`; `mode=native` + flags
-together is consistent and allowed.
+Fix: remove the JVM flags, or set the world to `mode=native`.
+
+#### JVM noise fold switch
+
+The matching fork reads `-Dfarlands.noise.fold=mc263|mc262` at startup. The default `mc263` uses the 26.3 fold, and `mode=native` can still bypass it. Explicit `mc262` makes `GradientNoise.wrap` use the 26.2 `Mth.lfloor` expression in every world, including small inputs and when the official debug flag is set. World-mode fluid behavior and flag validation still apply. Changing the fold requires a JVM restart and affects newly generated chunks.
 
 ---
 
