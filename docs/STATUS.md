@@ -1531,3 +1531,40 @@ V3.07 开启结构，`cacheKeys=vanilla`，种子及生成条件同 A。绝对�
 - V3.08 两种 `cacheKeys` 在近域 (3,-2) 的零帧解压 NBT 均与前版逐字节一致，共 30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。远域 (134217711,0) 关闭结构时，每个模式与自己的前版、以及帧原点 X=134217711 对 X=134217710，均为 0／98,304 差异且解压 NBT 一致。两模式之间仍差 3,620 格，与前版相同。  [缓存键回归](../build/v3-wide/regression-evidence.log)
 - (134217705,6) 开启结构、按同序生成，帧原点 X=134217711 对 X=134217696。两种缓存模式各为 0／98,304 差异，172 件矿井的归一化完整起点 NBT 同样 0 差异。 [结构移帧回归](../build/v3-wide/frame-structure-evidence.log)
 - V3.09 JDK 25 `gradlew.bat --offline --no-parallel :mod:build :patcher-cli:build` 成功，含 `frameCoordinateCheck`。测试件、构建件及覆盖至 26.3-A FarLands 的 mod SHA-256 均为 `195b5d9a45d590a4e68b7a84864ee307a57135755b8df1798dd69a85c0173c9e`。旧件备份后缀 `.before-v3-wide-c53fe0f`。已安装 identity fork SHA-256 `9ba9fda02ed8c74b6563047cd5c4d5bdf6719d9aae8447be5580e1894cf2986e`，本轮同步重打后 34,225 个 ZIP 项名及内容与其逐项相同。 [构建](../build/v3-wide/build-release.log) · [安装](../build/v3-wide/install.log)
+
+# 26.3 官方边境之地旗标 · F26
+
+- **closed**。起点 `79acb40`，已记录工作树、安装件和官方包摘要。固定种子 1729、默认主世界、结构关闭，每个试次独立新建世界。原版和 FarLands 均设 `max.bg.threads=1`，FarLands 另设 `farlands.worldgen.parallel=false`。可保存的远域样本均核对 FULL、DataVersion 5023、绝对坐标、`save-all flush` 和停服保存。JDI 和单噪声脚本为诊断探针。 [共享状态](../build/official-farlands-26.3/shared-state.txt) · [取证脚本](../tools/test-official-farlands.py)
+- F26.01 官方服务端 SHA-1 `33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c`，与 Mojang 版本元数据一致，SHA-256 `d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64`。`DEBUG_ENABLED` 与 `DEBUG_ENABLE_FARLANDS` 是字段名，实际 JVM 属性带 `MC_` 前缀。未加前缀和仅设 `MC_DEBUG_ENABLE_FARLANDS` 时两字段均为 false。设置 `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true` 时两字段均为 true，`GradientNoise.wrap` 原样返回输入。 [原版字节码](../build/official-farlands-26.3/SharedConstants.txt) · [运行时旗标](../build/official-farlands-26.3/noise-official.log) · [仅设子旗标](../build/official-farlands-26.3/noise-ungated.log)
+
+### F26.02–03 · 原版可用性和 FarLands 高度
+
+原版两组分别使用任务所给属性和实际生效属性，结果相同。区块 X=134217727 和 134217711 的块起点为 2147483632、2147483376，`forceload` 命中 ±30,000,000 方块命令边界。两个极远值的块起点在整型参数解析阶段被拒绝，区块 X 本身也超出原版 `ChunkPos(int,int)` 的表示范围。原版这些目标没有 FULL。FarLands 两组均以 `mode=native` 保存四个目标，两组在各坐标的 NBT 和 98,304 格方块分别完全相同。
+
+高度取 256 列各自最高非空气 Y，另算排除水、熔岩的高度，两种口径在以下 FarLands 样本均相同。空列以 -65 表示，标准差为总体标准差。最高可放置层为 Y=319。指纹将绝对坐标和规范化方块状态逐格编码为 TSV 后计算 SHA-256。
+
+| 目标区块 X（Z=0） | 干净原版 | FarLands FULL 地表 min／max／σ；触顶列 | FarLands 方块 SHA-256 |
+| --- | --- | --- | --- |
+| 134217727 | 超出世界 | -65／-65／0；0／256 | `8fc1c87021cce5124e0f3555346110853b6b1dbba0eafb714e91982729869631` |
+| 134217711 | 超出世界 | -65／-65／0；0／256 | `85e6971dbd5b37338583d93c9d97cac0e549b17bd43220ec70da57dd6d0d6c92` |
+| 112500000000000000000000，X=1.8e24 方块 | 无效整数 | -65／-65／0；0／256 | `abd86913a6aad752ad633e9aab86f2edcaba2d8262987792a678b08bc0a3b74e` |
+| 113047773059701280866304，X=k0 | 无效整数 | -65／-65／0；0／256 | `5bbfb335eec95a7ccec00b0ffd00a7fe9a9998eefaa31e3833be9789c5cba340` |
+
+- k0 方块 X 精确为 1808764368955220493860864。FarLands 样本全部为空气，256 列只有一种垂直剖面，Y=316…319 均无方块，未出现近顶或条板墙。原版没有同址形态，跨实现一致性无法判定。官方原样类的单噪声探针对 k0/32（`0x1.7f05501b506d5p75`）开启旗标后保留输入，`SmearedPerlinNoise` 在该 X、Y=64、Z=0、`LegacyRandomSource(1729)`、`fudgeYScale=1.0` 下返回 NaN。关旗标时折叠到 8,388,608，并返回有限值。该探针直接传 double，提供采样层对照。 [727](../build/official-farlands-26.3/int-edge.json) · [711](../build/official-farlands-26.3/int-inset.json) · [1.8e24](../build/official-farlands-26.3/extreme.json) · [k0](../build/official-farlands-26.3/k0.json)
+
+### F26.04 · 替代对照和回归
+
+- 生效旗标下，未修改的直接请求仍报告 `Trying to create chunk out of reasonable bounds`，原版内部区块最大值为 2097061。仅在诊断进程通过 JDI 放宽 `ChunkPos.isValid` 上限，固定双方邻域半径 1 的 FEATURES 顺序。727 首个邻块 FEATURES 遇到 `applyBiomeDecoration → WorldGenRegion.getChunk` 的 `Requested chunk unavailable during world generation`，待 70 秒未完成。711 成功落盘，数据如下。 [直接请求](../build/official-farlands-26.3/diag-inset-direct/console.log) · [727 诊断](../build/official-farlands-26.3/diag-edge-final/console.log) · [711 诊断](../build/official-farlands-26.3/diag-inset-relaxed/full.log)
+
+| 711 诊断原版 | 最高非空气 min／max／σ；触顶 | 排除水和熔岩 min／max／σ | 方块 SHA-256 | 对 FarLands 同参数差异 |
+| --- | --- | --- | --- | ---: |
+| 任务所给属性，实际关旗标 | 62／77／3.488953；0 | 56／77／3.629501 | `1095662a194d0d704180664d941f780e58d4ec71decbc3299db45759d5d22733` | 32,801／98,304 |
+| 实际生效属性 | 62／62／0；0 | -65／-65／0 | `4ea522ead7c92776c9a2b29dea113c1914b983c1d2b1954354ce8e3b86472c9b` | 17,122／98,304 |
+
+- 711 诊断原版只切换边境之地旗标时有 29,581 格变化。生效组在 256 列均无固体地表，差异全为原版水 14,562 格、熔岩 2,560 格对应 FarLands 空气。在合法坐标 (1874980,0)，用未修改的原版生成器作直接 FULL 请求，关旗标为 78–92、σ=3.108040，开旗标为 -55 至 -55（仅熔岩）、σ=0，相差 36,089 格。此处 FarLands native 为全空气，与原版开旗标差 2,560 格熔岩。 [711 逐格差异](../build/official-farlands-26.3/int-inset.json) · [合法坐标对照](../build/official-farlands-26.3/legal-edge.json)
+- 在生效旗标组只额外设置 `-DMC_DEBUG_DISABLE_FLUID_GENERATION=true`，711 诊断原版、合法坐标 (1874980,0) 和近域 (3,-2) 都与 FarLands native 达到 **0／98,304 格方块状态差异**。三个坐标各自的原版和 FarLands 方块指纹相同，序列化 NBT 仍有差异。源码中的 `AquiferFluidNativeMixin`、`NoiseBasedChunkGeneratorFluidNativeMixin` 和 `FlowingFluidNativeMixin` 让 native 同时关闭液体生成和扩散。本组逐格差异归零只需改变液体生成旗标。 [711](../build/official-farlands-26.3/int-inset.json) · [合法坐标](../build/official-farlands-26.3/legal-edge.json) · [近域](../build/official-farlands-26.3/near.json)
+- 近域 (3,-2) 零帧。实际默认折叠模式 `aligned` 和显式 `mode=vanilla`，关旗标或传任务所给属性，均与历史基线逐字节一致，解压 NBT 30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。实际生效属性在这两个模式均触发 `POLICY VIOLATION` 并拒绝加载。native 的关旗标及两组参数样本间也逐字节一致，解压 NBT 32,377 字节，SHA-256 `107fab350ac99ba437e790629f90054a21b3afc96a6105a01055f73bca0d5890`。native 对历史默认基线差 4,686 格，生产模式行为保持原样。 [近域 NBT](../build/official-farlands-26.3/near.json)
+
+### F26.05 · 构建与安装
+
+JDK 25 下 `gradlew.bat --offline --no-parallel :mod:build :patcher-cli:build` 成功，`frameCoordinateCheck` 通过。以构建件覆盖安装至 `26.3-A FarLands`，安装前同哈希旧件备份为 `.jar.before-official-farlands-79acb40`。实测、构建、安装 mod SHA-256 均为 `bca5514b48bcc2982a95059772b8271e30c0a4ea290f1f678864c3bc1680a069`。已安装 identity fork SHA-256 为 `9ba9fda02ed8c74b6563047cd5c4d5bdf6719d9aae8447be5580e1894cf2986e`，重打件与之 34,225 个 ZIP 项名及解压内容逐项一致。补丁器报告可选 `GsuPatch` 目标签名缺失，与此前重打一致。 [构建](../build/official-farlands-26.3/build.log) · [fork 核验](../build/official-farlands-26.3/fork-verification.log) · [安装](../build/official-farlands-26.3/install.log)
