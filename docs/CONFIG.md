@@ -148,7 +148,7 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 | `noise` | 折叠与采样 |
 | --- | --- |
 | `mc263` | 默认，沿用 26.3 路径。 |
-| `post118` | 折叠和采样均使用 `mc262`。投影先把帧原点转为 double，再加局部偏移。 |
+| `post118` | 折叠和采样均使用 `mc262`。采样将精确绝对方块坐标一次转换为最近的 double，中点取偶数尾位。 |
 | `mc263_debug` | 26.3 官方调试路径。启动时需同时传入 `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`。 |
 | `pre118` / `cwg` | 尚未实现。创建界面及存档加载均拒绝。 |
 

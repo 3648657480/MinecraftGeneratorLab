@@ -172,7 +172,7 @@ Select Noise on the FarLands tab when creating a world, or edit the save's `farl
 | `noise` | Folding and sampling |
 | --- | --- |
 | `mc263` | Default 26.3 path. |
-| `post118` | Selects `mc262` for folding and sampling. The frame origin is converted to double before adding the local offset. |
+| `post118` | Selects `mc262` for folding and sampling. Sampling converts the exact absolute block coordinate once to the nearest double, with ties rounded to even. |
 | `mc263_debug` | Official 26.3 debug path. Launch with both `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`. |
 | `pre118` / `cwg` | Unimplemented. World creation and loading reject these values. |
 

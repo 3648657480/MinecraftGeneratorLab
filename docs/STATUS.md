@@ -5,6 +5,15 @@
 
 更新：2026-12-13
 
+## post118 绝对坐标采样
+
+- **closed（ABS.01–06）**。起点 `f22466a`，开工时跟踪工作树干净。种子 1729、普通主世界、关闭结构及并行生成，testgen 视距和模拟距离均为 4。各试次使用独立新世界，核对 JAR 指纹、`world-noise-v1`、testgen 的 `testgen-grid-v4` 或实机的 `tp68-v1`、落盘 FULL、flush 和正常停服。定义及完成状态见 [TASK.md](TASK.md)。[共享状态](../build/post118-absolute/shared-state.json)
+- **投影与帧验收**。生成上下文用绝对区块起点及与之对应的局部起点恢复精确绝对采样坐标，再一次转换为最近的 double，中点取偶数尾位。方块沿原有局部 ChunkAccess 路径写入。Java 直接取样对照覆盖 X、Z、ShiftB 三组帧，共 1,260 次与 BigDecimal 转换逐位相同。目标区块 `(113047773059701272477696,0)` 以 X=目标起点 section 与 X=目标 section+3 生成，局部 X 分别为 0 和 −48。旧件差 49,602／98,304 格，新件差 **0／98,304**。共用方块指纹 `e66ff0778d79ad180c6e3d9eb4f7c115a86d483544eab94f21a7658d465c0f6b`。[专服逐格对照](../build/post118-absolute/dedicated-acceptance.json) · [取整位模式](../build/post118-absolute/rounding.log)
+- **testgen 与实机**。26.3 图形客户端用正常精确传送命令将玩家送到 X=`1808764368955220359643184.5`、Z=0.5，落点所在 section 成为帧原点 `(113047773059701272477699,0,0)`。隔离实例的临时取证探针读取已加载 FULL，并刷新保存。同一绝对目标区块的 256 列最高非空气 Y 与原点设为目标区块起点的 testgen 全部相同。Z=0 从 M 起为 62、62、62、64，随后 12 列均 253。此跨运行路径样本另有 21 格地下方块状态不同，涉及岩石、矿石和水，列高仍逐列一致。[客户端日志](../build/post118-absolute/gui/instance-1/console.log) · [实机落盘对照](../build/post118-absolute/live-acceptance.json)
+- **k0 形态与取舍**。k0 区块 256 列最高 Y 范围为 253–255，Z=0 首列 Y=253。k0−1 的 256 列均为 Y=62。墙在目标区块 16 条 Z 剖面中均从局部 X=4 进入高地，前后相邻列升高 189–192 格。Z=0 的首高列 X=`1808764368955220359643140`，比已记录的 26.2 逐块 epoch 参照 `1808764368955220359643152` 早 12 格。以两桶中点 M=`1808764368955220359643136` 为界，M 取偶数尾位的 k0−1（`0x44f7f05501b506d4`），M+4 对应最近的 k0（`0x44f7f05501b506d5`）。按统一的最近 double 投影固定墙位，以此保持帧不变性。 [墙位参照条件](#onset04--墙位与第一处分歧) · [逐列结果](../build/post118-absolute/dedicated-acceptance.json)
+- **回归**。零帧 (3,-2) 的 post118 和 mc263 均与历史解压 NBT 逐字节一致，均为 30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。mc263 的近域、远域墙位区块和 k0 的前后版本对照，各为 0／98,304 格差异，三组解压 NBT 均一致。 [回归证据](../build/post118-absolute/dedicated-acceptance.json)
+- **构建与覆盖安装**。JDK 25 离线 `:mod:build :patcher-cli:build` 含 `frameCoordinateCheck` 通过。重打 wide + continuity identity fork，34,225 个 ZIP 项名和解压内容与旧安装件一致。已覆盖 `26.3-A FarLands`，两件旧 JAR 备份后缀为 `.jar.before-post118-absolute-f22466a`。构建、测试和安装的 mod SHA-256 为 `252ddbee4873b011826d31fec1afa40e13cd68735ce060922484934b37e501d9`，identity fork 为 `5666162e0a133838c66dc41bee1a02603720dafcfddfb266026c6d67a25ee05a`。patcher-cli 构建件为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。[构建](../build/post118-absolute/build.log) · [fork 校验](../build/post118-absolute/fork-verification.log) · [安装](../build/post118-absolute/install.log)
+
 ## 创建世界噪声选择与 k0 墙位
 
 - **closed（NOISE.01–04）**。起点 `987a404`。沿用 ONSET 的 26.2 参照、种子 1729、普通主世界、关闭结构及并行生成、视距和模拟距离 4。每个地形样本来自独立新世界。核对 `world-noise-v1`、`testgen-grid-v4`、`save-all flush`、正常停服和落盘 FULL。旧首高列为 `1808764368955220359643140`，比参照早 12 格。只改配置接入、保留原舍入的对照组仍早 12 格。之后只修改 mc262 投影的原点与局部偏移舍入次序。 [共享状态](../build/noise-world/shared-state.txt) · [基线](../build/noise-world/baseline.json) · [配置接入对照](../build/noise-world/config/acceptance.json)
