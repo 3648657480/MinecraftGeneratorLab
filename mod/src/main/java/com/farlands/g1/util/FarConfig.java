@@ -26,6 +26,14 @@ public final class FarConfig {
 
     public enum TerrainMode { VANILLA, CWG }
 
+    public static final String NOISE = "noise";
+    public static final String DEFAULT_NOISE = "mc263";
+
+    private record NoiseSettings(String mode, String fold, String sampling) {}
+
+    private static volatile NoiseSettings noise = new NoiseSettings(DEFAULT_NOISE, DEFAULT_NOISE, DEFAULT_NOISE);
+    private static String configuredNoise = DEFAULT_NOISE;
+
     private static final String TERRAIN_MODE = "terrain.mode";
     private static final String TERRAIN_CACHE_KEYS = "terrain.cacheKeys";
     private static final String VANILLA_TERRAIN = "vanilla";
@@ -66,6 +74,7 @@ public final class FarConfig {
     /** Per-world keys: written to the world file only. */
     private static final String[] WORLD_KEYS = {
         "mode",
+        NOISE,
         TERRAIN_MODE,
         TERRAIN_CACHE_KEYS,
         "fluid_tick_limit",
@@ -164,6 +173,7 @@ public final class FarConfig {
         }
 
         override(world, "farlands.mode", "mode");
+        NoiseSettings selectedNoise = readNoise(world);
         override(world, "farlands.fluid_tick_limit", "fluid_tick_limit");
         override(world, "farlands.wide_chunk_save", "wide_chunk_save");
         configuredTerrainMode = world.getProperty(TERRAIN_MODE);
@@ -207,15 +217,6 @@ public final class FarConfig {
             if (!"vanilla".equals(mode) && !"native".equals(mode) && !"aligned".equals(mode)) {
                 policyViolation("mode must be vanilla/native/aligned, got '" + mode + "'");
             }
-            if (net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS && !"native".equals(mode)) {
-                policyViolation("official JVM flags are ON (MC_DEBUG_ENABLED + "
-                    + "MC_DEBUG_ENABLE_FARLANDS) but this world's mode='" + mode + "'. The official "
-                    + "flags and the mod mode must not be mixed: either remove the -DMC_DEBUG_* "
-                    + "flags, or set mode=native in farlands.properties.");
-            }
-            if (net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS && "native".equals(mode)) {
-                log(1, "official far-lands JVM flags are ON; mode=native agrees (no halt)");
-            }
             fluidTickLimit = Integer.parseInt(world.getProperty("fluid_tick_limit", "2000"));
             debug = Integer.parseInt(global.getProperty("debug", "0"));
             testgen = trimOrNull(global.getProperty("testgen"));
@@ -255,6 +256,8 @@ public final class FarConfig {
 
         configuredCacheKeys = world.getProperty(TERRAIN_CACHE_KEYS);
         wideTerrainCacheKeys = wideCacheKeys;
+        configuredNoise = world.getProperty(NOISE);
+        noise = selectedNoise;
         if (fresh) {
             writeWorldConfig(world);
             draft = null;
@@ -264,7 +267,58 @@ public final class FarConfig {
         System.out.println("[TerrainMode] terrain-mode-v1 mode=vanilla");
         System.out.println("[TerrainCacheKeys] generation-cache-keys-v1 mode="
                 + (wideTerrainCacheKeys ? "wide" : VANILLA_TERRAIN));
+        System.out.println("[FarLands] world-noise-v1 noise=" + noise.mode()
+                + " fold=" + noise.fold() + " sampling=" + noise.sampling());
+        System.out.println("[FarLands] blended-noise-sampling-v1 mode=" + noise.sampling());
         System.out.flush();
+    }
+
+    /** Uses the same noise validation for the create-world draft and the world loader. */
+    public static void checkNoiseConfig(Properties world) {
+        readNoise(world);
+    }
+
+    private static NoiseSettings readNoise(Properties world) {
+        String selection = System.getProperty("farlands.noise", world.getProperty(NOISE, DEFAULT_NOISE)).trim();
+        String base = switch (selection) {
+            case "post118" -> "mc262";
+            case DEFAULT_NOISE, "mc263_debug" -> DEFAULT_NOISE;
+            case "pre118", "cwg" -> throw configViolation("noise=" + selection + " is not implemented");
+            default -> throw configViolation("invalid noise mode '" + selection
+                    + "'. Choose pre118, post118, mc263, mc263_debug or cwg.");
+        };
+        boolean official = net.minecraft.SharedConstants.DEBUG_ENABLED
+                && net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS;
+        if ("mc263_debug".equals(selection) && !official) {
+            throw configViolation("noise=mc263_debug requires -DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true");
+        }
+        String fold = readNoiseBackend("farlands.noise.fold", base);
+        String sampling = readNoiseBackend("farlands.noise.sampling", base);
+        if ("mc262".equals(sampling) && !"mc262".equals(fold)) {
+            throw configViolation("farlands.noise.sampling=mc262 requires farlands.noise.fold=mc262");
+        }
+        if (official && ("mc262".equals(fold)
+                || (!"mc263_debug".equals(selection)
+                    && !"native".equals(System.getProperty("farlands.mode", world.getProperty("mode", "aligned")).trim())))) {
+            throw configViolation("official Far Lands flags require noise=mc263_debug or mode=native, with mc263 folding");
+        }
+        return new NoiseSettings(selection, fold, sampling);
+    }
+
+    private static String readNoiseBackend(String property, String fallback) {
+        String value = System.getProperty(property, fallback);
+        if (!DEFAULT_NOISE.equals(value) && !"mc262".equals(value)) {
+            throw configViolation(property + " must be mc263 or mc262");
+        }
+        return value;
+    }
+
+    public static boolean legacyNoiseFold() {
+        return "mc262".equals(noise.fold());
+    }
+
+    public static boolean legacyNoiseSampling() {
+        return "mc262".equals(noise.sampling());
     }
 
     /** Validates terrain settings before either launcher starts a server thread. */
@@ -356,6 +410,7 @@ public final class FarConfig {
     public static Properties worldDefaults() {
         Properties p = new Properties();
         p.setProperty("mode", "aligned");
+        p.setProperty(NOISE, DEFAULT_NOISE);
         p.setProperty(TERRAIN_MODE, VANILLA_TERRAIN);
         p.setProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN);
         p.setProperty("fluid_tick_limit", "2000");
@@ -596,6 +651,7 @@ public final class FarConfig {
             sb.append('\n');
             sb.append("# ---- mode: vanilla | native | aligned ----\n");
             sb.append("mode=").append(mode).append('\n');
+            sb.append(NOISE).append('=').append(configuredNoise).append('\n');
             sb.append(TERRAIN_MODE).append('=').append(configuredTerrainMode).append('\n');
             sb.append(TERRAIN_CACHE_KEYS).append('=').append(configuredCacheKeys).append('\n');
             sb.append('\n');

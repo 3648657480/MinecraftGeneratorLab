@@ -1,16 +1,21 @@
 package com.farlands.g1.mixin;
 
+import com.farlands.g1.client.FarLandsI18n;
 import com.farlands.g1.client.FarLandsWorldTab;
 import com.farlands.g1.client.WorldDraft;
+import com.farlands.g1.util.FarConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.minecraft.client.gui.components.tabs.Tab;
+import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.nio.file.Path;
@@ -32,6 +37,25 @@ public class CreateWorldScreenMixin {
     private MenuTabBar.Builder farlands$addConfigTabs(MenuTabBar.Builder builder, Tab[] tabs) {
         return builder.addTabs(tabs)
             .addTab(new FarLandsWorldTab());
+    }
+
+    @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
+    private void farlands$checkNoiseBeforeCreate(CallbackInfo ci) {
+        try {
+            FarConfig.checkNoiseConfig(WorldDraft.get());
+        } catch (FarConfig.ConfigException e) {
+            Minecraft minecraft = Minecraft.getInstance();
+            CreateWorldScreen screen = (CreateWorldScreen) (Object) this;
+            minecraft.gui.setScreen(new AlertScreen(() -> minecraft.gui.setScreen(screen),
+                FarLandsI18n.t("无法使用此噪声模式", "Noise mode unavailable"),
+                Component.literal(e.getMessage())));
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "onClose", at = @At("HEAD"))
+    private void farlands$discardDraft(CallbackInfo ci) {
+        WorldDraft.clear();
     }
 
     @Inject(method = "createNewWorldDirectory", at = @At("RETURN"))

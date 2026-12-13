@@ -1,5 +1,6 @@
 package com.farlands.g1.client;
 
+import com.farlands.g1.util.FarConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -19,7 +20,7 @@ import java.util.Properties;
 
 /**
  * The single FarLands page on the create-world screen: every per-world setting
- * lives here (mode, fluid ticks, sidecar auto-save). Global settings (logging,
+ * lives here (mode, noise, fluid ticks, sidecar auto-save). Global settings (logging,
  * test harness) are on the title-screen settings page instead.
  */
 public class FarLandsWorldTab extends GridLayoutTab {
@@ -62,6 +63,20 @@ public class FarLandsWorldTab extends GridLayoutTab {
             "mode\uff1avanilla / native / aligned\u3002",
             "mode: vanilla / native / aligned.",
             farMode);
+
+        CycleButton<String> noise = CycleButton.builder(Component::literal,
+                d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
+            .withValues("pre118", "post118", "mc263", "mc263_debug", "cwg")
+            .create(FarLandsI18n.t("噪声", "Noise"),
+                (btn, val) -> WorldDraft.put(FarConfig.NOISE, val));
+        inputs.add(noise);
+        pair(h, font, "噪声", "Noise",
+            "post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "
+                + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true。",
+            "post118 uses 26.2 folding and sampling. mc263_debug requires JVM arguments "
+                + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true.",
+            noise);
+        h.addChild(warn(font, "pre118 / cwg 尚未实现。", "pre118 / cwg are not implemented."), 4);
 
         pair(h, font, "\u6d41\u4f53 tick \u9650\u5236", "Fluid ticks",
             "fluid_tick_limit\uff1a\u6bcf tick \u6d41\u4f53 tick \u4e0a\u9650\uff080 = \u4e0d\u9650\uff09\u3002",

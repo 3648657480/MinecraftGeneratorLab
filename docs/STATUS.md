@@ -5,6 +5,16 @@
 
 更新：2026-12-13
 
+## 创建世界噪声选择与 k0 墙位
+
+- **closed（NOISE.01–04）**。起点 `987a404`。沿用 ONSET 的 26.2 参照、种子 1729、普通主世界、关闭结构及并行生成、视距和模拟距离 4。每个地形样本来自独立新世界。核对 `world-noise-v1`、`testgen-grid-v4`、`save-all flush`、正常停服和落盘 FULL。旧首高列为 `1808764368955220359643140`，比参照早 12 格。只改配置接入、保留原舍入的对照组仍早 12 格。之后只修改 mc262 投影的原点与局部偏移舍入次序。 [共享状态](../build/noise-world/shared-state.txt) · [基线](../build/noise-world/baseline.json) · [配置接入对照](../build/noise-world/config/acceptance.json)
+
+- **创建及重载**。在 Windows 的 26.3 Fabric 图形客户端，用仅装入隔离实例的探针从创建世界屏幕驱动控件。实测 `pre118`、`cwg` 及缺少两项官方 JVM 旗标的 `mc263_debug` 均在创建前提示，返回后保留草稿。选择 `post118` 后落盘 `noise=post118`，重开同一存档仍启用双 mc262。同一 JVM 新建后续世界落盘 `noise=mc263`，恢复双 mc263。专服加官方两旗标，`mode=vanilla`、`noise=mc263_debug` 在合法区块 (1874980,0) 保存为 FULL，256 列最高非空气均为 −55。 [图形客户端日志](../build/noise-world/gui/instance-5/console.log) · [官方模式专服](../build/noise-world/final/official-debug/console.log)
+
+- **墙位与近域**。Z=0，以目标区块起点为原点，M=`1808764368955220359643136` 的 16 列最高 Y 均为 62，M+16 为首个 Y>200 的列，坐标 **`1808764368955220359643152`**，Y=253，与 26.2 参照偏移 **0 方块**。另取 M+16 所在区块而保持 M 原点，Z=0 的 16 列仍为 Y=62。k0 桶中心最高 Y 为 253–255。按相同 double 投影输入的独立取证探针，单八度与混合密度 15/15 行逐位一致。近域 (3,-2) 的缺省 mc263 与 post118 两组均用零帧，与基线解压 NBT **30,472 字节逐字节一致**，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。 [逐列及指纹](../build/noise-world/final/acceptance.json) · [位模式探针](../build/noise-world/bits/bits.json)
+
+- **构建和安装**。JDK 25 离线 `:mod:build :patcher-cli:build` 含 `frameCoordinateCheck` 通过。wide + continuity identity fork 与旧安装件的 34,225 个 ZIP 项名一致，解压内容仅 `GradientNoise.class` 变化。已覆盖 `26.3-A FarLands`，旧件备份后缀 `.jar.before-world-noise-987a404`。构建、实测与安装的 mod SHA-256 为 `792d596c8ad0393bd3d8a9a2e426ec02ef9ef5fb0cba4d873f04666393d1e130`，identity fork 为 `fa75ac30f07954fc5578dba69081432fd51dbe09113a0720c49465d7a00316fd`。patcher-cli 构建件为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/noise-world/build-final.log) · [fork 校验](../build/noise-world/fork-verification.log) · [安装](../build/noise-world/install.log)
+
 ## ONSET · 26.2 边境之地起点
 
 - **closed（ONSET.01–05）**。起点 `2d10cce`，跟踪工作树干净。固定种子 1729、普通主世界、Z=0、结构关闭、视距和模拟距离 4、串行，各坐标独立新世界。参照为命名 26.2 jar，以 G1 1.0.3 补丁器启用 wide、continuity、epoch，搭配对应 mod 的 `testgen`。本构建为 26.3 identity fork，`mode=vanilla`、`terrain.mode=vanilla`、`terrain.cacheKeys=vanilla`、`noise.sampling=mc262`、`noise.fold=mc262`。日志核对版本、原点、`testgen-grid-v4`、`blended-noise-sampling-v1`、`save-all flush` 和正常停服。回读目标 FULL，DataVersion 为 4903／5023。启动首试的 profile 库列表漏了以 Maven 坐标记录的 Fabric Loader，补齐后以新目录重跑。JDK 25 离线 `:mod:build :patcher-cli:build` 含 `frameCoordinateCheck` 通过。[共享状态与哈希](../build/onset-262/shared-state.txt) · [参照打补丁](../build/onset-262/reference-patch.log) · [构建](../build/onset-262/build.log)

@@ -1,9 +1,9 @@
 package com.farlands.g1.worldgen;
 
 import com.farlands.g1.mixin.GradientNoiseSamplingAccessor;
+import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.FarProjection;
 import com.farlands.g1.util.GenerationCoordinateProbe;
-import com.mojang.logging.LogUtils;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
@@ -14,8 +14,6 @@ import net.minecraft.world.level.levelgen.synth.NoiseStack;
 
 /** Keeps the legacy overflow-region terrain blend in double until it enters the 26.3 graph. */
 public final class LegacyBlendedSampler implements DensitySampler {
-    private static final String PROPERTY = "farlands.noise.sampling";
-    private static final boolean LEGACY = selectMode();
     private static final double FOLD_PERIOD = 0x1p25;
     // Keep finite headroom for the float graph's sums and differences.
     private static final float DENSITY_LIMIT = 0x1p120f;
@@ -36,23 +34,7 @@ public final class LegacyBlendedSampler implements DensitySampler {
     }
 
     public static DensitySampler wrap(DensitySampler original, BlendedNoise noise, BlendedNoise.FbmSet octaves) {
-        return LEGACY ? new LegacyBlendedSampler(original, noise, octaves) : original;
-    }
-
-    private static boolean selectMode() {
-        String mode = System.getProperty(PROPERTY, "mc263");
-        boolean legacy = switch (mode) {
-            case "mc263" -> false;
-            case "mc262" -> {
-                if (!"mc262".equals(System.getProperty("farlands.noise.fold"))) {
-                    throw new IllegalArgumentException(PROPERTY + "=mc262 requires farlands.noise.fold=mc262");
-                }
-                yield true;
-            }
-            default -> throw new IllegalArgumentException(PROPERTY + " must be mc263 or mc262");
-        };
-        LogUtils.getLogger().info("[FarLands] blended-noise-sampling-v1 mode={}", mode);
-        return legacy;
+        return enabled() ? new LegacyBlendedSampler(original, noise, octaves) : original;
     }
 
     @Override
@@ -85,11 +67,11 @@ public final class LegacyBlendedSampler implements DensitySampler {
     }
 
     public static boolean usesLegacyLattice(double x, double y, double z) {
-        return LEGACY && (overflowingLattice(x) || overflowingLattice(y) || overflowingLattice(z));
+        return enabled() && (overflowingLattice(x) || overflowingLattice(y) || overflowingLattice(z));
     }
 
     public static boolean enabled() {
-        return LEGACY;
+        return FarConfig.legacyNoiseSampling();
     }
 
     private static boolean overflowingLattice(double value) {

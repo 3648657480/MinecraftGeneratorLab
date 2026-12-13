@@ -43,19 +43,9 @@ no screen and uses the global template directly.
 
 ### 0.2 Create-world tabs
 
-The create-world screen has three FarLands tabs (injected via a
-CreateWorldScreen mixin):
-
-| Tab | Fields |
-|---|---|
-| **FarLands** | `debug`, `fluid_tick_limit`; plus the **"Save as global default"** button |
-| **Terrain** | `mode` |
-| **Test** | `testgen`, `testgen_stop`, `testgen_settle`, `testspawn` |
-
-**Execute**: on world creation these values are written to
-`<world>\farlands.properties` **before terrain generation**. If the tabs were
-never touched, the world file is seeded from the global template at **world
-load**.
+The FarLands tab on the create-world screen offers `mode`, `noise`,
+`fluid_tick_limit` and `wide_chunk_save`. Choices are written to
+`<world>\farlands.properties` before terrain generation.
 
 ### 0.3 World file
 
@@ -172,16 +162,21 @@ domain + origin" path. `mode` only switches the **terrain generator**.
 -DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; the full flag names in
 `THREE-STATES.md` are authoritative).
 
-**Mixing (fail-fast)**: if the JVM carries the official flags (`MC_DEBUG_ENABLED` +
-`MC_DEBUG_ENABLE_FARLANDS`) and a world's `mode!=native`, entering that world triggers
-**`POLICY VIOLATION` -> world-load abort** (no silent override; keeps attribution clean).
-Fix: remove the JVM flags, or set the world to `mode=native`.
+With the official Far Lands flags enabled, select `noise=mc263_debug` or use
+`mode=native` with the mc263 fold. Other combinations trigger `POLICY VIOLATION`.
 
-#### JVM noise fold switch
+#### World noise mode
 
-The matching fork reads `-Dfarlands.noise.fold=mc263|mc262` at startup. The default `mc263` uses the 26.3 fold, and `mode=native` can still bypass it. Explicit `mc262` makes `GradientNoise.wrap` use the 26.2 `Mth.lfloor` expression in every world, including small inputs and when the official debug flag is set. World-mode fluid behavior and flag validation still apply. Changing the fold requires a JVM restart and affects newly generated chunks.
+Select Noise on the FarLands tab when creating a world, or edit the save's `farlands.properties`. Existing saves without the key use `mc263`. Reopen the world to apply the setting to newly generated chunks.
 
-`-Dfarlands.noise.sampling=mc263|mc262` defaults to `mc263`. For `mc262`, also set `-Dfarlands.noise.fold=mc262`. When folded inputs escape the int lattice, ordinary Perlin and the terrain blend use the 26.2 saturating int floor and double gradient interpolation. The terrain blend also accumulates and blends its octaves in double. Values entering the 26.3 float density graph are capped at a magnitude of 2^120. The 26.3 sampler handles ordinary coordinates where the folded inputs fit the lattice. Changing the sampling mode requires a JVM restart and affects newly generated chunks.
+| `noise` | Folding and sampling |
+| --- | --- |
+| `mc263` | Default 26.3 path. |
+| `post118` | Selects `mc262` for folding and sampling. The frame origin is converted to double before adding the local offset. |
+| `mc263_debug` | Official 26.3 debug path. Launch with both `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`. |
+| `pre118` / `cwg` | Unimplemented. World creation and loading reject these values. |
+
+`-Dfarlands.noise=<value>` overrides the world selection. The diagnostic properties `-Dfarlands.noise.fold=mc263|mc262` and `-Dfarlands.noise.sampling=mc263|mc262` override their respective backends. The mc262 sampler requires mc262 folding. When folded inputs exceed the int lattice, compatible sampling uses the 26.2 saturating floor and double interpolation, with density capped at a magnitude of 2^120 before entering the float graph. The official debug flags are incompatible with mc262 folding.
 
 ---
 
@@ -413,15 +408,8 @@ as a red line** (R3).
 
 ### 6.1 Tabs
 
-The create-world screen has three FarLands tabs; the choices are written to the
-world file before generation.
-
-- **FarLands**: `debug`, `fluid_tick_limit`
-- **Terrain**: `mode`
-- **Test**: `testgen`, `testgen_stop`, `testgen_settle`, `testspawn`
-
-**"Save as global default"** writes the current tab values back to the global
-template.
+The FarLands tab writes to the world file before generation. The title screen's
+global settings manage `debug` and the test harness options.
 
 **Screen behavior**:
 

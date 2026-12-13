@@ -94,11 +94,14 @@ public final class FarProjection {
         BigInteger z = chunkZ.shiftLeft(SectionPos.SECTION_BITS);
         int localX = local.getMinBlockX();
         int localZ = local.getMinBlockZ();
+        Supplier<T> sample = FarConfig.legacyNoiseSampling()
+                ? () -> withGenerationOrigin(0, 0, frame.blocks().blockXFromLocal(0),
+                        frame.blocks().blockZFromLocal(0), task)
+                : () -> withGenerationOrigin(localX, localZ, x, z, task);
         if (probeTerrain) {
-            return GenerationCoordinateProbe.terrain(chunkX, chunkZ, localX, localZ, x, z,
-                    () -> withGenerationOrigin(localX, localZ, x, z, task));
+            return GenerationCoordinateProbe.terrain(chunkX, chunkZ, localX, localZ, x, z, sample);
         }
-        return withGenerationOrigin(localX, localZ, x, z, task);
+        return sample.get();
     }
 
     /** Scope for ShiftB, whose noise coordinates are (world Z, world X, 0). */
@@ -209,6 +212,10 @@ public final class FarProjection {
     }
 
     private static double samplerCoordinate(BigInteger block, int offset) {
+        if (FarConfig.legacyNoiseSampling()) {
+            // The 26.2 epoch was a double before adding the local coordinate.
+            return block.doubleValue() + offset;
+        }
         if (block.bitLength() <= 62) {
             // A signed 63-bit origin plus an int fits in a long without allocation.
             return (double) (block.longValueExact() + offset);

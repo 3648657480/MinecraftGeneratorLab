@@ -6,7 +6,7 @@
 > 文中的红线编号（R1-R6）见 [USAGE.md](USAGE.md)。
 >
 > **当前阶段**：epoch 架构（本地域 / 真实原点 / 归档重定位）已整体退役。配置分成两套**互不重叠**的键：
-> - **世界键**（写入 `<世界>\farlands.properties`）：`mode`、`terrain.mode`、`terrain.cacheKeys`、`fluid_tick_limit`、`wide_chunk_save`
+> - **世界键**（写入 `<世界>\farlands.properties`）：`mode`、`noise`、`terrain.mode`、`terrain.cacheKeys`、`fluid_tick_limit`、`wide_chunk_save`
 > - **全局键**（只写入 `config\farlands-g1.properties`）：`debug`、`testgen`、`testgen_stop`、`testgen_settle`、`testgen_spawn`
 >
 > **世界文件里出现任何一个旧 epoch 键 → `POLICY VIOLATION` → 世界加载中止**（fail-fast，不静默忽略）。
@@ -41,15 +41,10 @@ JVM 覆盖    -Dfarlands.<key>=<value>              进程启动时
 
 ### 0.2 创建世界标签页
 
-创建世界界面的 FarLands 页签只编辑**世界键**：
-
-| 标签页 | 字段 |
-|---|---|
-| **FarLands** | 世界名称/目录等世界信息 |
-| **地形 / Terrain** | `mode`、`fluid_tick_limit` |
+创建世界界面的 FarLands 页签提供 `mode`、`noise`、`fluid_tick_limit` 和 `wide_chunk_save`。
 
 **执行**：世界创建时，这些值在**地形生成之前**写入 `<世界>\farlands.properties`。
-若页签从未改动，世界文件使用**世界默认值**（`mode=aligned`、`fluid_tick_limit=2000`）。
+若页签从未改动，世界使用默认值，包括 `mode=aligned`、`noise=mc263` 和 `fluid_tick_limit=2000`。
 
 测试工具不在这里：全部 `testgen*` 选项位于标题页的**全局设置**界面（写入全局模板）。
 
@@ -144,15 +139,20 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 -DMC_DEBUG_DISABLE_LIQUID_SPREADING -DMC_DEBUG_DISABLE_FLUID_GENERATION`
 （无需 JVM 参数；完整旗标名以 `THREE-STATES.md` 为准）。
 
-**混用（fail-fast）**：若 JVM 带了官方旗标（`MC_DEBUG_ENABLED` + `MC_DEBUG_ENABLE_FARLANDS`）而世界
-`mode≠native` → **进入该世界时 `POLICY VIOLATION` 直接中断**（不静默覆盖，保证实验可归因）。
-出路：去掉 JVM 旗标，或把世界改 `mode=native`。
+启用官方边境之地旗标时，世界需显式选择 `noise=mc263_debug`，或沿用 `mode=native` 与 mc263 折叠的组合。其他组合会触发 `POLICY VIOLATION`。
 
-#### JVM 噪声折叠开关
+#### 世界噪声模式
 
-配套 fork 启动时读取 `-Dfarlands.noise.fold=mc263|mc262`。默认 `mc263` 使用 26.3 折叠，`mode=native` 仍可跳过折叠。显式选择 `mc262` 时，所有世界的 `GradientNoise.wrap` 使用 26.2 的 `Mth.lfloor` 算式，小值和官方调试旗标也走该算式。世界模式的流体行为和旗标校验照常生效。切换折叠需要重启 JVM，只影响新生成区块。
+在创建世界的 FarLands 页签选择“噪声”，或编辑存档的 `farlands.properties`。旧存档缺省为 `mc263`。重新进入世界后，该设置应用于新生成的区块。
 
-`-Dfarlands.noise.sampling=mc263|mc262` 默认使用 `mc263`。选择 `mc262` 时，同时设置 `-Dfarlands.noise.fold=mc262`。折叠结果超出 int 晶格范围时，普通 Perlin 和主地形混合采用 26.2 的饱和 int 取整和 double 梯度插值，主地形的八度累加与混合也用 double。写入 26.3 的 float 密度图前，密度幅值限于 2^120。折叠后可用 int 晶格的常规区域沿用 26.3 采样。切换采样需要重启 JVM，只影响新生成区块。
+| `noise` | 折叠与采样 |
+| --- | --- |
+| `mc263` | 默认，沿用 26.3 路径。 |
+| `post118` | 折叠和采样均使用 `mc262`。投影先把帧原点转为 double，再加局部偏移。 |
+| `mc263_debug` | 26.3 官方调试路径。启动时需同时传入 `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`。 |
+| `pre118` / `cwg` | 尚未实现。创建界面及存档加载均拒绝。 |
+
+`-Dfarlands.noise=<值>` 可覆盖世界选择。诊断参数 `-Dfarlands.noise.fold=mc263|mc262` 和 `-Dfarlands.noise.sampling=mc263|mc262` 可分别覆盖对应路径。选择 mc262 采样时，折叠也须为 mc262。折叠后超出 int 晶格时，兼容采样采用 26.2 的饱和 int 取整和 double 插值，写入 float 密度图前限制幅值为 2^120。官方调试旗标与 mc262 折叠互斥。
 
 ---
 
@@ -349,13 +349,7 @@ java -Dfarlands.mode=aligned -Dfarlands.debug=1 -jar <游戏启动器>
 
 ### 6.1 标签页
 
-创建世界界面有三个 FarLands 标签页；选择在生成前写入世界文件。
-
-- **FarLands**：`debug`、`fluid_tick_limit`
-- **地形 / Terrain**：`mode`
-- **全局设置（标题页）**：`debug`、`testgen`、`testgen_stop`、`testgen_settle`、`testgen_spawn`
-
-**"Save as global default"** 把当前标签页的值写回全局模板。
+创建世界界面的 FarLands 页签在生成前写入世界文件。标题页的全局设置管理 `debug` 和测试工具选项。
 
 **界面行为**：
 

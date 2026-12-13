@@ -19,6 +19,7 @@ public final class WorldDraft {
 
     private static final String[] KEYS = {
         "mode",
+        FarConfig.NOISE,
         "fluid_tick_limit",
         "debug",
         "testgen", "testgen_stop", "testgen_settle", "testspawn"
@@ -61,7 +62,8 @@ public final class WorldDraft {
             sb.append("# FarLands G1 - world configuration (set on the create-world screen)\n");
             sb.append("# Edit this file and re-enter the world; see docs/CONFIG.md.\n");
             for (String key : KEYS) {
-                String v = p.getProperty(key);
+                String v = FarConfig.NOISE.equals(key)
+                    ? p.getProperty(key, FarConfig.DEFAULT_NOISE) : p.getProperty(key);
                 if (v != null) {
                     sb.append(key).append('=').append(v).append('\n');
                 }
@@ -73,8 +75,12 @@ public final class WorldDraft {
         } catch (Exception e) {
             System.out.println("[FarLands-G1] draft write FAILED: " + e);
         } finally {
-            draft = null;
-            FarConfig.setDraft(null);
+            clear();
         }
+    }
+
+    public static void clear() {
+        draft = null;
+        FarConfig.setDraft(null);
     }
 }

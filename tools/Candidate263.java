@@ -1,6 +1,8 @@
 import com.farlands.g1.worldgen.LegacyBlendedSampler;
+import com.farlands.g1.util.FarConfig;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.resources.Identifier;
@@ -43,6 +45,7 @@ public class Candidate263 {
     public static void main(String[] args) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+        FarConfig.load(Path.of("."));
         var sample = LegacyBlendedSampler.class.getDeclaredMethod("sampleDouble", double.class, double.class, double.class);
         sample.setAccessible(true);
         var sampleOctave = LegacyBlendedSampler.Octave.class.getDeclaredMethod("sample",
