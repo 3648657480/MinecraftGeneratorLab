@@ -152,6 +152,8 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 
 配套 fork 启动时读取 `-Dfarlands.noise.fold=mc263|mc262`。默认 `mc263` 使用 26.3 折叠，`mode=native` 仍可跳过折叠。显式选择 `mc262` 时，所有世界的 `GradientNoise.wrap` 使用 26.2 的 `Mth.lfloor` 算式，小值和官方调试旗标也走该算式。世界模式的流体行为和旗标校验照常生效。切换折叠需要重启 JVM，只影响新生成区块。
 
+`-Dfarlands.noise.sampling=mc263|mc262` 默认使用 `mc263`。选择 `mc262` 时，同时设置 `-Dfarlands.noise.fold=mc262`。折叠结果超出 int 晶格范围时，普通 Perlin 和主地形混合采用 26.2 的饱和 int 取整和 double 梯度插值，主地形的八度累加与混合也用 double。写入 26.3 的 float 密度图前，密度幅值限于 2^120。折叠后可用 int 晶格的常规区域沿用 26.3 采样。切换采样需要重启 JVM，只影响新生成区块。
+
 ---
 
 ### 1.2 `fluid_tick_limit`

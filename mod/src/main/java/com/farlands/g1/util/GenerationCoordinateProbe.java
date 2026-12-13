@@ -117,6 +117,18 @@ public final class GenerationCoordinateProbe {
         }
     }
 
+    public static void legacyBlend(double x, int y, double z, double density, float stored) {
+        if (first("legacyBlend")) {
+            log("26.2 blend x=%a y=%d z=%a density=%a buffer=%a", x, y, z, density, stored);
+        }
+    }
+
+    public static void legacyPerlin(double x, double y, double z, double density, float stored) {
+        if (first(Double.isFinite(density) ? "legacyPerlin" : "legacyPerlinNonFinite")) {
+            log("26.2 Perlin x=%a y=%a z=%a density=%a buffer=%a", x, y, z, density, stored);
+        }
+    }
+
     private static boolean first(String stage) {
         Trace trace = ENABLED ? ACTIVE.get() : null;
         return trace != null && trace.stages.add(stage);

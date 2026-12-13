@@ -5,6 +5,75 @@
 
 更新：2026-12-13
 
+## post118 第二轮 · 26.2 噪声采样
+
+- **closed（SAMPLE.01–05）**。起点 `533924c`，跟踪工作树干净。固定种子 1729、普通主世界、结构和并行关闭、视距和模拟距离 4、`mode=vanilla`、`terrain.mode=vanilla`。三桶固定 Z=0，桶距 2^28 方块。验收定义见 [TASK.md](TASK.md)。[共享状态](../build/post118-sampling/shared-state.txt)
+
+### SAMPLE.01 两版采样与原始数值
+
+下表偏移取自两版实际 jar 的 `javap -p -c -l`。类名均位于 `net.minecraft.world.level.levelgen.synth`，`Mth` 位于 `net.minecraft.util`。
+
+| 文件及方法 | 字节码关键差异 |
+| --- | --- |
+| 26.2 `ImprovedNoise.java` · `noise(DDDDD)D`，43–73 行 | 25–44 依次调用 `Mth.floor(D)I`。46–68 的 `i2d/dsub` 保留三个 double 晶格余量。103–118 用 double 求 Y 偏移，112 再取 int 晶格。145 调用 `sampleAndLerp(IIIDDDD)D`，以原始 Y 余量作 fade，以修正后 Y 作点积。 |
+| 26.2 `ImprovedNoise.java` · `sampleAndLerp` 和 `gradDot` | 8 个角点用 `SimplexNoise.GRADIENT[hash & 15]` 和 `dot([IDDD)D`。246／253／260 调用 `smoothstep(D)D`，287 调用 `lerp3(DDDDDDDDDDD)D`。 |
+| 26.3 `SmearedPerlinNoise.java` · `get(DDD)F`、`computeFudgeY` | 1／12／23 先折叠，再加 double 偏移。36／43／50 调用 `Mth.floor(D)I`。61／78／91／109 用 `d2f` 缩窄余量，110 调用 `PerlinNoise.sampleAndLerp(IIIFFFF)F`。Y 修正仍以 double 计算，保留同一个 float ε 常量经提升得到的值。 |
+| 26.3 `PerlinNoise.java` · `sampleAndLerp`；`GradientNoise.java` · `permuteToGrad`、`gradDot`；`GradientNoise$Gradient.dot(FFF)F` | 三轴 fade 位于 246／253／260，走 `smoothstep(F)F`，287 走 `lerp3(FFFFFFFFFFF)F`。梯度仍用 16 项索引，float 点积使用 `i2f/fmul/fadd`。`GradientNoise` 本身无 `sample` 方法，插值在 `PerlinNoise`。 |
+| 26.3 `SmearedPerlinNoise.java` · `addToVolume`；`PerlinNoise.java` · `addToVolume` | 批量路径也按轴缓存 float fade，使用 float 梯度与插值。Smeared 的 100／172／235 为 `smoothstep(F)F`，660 为 float `lerp3`，664 写 `DensityBuffer.addTo(IF)V`。普通 Perlin 对应 100／172／231、642、646。 |
+| 两版 `Mth.java` · `floor(D)I`；当前 mod `MthFloorMixin` | 两版原方法均是 `Math.floor → d2i`，超范围饱和。当前 mod 的全局覆写为 `Math.floor → d2l → l2i`，在 k0 折叠后的坐标上得到低 32 位。新采样局部复现原版 int 饱和，不改全局 floor。 |
+| 26.2 `BlendedNoise.java` · `compute`；26.3 `BlendedNoise.java` · `compileSampler(RandomSource)` | 26.2 的 166／318／365 调用 double 单八度，388–409 用 double 做限幅混合与归一化。26.3 的 17–73 建三个 float 体积采样器，75–110 组装 clamp 和 lerp。只提升角点插值仍会在八度合计或缩窄时溢出。 |
+
+26.2 参照使用安装的命名 jar，SHA-256 `40896ee9f1e2bec3c934daac7e93d41e9e3d9c2f8ae0ca366d52ffbfd1afa290`。本机具备 DFU 10.0.21、fastutil 8.5.18、Guava 33.6.0-jre。独立探针直接调用原类，单噪声使用 `LegacyRandomSource(1729)` 和地形最高频八度的输入参数。混合密度使用同种子的 `BlendedNoise` 原方法，只用探针改写入口 X/Z 两个 `i2d` 以传入超 int 坐标。这里的密度为地形混合项，含水层使用的最终密度另从区块试验记录。首试缺注册表初始化，加入原版 Bootstrap 后取值成功。
+
+| 26.2 种子 1729，Y=64 | 折叠 X / Z | 单八度噪声 | 地形混合密度 |
+| --- | --- | --- | --- |
+| (k0, 0) | `0x1.0p36` / 0 | `0x1.3d4440b98a892p219` | `0x1.22a4120c69af5p203` |
+| (k0, k0) | `0x1.0p36` / `0x1.0p36` | `0x1.30930fd908cdp403` | `0x1.b7ba597c59524p386` |
+
+[26.2 单噪声](../build/post118-sampling/262-ImprovedNoise.txt) · [26.3 单噪声](../build/post118-sampling/263-SmearedPerlinNoise.txt) · [26.3 梯度](../build/post118-sampling/263-GradientNoise.txt) · [参考数值](../build/post118-sampling/reference.log)
+
+### SAMPLE.02 实装与受控试次
+
+`-Dfarlands.noise.sampling=mc263|mc262` 默认 `mc263`。`mc262` 配合 `-Dfarlands.noise.fold=mc262`，只在折叠值逃逸 int 晶格时启用兼容路径。普通 Perlin 及主地形八度按 26.2 的 int 饱和、double 梯度、fade 和 lerp 采样，主混合累加与分支选择保持 double。进入 26.3 float 密度图时，幅值裁到 2^120 以给后续加减保留空间。两个种子、四组 X/Z、四个 Y 共 32 点，单噪声和地形混合各 32/32 逐位匹配 26.2 的直接数值，比较在缩窄前进行。探针留在实验目录。
+
+先只替换主混合。k0 首个格点得到 `-0x1.0d0047273c82cp202`，缩窄为有限 `-0x1.0p120`，最终含水层仍收到 NaN，水面仍为 Y=62。第二轮保留主混合，将普通 Perlin 溢出晶格切换到同一兼容路径。测得普通 Perlin 首个例子的 double 为 `0x1.4c46bb0f045f8p496`，限制后写入 `0x1.0p120`，随后 k0 地表升至 Y=253–255。
+
+[主混合单变量试次](../build/post118-sampling/sample-smoke-k0-mc262-vanilla/console.log) · [第二轮](../build/post118-sampling/sample-trial2-k0-mc262-vanilla/console.log) · [逐位对照](../build/post118-sampling/candidate-check.log)
+
+### SAMPLE.03 三桶与墙位
+
+各试次使用独立新世界、单目标 FULL。日志核对种子、帧坐标、`testgen-grid-v4`、`blended-noise-sampling-v1`、远域 `save-all flush` 和正常停服，回读确认无结构、绝对地址、FULL 及 DataVersion 5023。表中取 256 列各自最高非空气 Y 和总体标准差。主矩阵使用种子 1729、`fold=mc262`、`sampling=mc262`、`cacheKeys=vanilla`。
+
+| X 桶，Z=0 | 绝对区块 X | 最高非空气 min / max / σ | Y≥300 列数 | 非空气列数 | 最高非液体 min / max / σ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| k0−1 | 113047773059701264089088 | 62 / 62 / 0 | 0 | 256 | 55 / 59 / 1.041 |
+| k0 | 113047773059701280866304 | 253 / 255 / 0.329 | 0 | 256 | 253 / 255 / 0.329 |
+| k0+1 | 113047773059701297643520 | 253 / 255 / 0.372 | 0 | 256 | 253 / 255 / 0.372 |
+
+- k0 桶中心恢复高地，225 列最高为 Y=254。最高 Y=255，距本轮最高可放置层 Y=319 还有 64 格。固定折叠只把采样改回 `mc263` 时，k0 重复第一轮的 Y=62 水面，256 列无非液体，方块和解压 NBT 均一致。
+- G1 §8.4 记录坐标所在区块出现条板墙。绝对方块 X=1808764368955220359643139 到 1808764368955220359643140 的相邻两排，16 对列顶跃升 189–192 格。墙面在 Y=100、150、200、250 各有 16 个朝低侧的裸露非液体方块，Y=65–252 合计 2,822 个裸露面。墙位全块最高非空气 Y=62–255、σ=83.087。
+- 历史同址 (k0,k0) 的种子 12345 测得 247 列 Y=252、9 列 Y=253。G1 §8.3 的同种子中心读数为 Y=252。种子 1729 对角线本轮为 Y=253–254。在这些条件下，高地和墙面均可复现，Y≥300 的列数均为零。
+
+[逐列与基线](../build/post118-sampling/acceptance.json) · [墙面剖面](../build/post118-sampling/wall-evidence.log) · [G1 记录](EXPERIMENTS.md#83-起点机测定案2026-09-242-种子)
+
+### SAMPLE.04 回归
+
+- 零帧 (3,-2) 的默认模式以及 `mc262` 组合下的两种 `cacheKeys` 均与历史解压 NBT 逐字节一致，30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`。
+- (134217711,0) 的 `cacheKeys=vanilla` 与 `wide` 各自与前版及原点平移一节的试次均为 0/98,304 格差异，解压 NBT 一致。两模式之间仍为 3,620 格差异。k0 的 `vanilla` 缓存键组平移原点一节后也是 0/98,304 格，解压 NBT 一致。
+
+[回归对照](../build/post118-sampling/comparison.log)
+
+### SAMPLE.05 构建与安装
+
+JDK 25 下 `gradlew.bat --offline --no-parallel :mod:build :patcher-cli:build` 成功，含 `frameCoordinateCheck`。重打 identity fork，34,225 个 ZIP 项名及解压内容与验收件逐项一致。补丁器报告此前已有的可选 `GsuPatch` 签名缺失。已覆盖安装至 `26.3-A FarLands`，旧配套件均保留为后缀 `.jar.before-post118-sampling-533924c`。
+
+| 验收并安装的产物 | SHA-256 |
+| --- | --- |
+| mod | `e2ae91c8580ba2f70129c3cfeba87a3bc02e7a29393f55f9a224d18be970b676` |
+| identity fork | `0f5079ce93763d28fe4150e9a61051a0f31f8572b166de78115d2866a7995fbf` |
+
+[构建](../build/post118-sampling/build-release.log) · [fork 逐项校验](../build/post118-sampling/fork-verification.log) · [覆盖安装](../build/post118-sampling/install.log)
+
 ## post118 第一轮 · 26.2 噪声折叠
 
 - **closed（FOLD.01–05）**。起点 `e4085c2`。固定种子 1729、普通主世界、结构关闭、串行、视距和模拟距离 4、`terrain.mode=vanilla`。主矩阵固定 `mode=vanilla`、`terrain.cacheKeys=vanilla` 和 Z=0。每次使用独立新世界和单目标 FULL。核对 `testgen-grid-v4`、帧坐标、缓存键、落盘 FULL、远域 `save-all flush` 与正常停服。各桶以绝对方块 X=1808764368955220493860864 为 k0，相邻桶相差 2^28 方块。原本地 TASK 和修改前安装哈希已归档。[共享状态](../build/post118-fold/shared-state.txt) · [修改前基线](../build/post118-fold/baseline.json)
@@ -24,7 +93,7 @@
 - FOLD.03 的 k0 日志记录同一折叠输入 `0x4570000000000001`。mc263 返回 0，mc262 得 68,719,476,736，随后晶格相对坐标进入 float `smoothstep` 得 `Infinity`，`DensityBuffer.addTo` 写入 `NaN`，含水层在取样点返回空气。[mc263 日志](../build/post118-fold/post118-candidate-k0-mc263-vanilla/console.log) · [mc262 日志](../build/post118-fold/post118-candidate-k0-mc262-vanilla/console.log)
 - FOLD.04 在绝对区块 `(134217711,0)`，每种折叠与每种缓存键的组合均只移动一节原点，四组皆为 0/98,304 方块差异且解压 NBT 一致。两种缓存键分别与各自的修改前基线比较也均为零差异。缓存键 `vanilla` 与 `wide` 之间的 3,620 格差异和修改前相同。[回归对比](../build/post118-fold/acceptance.json)
 - FOLD.05 JDK 25 离线 `:mod:build :patcher-cli:build` 成功，含 `frameCoordinateCheck`。已覆盖安装 `26.3-A FarLands` 配套件。构建、运行、安装各自的 SHA-256 一致，fork 为 `0f5079ce93763d28fe4150e9a61051a0f31f8572b166de78115d2866a7995fbf`，mod 为 `c292b14ef2ae8bce147378e02d65d2f77d70335ec0e1d7b02b2c851b7533d1a8`。旧配套件均备份为 `.jar.before-post118-e4085c2`。[构建](../build/post118-fold/build.log) · [安装](../build/post118-fold/install.log)
-- **paused（G1 形态兼容）**。边界为已验证的折叠切换，兼容采样尚未开始。恢复时从种子 12345、固定格点和同一折叠输出开始，逐项对照 26.2 `ImprovedNoise` 与 26.3 `SmearedPerlinNoise` 的晶格下取整、相对坐标、梯度索引值与 fade/lerp 精度。先只把已测溢出的 float 路径改为 double 对照，记录首次密度分歧，再决定是否另测梯度表；以近域 NBT、两帧、k0 相邻桶和 G1 的墙坐标分别验收。单点直调和坐标跟踪均为探针。
+- **历史暂停边界（G1 形态兼容，现由第二轮接续）**。边界为已验证的折叠切换，兼容采样尚未开始。恢复时从种子 12345、固定格点和同一折叠输出开始，逐项对照 26.2 `ImprovedNoise` 与 26.3 `SmearedPerlinNoise` 的晶格下取整、相对坐标、梯度索引值与 fade/lerp 精度。先只把已测溢出的 float 路径改为 double 对照，记录首次密度分歧，再决定是否另测梯度表；以近域 NBT、两帧、k0 相邻桶和 G1 的墙坐标分别验收。单点直调和坐标跟踪均为探针。
 
 ## K0 ～ 26.3 绝对坐标与密度诊断
 

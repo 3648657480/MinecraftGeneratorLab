@@ -181,6 +181,8 @@ Fix: remove the JVM flags, or set the world to `mode=native`.
 
 The matching fork reads `-Dfarlands.noise.fold=mc263|mc262` at startup. The default `mc263` uses the 26.3 fold, and `mode=native` can still bypass it. Explicit `mc262` makes `GradientNoise.wrap` use the 26.2 `Mth.lfloor` expression in every world, including small inputs and when the official debug flag is set. World-mode fluid behavior and flag validation still apply. Changing the fold requires a JVM restart and affects newly generated chunks.
 
+`-Dfarlands.noise.sampling=mc263|mc262` defaults to `mc263`. For `mc262`, also set `-Dfarlands.noise.fold=mc262`. When folded inputs escape the int lattice, ordinary Perlin and the terrain blend use the 26.2 saturating int floor and double gradient interpolation. The terrain blend also accumulates and blends its octaves in double. Values entering the 26.3 float density graph are capped at a magnitude of 2^120. The 26.3 sampler handles ordinary coordinates where the folded inputs fit the lattice. Changing the sampling mode requires a JVM restart and affects newly generated chunks.
+
 ---
 
 ### 1.2 `fluid_tick_limit`
