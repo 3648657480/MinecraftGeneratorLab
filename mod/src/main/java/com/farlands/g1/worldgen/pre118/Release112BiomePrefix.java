@@ -19,7 +19,7 @@ final class Release112BiomePrefix {
     void decorate(Random random, int biome, int x, int z, int absoluteX, int absoluteZ) {
         switch (biome) {
             case 1, 129 -> {
-                if (GRASS_NOISE.value((absoluteX + 8) / 200.0, (absoluteZ + 8) / 200.0) >= -0.8) {
+                if (grassNoise(absoluteX + 8, absoluteZ + 8, 200.0) >= -0.8) {
                     doublePlants(random, x, z, 2, 7);
                 }
                 if (biome == 129) doublePlants(random, x, z, 0, 10);
@@ -62,6 +62,10 @@ final class Release112BiomePrefix {
         }
     }
 
+    static double grassNoise(int x, int z, double scale) {
+        return GRASS_NOISE.value(x / scale, z / scale);
+    }
+
     private void doublePlants(Random random, int x, int z, int plant, int count) {
         for (int i = 0; i < count; i++) doublePlantAttempt(random, x, z, plant);
     }
@@ -90,47 +94,8 @@ final class Release112BiomePrefix {
         for (int dx = 0; dx < 4; dx++) for (int dz = 0; dz < 4; dz++) {
             int bx = x + 9 + dx * 4 + random.nextInt(3);
             int bz = z + 9 + dz * 4 + random.nextInt(3);
-            if (random.nextInt(20) == 0) mushroom(random, bx, trees.height(bx, bz), bz);
+            if (random.nextInt(20) == 0) Release112Flora.hugeMushroom(terrain, random, bx, trees.height(bx, bz), bz);
             else trees.place(random, biome, bx, bz);
-        }
-    }
-
-    private void mushroom(Random random, int x, int y, int z) {
-        boolean brown = random.nextBoolean();
-        int height = 4 + random.nextInt(3);
-        if (random.nextInt(12) == 0) height *= 2;
-        if (y < 1 || y + height + 1 >= 256) return;
-        for (int dy = 0; dy <= height + 1; dy++) {
-            int r = dy <= 3 ? 0 : 3;
-            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-                int b = block(x + dx, y + dy, z + dz);
-                if (b != 0 && b != Release112Trees.LEAVES && b != Release112Trees.LEAVES2) return;
-            }
-        }
-        int soil = block(x, y - 1, z);
-        if (soil != 2 && soil != 3 && soil != 110) return;
-        int material = brown ? BROWN_MUSHROOM : RED_MUSHROOM;
-        for (int dy = brown ? height : height - 3; dy <= height; dy++) {
-            int r = brown ? 3 : dy < height ? 2 : 1;
-            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-                int faceX = Integer.compare(dx, 0) * (Math.abs(dx) == r ? 1 : 0);
-                int faceZ = Integer.compare(dz, 0) * (Math.abs(dz) == r ? 1 : 0);
-                if (brown || dy < height) {
-                    if (faceX != 0 && faceZ != 0) continue;
-                    if (faceX != 0 && Math.abs(dz) == r - 1) faceZ = Integer.signum(dz);
-                    if (faceZ != 0 && Math.abs(dx) == r - 1) faceX = Integer.signum(dx);
-                }
-                int meta = 5 + faceX + 3 * faceZ;
-                if (dy < height && meta == 5) continue;
-                if (!Release112Trees.opaqueCube(block(x + dx, y + dy, z + dz))) {
-                    terrain.set(x + dx, y + dy, z + dz, material | (meta << 12));
-                }
-            }
-        }
-        for (int dy = 0; dy < height; dy++) {
-            if (!Release112Trees.opaqueCube(block(x, y + dy, z))) {
-                terrain.set(x, y + dy, z, material | (10 << 12));
-            }
         }
     }
 

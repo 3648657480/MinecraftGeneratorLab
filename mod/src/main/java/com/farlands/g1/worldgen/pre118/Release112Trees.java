@@ -113,12 +113,16 @@ final class Release112Trees {
 
     int height(int x, int z) {
         for (int y = 255; y >= 0; y--) {
-            if (switch (terrain.get(x, y, z) & 0xfff) {
-                case 0, 6, 10, 11, 50, 52, 54, 78, 81, 106, 111, 127, 175 -> false;
-                default -> true;
-            }) return y + 1;
+            if (blocksSkylight(terrain.get(x, y, z) & 0xfff)) return y + 1;
         }
         return 0;
+    }
+
+    static boolean blocksSkylight(int block) {
+        return switch (block) {
+            case 0, 6, 10, 11, 50, 52, 54, 78, 81, 106, 111, 127, 175 -> false;
+            default -> !Release112Flora.isSmallPlant(block);
+        };
     }
 
     private Pos top(int x, int z) {
@@ -602,7 +606,10 @@ final class Release112Trees {
     }
 
     private static boolean vineMaterial(int block) {
-        return block == VINE || block == Release112BiomePrefix.DOUBLE_PLANT;
+        return switch (block) {
+            case VINE, Release112BiomePrefix.DOUBLE_PLANT, Release112Flora.GRASS, Release112Flora.DEAD_BUSH -> true;
+            default -> false;
+        };
     }
 
     private static boolean replaceable(int block) {

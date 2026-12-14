@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.HugeMushroomBlock;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
@@ -42,6 +44,10 @@ public final class Pre118TerrainProvider {
             Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES};
     private static final Block[] DOUBLE_PLANTS = {Blocks.SUNFLOWER, Blocks.LILAC, Blocks.TALL_GRASS,
             Blocks.LARGE_FERN, Blocks.ROSE_BUSH, Blocks.PEONY};
+
+    private static final Block[] FLOWERS = {Blocks.POPPY, Blocks.BLUE_ORCHID, Blocks.ALLIUM,
+            Blocks.AZURE_BLUET, Blocks.RED_TULIP, Blocks.ORANGE_TULIP, Blocks.WHITE_TULIP,
+            Blocks.PINK_TULIP, Blocks.OXEYE_DAISY};
 
     private Pre118TerrainProvider() {}
 
@@ -136,7 +142,7 @@ public final class Pre118TerrainProvider {
         });
         chunk.markUnsaved();
         if (GenerationCoordinateProbe.ENABLED) {
-            System.out.printf("[FarLands] pre118-population-v2 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+            System.out.printf("[FarLands] pre118-population-v3 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
             System.out.flush();
         }
@@ -167,6 +173,11 @@ public final class Pre118TerrainProvider {
             case Release112BiomePrefix.DOUBLE_PLANT -> DOUBLE_PLANTS[meta & 7].defaultBlockState()
                     .setValue(DoublePlantBlock.HALF, (meta & 8) == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
             case Release112BiomePrefix.BROWN_MUSHROOM, Release112BiomePrefix.RED_MUSHROOM -> mushroomState(id, meta);
+            case Release112Flora.FLOWER -> FLOWERS[meta].defaultBlockState();
+            case Release112Flora.PUMPKIN -> Blocks.CARVED_PUMPKIN.defaultBlockState()
+                    .setValue(CarvedPumpkinBlock.FACING, Direction.from2DDataValue(meta));
+            case Release112Flora.FLOWING_WATER -> Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, meta);
+            case Release112Flora.FLOWING_LAVA -> Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, meta);
             default -> terrainBlock(id, meta, legacy).defaultBlockState();
         };
     }
@@ -201,7 +212,7 @@ public final class Pre118TerrainProvider {
             case Release112Dungeons.COBBLESTONE -> Blocks.COBBLESTONE;
             case 7 -> Blocks.BEDROCK;
             case 9 -> Blocks.WATER;
-            case Release112Carvers.FLOWING_LAVA, Release112Carvers.LAVA -> Blocks.LAVA;
+            case Release112Carvers.LAVA -> Blocks.LAVA;
             case 12 -> meta == 1 ? Blocks.RED_SAND : Blocks.SAND;
             case 13 -> Blocks.GRAVEL;
             case Release112Ores.GOLD -> Blocks.GOLD_ORE;
@@ -217,7 +228,14 @@ public final class Pre118TerrainProvider {
             case 80 -> Blocks.SNOW_BLOCK;
             case Release112GroundPatches.CLAY -> Blocks.CLAY;
             case 110 -> Blocks.MYCELIUM;
-            case 111 -> Blocks.LILY_PAD;
+            case Release112Flora.GRASS -> meta == 2 ? Blocks.FERN : Blocks.SHORT_GRASS;
+            case Release112Flora.DEAD_BUSH -> Blocks.DEAD_BUSH;
+            case Release112Flora.DANDELION -> Blocks.DANDELION;
+            case Release112Flora.BROWN_MUSHROOM -> Blocks.BROWN_MUSHROOM;
+            case Release112Flora.RED_MUSHROOM -> Blocks.RED_MUSHROOM;
+            case Release112Flora.CACTUS -> Blocks.CACTUS;
+            case Release112Flora.REEDS -> Blocks.SUGAR_CANE;
+            case Release112Flora.LILY_PAD -> Blocks.LILY_PAD;
             case Release112Ores.EMERALD -> Blocks.EMERALD_ORE;
             case 159 -> Blocks.DYED_TERRACOTTA.pick(DyeColor.byId(meta));
             case 172 -> Blocks.TERRACOTTA;

@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Random;
 
 /** Replays population from absolute source chunks without mutating adjacent game chunks. */
-final class Release112Population implements Release112Lakes.Terrain, Release112Dungeons.Terrain {
+final class Release112Population implements Release112Flora.Terrain, Release112Dungeons.Terrain {
     private static final Release112Simplex TEMPERATURE = new Release112Simplex(new Random(1234), 1);
     private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
@@ -38,6 +38,7 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
         var region = new Release112Population(seed, chunkX, chunkZ, target);
         var trees = new Release112Trees(region);
         var prefix = new Release112BiomePrefix(region, trees);
+        var flora = new Release112Flora(region, trees);
         var random = new Random(seed);
         long xSalt = random.nextLong() / 2 * 2 + 1;
         long zSalt = random.nextLong() / 2 * 2 + 1;
@@ -54,12 +55,14 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
                 Release112Lakes.water(region, random, biome, x, z);
                 Release112Lakes.lava(region, random, x, z);
                 Release112Dungeons.populate(region, random, x, z);
-                prefix.decorate(random, biome, x, z, sourceX.intValue() << 4, sourceZ.intValue() << 4);
+                int absoluteX = sourceX.intValue() << 4, absoluteZ = sourceZ.intValue() << 4;
+                prefix.decorate(random, biome, x, z, absoluteX, absoluteZ);
                 Release112Ores.decorateSource(random, biome, sourceX, sourceZ, dx, dz, region::replaceStone);
                 Release112GroundPatches.sand(region, random, biome, x, z);
                 Release112GroundPatches.clay(region, random, x, z);
                 Release112GroundPatches.gravel(region, random, biome, x, z);
                 trees.decorate(random, biome, x, z);
+                flora.decorate(random, biome, x, z, absoluteX, absoluteZ);
                 if (dx == 0 && dz == 0) Release112Ores.decorateMountain(random, biome, region::replaceStone);
             }
         }
@@ -127,17 +130,22 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
             float offset = (float) (TEMPERATURE.value(bx, bz) * 4);
             temperature -= (offset + y - 64.0f) * 0.05f / 30.0f;
         }
-        return temperature < 0.15f && !hasLight(x, y, z, 5, false);
+        return temperature < 0.15f && !hasLight(x, y, z, 5, false, false);
     }
 
     @Override
     public boolean skylit(int x, int y, int z) {
-        return hasLight(x, y, z, 14, true);
+        return hasLight(x, y, z, 14, true, false);
+    }
+
+    @Override
+    public boolean mushroomShade(int x, int y, int z) {
+        return !hasLight(x, y, z, 2, true, true) && !hasLight(x, y, z, 2, false, true);
     }
 
     // FEATURES replay has no live light engine. Test the required light thresholds
     // from the same carved blocks and preceding population writes as the placement itself.
-    private boolean hasLight(int x, int y, int z, int range, boolean sky) {
+    private boolean hasLight(int x, int y, int z, int range, boolean sky, boolean mushroom) {
         var queue = new ArrayDeque<LightSearch>();
         var visited = new HashMap<Cell, Integer>();
         queue.add(new LightSearch(new Cell(x, y, z), range));
@@ -147,10 +155,13 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
             if (visited.getOrDefault(p, -1) >= step.remaining()) continue;
             visited.put(p, step.remaining());
             int block = get(p.x(), p.y(), p.z()) & 0xfff;
-            if (sky ? openToSky(p) : block == 10 || block == 11) return true;
+            boolean lit = sky ? openToSky(p, mushroom)
+                    : block == 10 || block == 11 || mushroom && block == 50 && step.remaining() >= 1;
+            if (lit) return true;
             int cost = switch (block) {
                 case 8, 9, Release112Lakes.ICE -> 3;
-                default -> Release112Lakes.solid(block) ? 15 : 1;
+                case Release112Trees.LEAVES, Release112Trees.LEAVES2 -> mushroom ? 1 : 15;
+                default -> (mushroom ? Release112Trees.blocksSkylight(block) : Release112Lakes.solid(block)) ? 15 : 1;
             };
             int remaining = step.remaining() - cost;
             if (remaining < 0) continue;
@@ -161,11 +172,12 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
         return false;
     }
 
-    private boolean openToSky(Cell p) {
+    private boolean openToSky(Cell p, boolean mushroom) {
         int[] column = column(p.x(), p.z());
         for (int y = column.length - 1; y >= Math.max(0, p.y()); y--) {
             int block = column[y] & 0xfff;
-            if (block != Release112Terrain.AIR && block != 111) return false;
+            if (mushroom ? Release112Trees.blocksSkylight(block)
+                    : block != Release112Terrain.AIR && block != Release112Flora.LILY_PAD) return false;
         }
         return true;
     }

@@ -132,6 +132,7 @@ final class Release112Lakes {
     }
 
     static boolean solid(int block) {
-        return block != Release112Terrain.AIR && !liquid(block) && block != 111;
+        return block != Release112Terrain.AIR && !liquid(block) && block != Release112Flora.LILY_PAD
+                && !Release112Flora.isSmallPlant(block);
     }
 }
