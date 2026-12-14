@@ -212,10 +212,31 @@ public final class Pre118Spike {
             }
             return result;
         }
+
+        double[] release112Column(int startX, int startZ, int x, int z, double horizontal,
+                                  double vertical, int levels, boolean folded) {
+            double[] result = new double[levels];
+            double frequency = 1;
+            for (Improved layer : layers) {
+                double sampleX = startX * frequency * horizontal;
+                double sampleZ = startZ * frequency * horizontal;
+                if (folded) {
+                    sampleX = fold(sampleX);
+                    sampleZ = fold(sampleZ);
+                }
+                layer.addColumn(result, sampleX + x * (horizontal * frequency),
+                        sampleZ + z * (horizontal * frequency), vertical * frequency, 1 / frequency, true);
+                frequency *= 0.5;
+            }
+            return result;
+        }
     }
 
     private static final class Improved {
-        private final int[] permutation = new int[512];
+        private static final int[] GRAD_X = {1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0, 1, 0, -1, 0};
+        private static final int[] GRAD_Y = {1, 1, -1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1};
+        private static final int[] GRAD_Z = {0, 0, 0, 0, 1, 1, -1, -1, 1, 1, -1, -1, 0, 1, 0, -1};
+        private final int[] permutation;
         private final double offsetX;
         private final double offsetY;
         private final double offsetZ;
@@ -224,19 +245,15 @@ public final class Pre118Spike {
             offsetX = random.nextDouble() * 256;
             offsetY = random.nextDouble() * 256;
             offsetZ = random.nextDouble() * 256;
-            for (int i = 0; i < 256; i++) {
-                permutation[i] = i;
-            }
-            for (int i = 0; i < 256; i++) {
-                int swap = i + random.nextInt(256 - i);
-                int entry = permutation[swap];
-                permutation[swap] = permutation[i];
-                permutation[i] = entry;
-                permutation[i + 256] = entry;
-            }
+            permutation = noisePermutation(random);
         }
 
         void addColumn(double[] result, double sampleX, double sampleZ, double stepY, double amplitude) {
+            addColumn(result, sampleX, sampleZ, stepY, amplitude, false);
+        }
+
+        void addColumn(double[] result, double sampleX, double sampleZ, double stepY, double amplitude,
+                       boolean release112) {
             double x = sampleX + offsetX;
             double z = sampleZ + offsetZ;
             int latticeX = classicFloor(x);
@@ -250,8 +267,17 @@ public final class Pre118Spike {
 
             // The height-1 batch has its own XZ path with Y fixed at zero.
             if (result.length == 1) {
-                double front = row(ix, 0, iz, x, 0, z, u);
-                double back = row(ix, 0, iz + 1, x, 0, z - 1, u);
+                double front;
+                if (release112) {
+                    // The first corner is the only one using the two-term gradient.
+                    int a = permutation[permutation[permutation[ix]] + iz] & 15;
+                    int b = permutation[permutation[permutation[ix + 1]] + iz] & 15;
+                    front = lerp(u, GRAD_X[a] * x + GRAD_Z[a] * z,
+                            GRAD_X[b] * (x - 1) + GRAD_Y[b] * 0.0 + GRAD_Z[b] * z);
+                } else {
+                    front = row(ix, 0, iz, x, 0, z, u, false);
+                }
+                double back = row(ix, 0, iz + 1, x, 0, z - 1, u, release112);
                 result[0] += lerp(w, front, back) * amplitude;
                 return;
             }
@@ -268,10 +294,10 @@ public final class Pre118Spike {
                 int iy = latticeY & 255;
                 // Old bulk sampler retains these gradient lerps within the same Y cell.
                 if (iy != lastY) {
-                    frontBottom = row(ix, iy, iz, x, y, z, u);
-                    frontTop = row(ix, iy + 1, iz, x, y - 1, z, u);
-                    backBottom = row(ix, iy, iz + 1, x, y, z - 1, u);
-                    backTop = row(ix, iy + 1, iz + 1, x, y - 1, z - 1, u);
+                    frontBottom = row(ix, iy, iz, x, y, z, u, release112);
+                    frontTop = row(ix, iy + 1, iz, x, y - 1, z, u, release112);
+                    backBottom = row(ix, iy, iz + 1, x, y, z - 1, u, release112);
+                    backTop = row(ix, iy + 1, iz + 1, x, y - 1, z - 1, u, release112);
                     lastY = iy;
                 }
                 double v = fade(y);
@@ -279,11 +305,31 @@ public final class Pre118Spike {
             }
         }
 
-        private double row(int ix, int iy, int iz, double x, double y, double z, double u) {
+        private double row(int ix, int iy, int iz, double x, double y, double z, double u, boolean release112) {
             int a = permutation[permutation[ix] + iy] + iz;
             int b = permutation[permutation[ix + 1] + iy] + iz;
+            if (release112) {
+                int ga = permutation[a] & 15, gb = permutation[b] & 15;
+                return lerp(u, GRAD_X[ga] * x + GRAD_Y[ga] * y + GRAD_Z[ga] * z,
+                        GRAD_X[gb] * (x - 1) + GRAD_Y[gb] * y + GRAD_Z[gb] * z);
+            }
             return lerp(u, gradient(permutation[a], x, y, z), gradient(permutation[b], x - 1, y, z));
         }
+    }
+
+    static int[] noisePermutation(Random random) {
+        int[] permutation = new int[512];
+        for (int i = 0; i < 256; i++) {
+            permutation[i] = i;
+        }
+        for (int i = 0; i < 256; i++) {
+            int swap = i + random.nextInt(256 - i);
+            int entry = permutation[swap];
+            permutation[swap] = permutation[i];
+            permutation[i] = entry;
+            permutation[i + 256] = entry;
+        }
+        return permutation;
     }
 
     private static int classicFloor(double value) {

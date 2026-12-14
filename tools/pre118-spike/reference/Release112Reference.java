@@ -25,7 +25,7 @@ public final class Release112Reference {
         }
     }
 
-    private static final class TerrainWorld extends amu {
+    static final class TerrainWorld extends amu {
         private final anl biomes;
 
         TerrainWorld(bfd info) {
