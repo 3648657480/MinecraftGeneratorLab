@@ -20,8 +20,14 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.HugeMushroomBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -30,6 +36,13 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 
 /** Translates 1.12.2 terrain and biome IDs into a local 26.3 chunk. */
 public final class Pre118TerrainProvider {
+    private static final Block[] LOGS = {Blocks.OAK_LOG, Blocks.SPRUCE_LOG, Blocks.BIRCH_LOG,
+            Blocks.JUNGLE_LOG, Blocks.ACACIA_LOG, Blocks.DARK_OAK_LOG};
+    private static final Block[] LEAVES = {Blocks.OAK_LEAVES, Blocks.SPRUCE_LEAVES, Blocks.BIRCH_LEAVES,
+            Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES};
+    private static final Block[] DOUBLE_PLANTS = {Blocks.SUNFLOWER, Blocks.LILAC, Blocks.TALL_GRASS,
+            Blocks.LARGE_FERN, Blocks.ROSE_BUSH, Blocks.PEONY};
+
     private Pre118TerrainProvider() {}
 
     public static boolean applies(ServerLevel level, ChunkGenerator generator, ChunkAccess chunk) {
@@ -123,7 +136,7 @@ public final class Pre118TerrainProvider {
         });
         chunk.markUnsaved();
         if (GenerationCoordinateProbe.ENABLED) {
-            System.out.printf("[FarLands] pre118-population-v1 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+            System.out.printf("[FarLands] pre118-population-v2 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
             System.out.flush();
         }
@@ -131,10 +144,47 @@ public final class Pre118TerrainProvider {
 
     private static BlockState blockState(int legacy) {
         int meta = legacy >>> 12;
-        if ((legacy & 0xfff) == Release112Dungeons.CHEST) {
-            return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.from3DDataValue(meta));
-        }
-        Block block = switch (legacy & 0xfff) {
+        int id = legacy & 0xfff;
+        return switch (id) {
+            case Release112Dungeons.CHEST -> Blocks.CHEST.defaultBlockState()
+                    .setValue(ChestBlock.FACING, Direction.from3DDataValue(meta));
+            case Release112Trees.LOG, Release112Trees.LOG2 -> LOGS[(meta & 3) + (id == Release112Trees.LOG2 ? 4 : 0)]
+                    .defaultBlockState().setValue(RotatedPillarBlock.AXIS, switch (meta & 12) {
+                        case 4 -> Direction.Axis.X;
+                        case 8 -> Direction.Axis.Z;
+                        default -> Direction.Axis.Y;
+                    });
+            case Release112Trees.LEAVES, Release112Trees.LEAVES2 ->
+                    LEAVES[(meta & 3) + (id == Release112Trees.LEAVES2 ? 4 : 0)].defaultBlockState();
+            case Release112Trees.VINE -> Blocks.VINE.defaultBlockState()
+                    .setValue(VineBlock.SOUTH, (meta & 1) != 0)
+                    .setValue(VineBlock.WEST, (meta & 2) != 0)
+                    .setValue(VineBlock.NORTH, (meta & 4) != 0)
+                    .setValue(VineBlock.EAST, (meta & 8) != 0);
+            case Release112Trees.COCOA -> Blocks.COCOA.defaultBlockState()
+                    .setValue(CocoaBlock.FACING, Direction.from2DDataValue(meta & 3))
+                    .setValue(CocoaBlock.AGE, meta >> 2);
+            case Release112BiomePrefix.DOUBLE_PLANT -> DOUBLE_PLANTS[meta & 7].defaultBlockState()
+                    .setValue(DoublePlantBlock.HALF, (meta & 8) == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
+            case Release112BiomePrefix.BROWN_MUSHROOM, Release112BiomePrefix.RED_MUSHROOM -> mushroomState(id, meta);
+            default -> terrainBlock(id, meta, legacy).defaultBlockState();
+        };
+    }
+
+    private static BlockState mushroomState(int id, int meta) {
+        if (meta == 10) return Blocks.MUSHROOM_STEM.defaultBlockState()
+                .setValue(HugeMushroomBlock.UP, false).setValue(HugeMushroomBlock.DOWN, false);
+        Block block = id == Release112BiomePrefix.BROWN_MUSHROOM ? Blocks.BROWN_MUSHROOM_BLOCK : Blocks.RED_MUSHROOM_BLOCK;
+        return block.defaultBlockState()
+                .setValue(HugeMushroomBlock.NORTH, meta <= 3)
+                .setValue(HugeMushroomBlock.SOUTH, meta >= 7)
+                .setValue(HugeMushroomBlock.WEST, meta % 3 == 1)
+                .setValue(HugeMushroomBlock.EAST, meta % 3 == 0)
+                .setValue(HugeMushroomBlock.DOWN, false);
+    }
+
+    private static Block terrainBlock(int id, int meta, int legacy) {
+        return switch (id) {
             case Release112Terrain.AIR -> Blocks.AIR;
             case 1 -> switch (legacy) {
                 case Release112Ores.GRANITE -> Blocks.GRANITE;
@@ -165,15 +215,16 @@ public final class Pre118TerrainProvider {
             case Release112Ores.REDSTONE -> Blocks.REDSTONE_ORE;
             case Release112Lakes.ICE -> Blocks.ICE;
             case 80 -> Blocks.SNOW_BLOCK;
+            case Release112GroundPatches.CLAY -> Blocks.CLAY;
             case 110 -> Blocks.MYCELIUM;
             case 111 -> Blocks.LILY_PAD;
             case Release112Ores.EMERALD -> Blocks.EMERALD_ORE;
             case 159 -> Blocks.DYED_TERRACOTTA.pick(DyeColor.byId(meta));
             case 172 -> Blocks.TERRACOTTA;
+            case Release112BiomePrefix.PACKED_ICE -> Blocks.PACKED_ICE;
             case 179 -> Blocks.RED_SANDSTONE;
             default -> throw new IllegalArgumentException("Unknown 1.12.2 terrain block " + legacy);
         };
-        return block.defaultBlockState();
     }
 
     private static ResourceKey<Biome> biomeKey(int id) {

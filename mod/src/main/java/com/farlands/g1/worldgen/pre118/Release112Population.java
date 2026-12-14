@@ -36,11 +36,13 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
 
     static void decorate(long seed, BigInteger chunkX, BigInteger chunkZ, Target target) {
         var region = new Release112Population(seed, chunkX, chunkZ, target);
+        var trees = new Release112Trees(region);
+        var prefix = new Release112BiomePrefix(region, trees);
         var random = new Random(seed);
         long xSalt = random.nextLong() / 2 * 2 + 1;
         long zSalt = random.nextLong() / 2 * 2 + 1;
 
-        // Lakes and dungeons stay within the source and its positive X/Z neighbors.
+        // These features stay within the source and its positive X/Z neighbors.
         // Keep source order fixed so frame changes or parallel chunk requests cannot reorder writes.
         for (int dx = -1; dx <= 0; dx++) {
             for (int dz = -1; dz <= 0; dz++) {
@@ -52,18 +54,14 @@ final class Release112Population implements Release112Lakes.Terrain, Release112D
                 Release112Lakes.water(region, random, biome, x, z);
                 Release112Lakes.lava(region, random, x, z);
                 Release112Dungeons.populate(region, random, x, z);
-                advanceBiomePrefix(random, biome);
+                prefix.decorate(random, biome, x, z, sourceX.intValue() << 4, sourceZ.intValue() << 4);
                 Release112Ores.decorateSource(random, biome, sourceX, sourceZ, dx, dz, region::replaceStone);
+                Release112GroundPatches.sand(region, random, biome, x, z);
+                Release112GroundPatches.clay(region, random, x, z);
+                Release112GroundPatches.gravel(region, random, biome, x, z);
+                trees.decorate(random, biome, x, z);
+                if (dx == 0 && dz == 0) Release112Ores.decorateMountain(random, biome, region::replaceStone);
             }
-        }
-    }
-
-    private static void advanceBiomePrefix(Random random, int biome) {
-        // Forests roll a double-plant count before the base decorator. The biome's
-        // height-dependent plant attempts and roofed forest canopy still need their own pass.
-        switch (biome) {
-            case 4, 18, 27, 28, 29, 132, 155, 156, 157 -> random.nextInt(5);
-            default -> { }
         }
     }
 

@@ -43,9 +43,6 @@ final class Release112Ores {
         if ((biome >= 37 && biome <= 39) || (biome >= 165 && biome <= 167)) {
             scatter(random, target, MESA_GOLD, baseX, baseZ, targetX, targetZ);
         }
-        if (dx == 0 && dz == 0 && mountain(biome)) {
-            emeralds(random, target);
-        }
     }
 
     private static int geometryBase(BigInteger sourceChunk) {
@@ -72,8 +69,9 @@ final class Release112Ores {
         }
     }
 
-    private static void emeralds(Random random, Target target) {
+    static void decorateMountain(Random random, int biome, Target target) {
         // In the full decorator this follows the biome's surface plants and springs.
+        if (!mountain(biome)) return;
         int count = 3 + random.nextInt(6);
         for (int i = 0; i < count; i++) {
             int x = random.nextInt(16);
@@ -103,12 +101,12 @@ final class Release112Ores {
     }
 
     private static void fillEllipsoid(Target target, int block, double cx, double cy, double cz, double radius) {
-        int minX = Math.max(0, (int) Math.floor(cx - radius));
-        int maxX = Math.min(15, (int) Math.floor(cx + radius));
+        int minX = (int) Math.floor(cx - radius);
+        int maxX = (int) Math.floor(cx + radius);
         int minY = Math.max(0, (int) Math.floor(cy - radius));
         int maxY = Math.min(255, (int) Math.floor(cy + radius));
-        int minZ = Math.max(0, (int) Math.floor(cz - radius));
-        int maxZ = Math.min(15, (int) Math.floor(cz + radius));
+        int minZ = (int) Math.floor(cz - radius);
+        int maxZ = (int) Math.floor(cz + radius);
         for (int x = minX; x <= maxX; x++) {
             double dx = (x + 0.5 - cx) / radius;
             for (int y = minY; y <= maxY; y++) {
