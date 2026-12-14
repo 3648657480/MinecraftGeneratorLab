@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.IntFunction;
 
 /** Replays population from absolute source chunks without mutating adjacent game chunks. */
 final class Release112Population implements Release112Flora.Terrain, Release112Dungeons.Terrain {
@@ -34,11 +35,13 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
         this.target = target;
     }
 
-    static void decorate(long seed, BigInteger chunkX, BigInteger chunkZ, Target target) {
+    static void decorate(long seed, BigInteger chunkX, BigInteger chunkZ,
+            IntFunction<Release112Fossils.Template> fossilTemplates, Target target) {
         var region = new Release112Population(seed, chunkX, chunkZ, target);
         var trees = new Release112Trees(region);
         var prefix = new Release112BiomePrefix(region, trees);
         var flora = new Release112Flora(region, trees);
+        var suffix = new Release112BiomeSuffix(region, trees, fossilTemplates);
         var random = new Random(seed);
         long xSalt = random.nextLong() / 2 * 2 + 1;
         long zSalt = random.nextLong() / 2 * 2 + 1;
@@ -63,7 +66,7 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
                 Release112GroundPatches.gravel(region, random, biome, x, z);
                 trees.decorate(random, biome, x, z);
                 flora.decorate(random, biome, x, z, absoluteX, absoluteZ);
-                if (dx == 0 && dz == 0) Release112Ores.decorateMountain(random, biome, region::replaceStone);
+                suffix.decorate(random, biome, seed, sourceX, sourceZ, x, z);
             }
         }
     }

@@ -52,7 +52,7 @@ final class Release112Ores {
         return block.abs().compareTo(FLOAT_LIMIT) <= 0 ? block.intValue() : 0;
     }
 
-    private static boolean mountain(int biome) {
+    static boolean mountain(int biome) {
         return switch (biome) {
             case 3, 20, 34, 131, 162 -> true;
             default -> false;
@@ -69,15 +69,23 @@ final class Release112Ores {
         }
     }
 
-    static void decorateMountain(Random random, int biome, Target target) {
-        // In the full decorator this follows the biome's surface plants and springs.
-        if (!mountain(biome)) return;
+    static void emeralds(Random random, int x, int z, Target target) {
         int count = 3 + random.nextInt(6);
         for (int i = 0; i < count; i++) {
-            int x = random.nextInt(16);
+            int bx = x + random.nextInt(16);
             int y = 4 + random.nextInt(28);
-            int z = random.nextInt(16);
-            target.replaceStone(x, y, z, EMERALD);
+            int bz = z + random.nextInt(16);
+            target.replaceStone(bx, y, bz, EMERALD);
+        }
+    }
+
+    static void infestedStone(Random random, BigInteger sourceX, BigInteger sourceZ, int x, int z, Target target) {
+        int baseX = geometryBase(sourceX), baseZ = geometryBase(sourceZ);
+        for (int i = 0; i < 7; i++) {
+            int bx = baseX + random.nextInt(16);
+            int y = random.nextInt(64);
+            int bz = baseZ + random.nextInt(16);
+            vein(random, target, Release112BiomeSuffix.INFESTED_STONE, 9, bx, y, bz, baseX - x, baseZ - z);
         }
     }
 

@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -94,7 +95,8 @@ public final class Pre118TerrainProvider {
 
     public static void decorate(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
         int baseX = chunk.getPos().x() << 4, baseZ = chunk.getPos().z() << 4;
-        Release112Population.decorate(seed, absolute.x(), absolute.z(), new Release112Population.Target() {
+        Release112Population.decorate(seed, absolute.x(), absolute.z(), Release112FossilTemplates::get,
+                new Release112Population.Target() {
             private boolean withinBuildHeight(int y) {
                 return y >= chunk.getMinY() && y <= chunk.getMaxY();
             }
@@ -142,7 +144,7 @@ public final class Pre118TerrainProvider {
         });
         chunk.markUnsaved();
         if (GenerationCoordinateProbe.ENABLED) {
-            System.out.printf("[FarLands] pre118-population-v3 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+            System.out.printf("[FarLands] pre118-population-v4 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
             System.out.flush();
         }
@@ -178,6 +180,14 @@ public final class Pre118TerrainProvider {
                     .setValue(CarvedPumpkinBlock.FACING, Direction.from2DDataValue(meta));
             case Release112Flora.FLOWING_WATER -> Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, meta);
             case Release112Flora.FLOWING_LAVA -> Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, meta);
+            case 44 -> Blocks.SANDSTONE_SLAB.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.SlabBlock.TYPE, SlabType.BOTTOM);
+            case Release112BiomeSuffix.BONE_BLOCK -> Blocks.BONE_BLOCK.defaultBlockState()
+                    .setValue(RotatedPillarBlock.AXIS, switch (meta) {
+                        case 4 -> Direction.Axis.X;
+                        case 8 -> Direction.Axis.Z;
+                        default -> Direction.Axis.Y;
+                    });
             default -> terrainBlock(id, meta, legacy).defaultBlockState();
         };
     }
@@ -237,6 +247,8 @@ public final class Pre118TerrainProvider {
             case Release112Flora.REEDS -> Blocks.SUGAR_CANE;
             case Release112Flora.LILY_PAD -> Blocks.LILY_PAD;
             case Release112Ores.EMERALD -> Blocks.EMERALD_ORE;
+            case Release112BiomeSuffix.INFESTED_STONE -> Blocks.INFESTED_STONE;
+            case Release112BiomeSuffix.MELON -> Blocks.MELON;
             case 159 -> Blocks.DYED_TERRACOTTA.pick(DyeColor.byId(meta));
             case 172 -> Blocks.TERRACOTTA;
             case Release112BiomePrefix.PACKED_ICE -> Blocks.PACKED_ICE;
