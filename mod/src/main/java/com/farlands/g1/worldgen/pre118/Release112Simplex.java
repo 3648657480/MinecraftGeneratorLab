@@ -1,3 +1,5 @@
+package com.farlands.g1.worldgen.pre118;
+
 import java.util.Arrays;
 import java.util.Random;
 
@@ -41,7 +43,7 @@ final class Release112Simplex {
             offsetX = random.nextDouble() * 256;
             offsetZ = random.nextDouble() * 256;
             random.nextDouble(); // Third offset belongs to the original noise state.
-            permutation = Pre118Spike.noisePermutation(random);
+            permutation = Release112Octaves.noisePermutation(random);
         }
 
         double sample(double x, double z) {

@@ -134,14 +134,16 @@ def main():
         c: compare_window(reference, None, group, c, None) for c, group in groups.items()
     })
 
-    sources = ("Pre118Spike", "Release112Terrain", "Release112Biomes",
-               "Release112Simplex", "Release112Surface")
+    backend = HERE.parents[2] / "mod/src/main/java/com/farlands/g1/worldgen/pre118"
+    sources = ("Release112Terrain", "Release112Biomes", "Release112Simplex",
+               "Release112Surface", "Release112Octaves")
     subprocess.run(["javac", "-Xlint:all", "-d", probe_classes,
-                    *(HERE.parent / f"{name}.java" for name in sources)], check=True)
+                    *(backend / f"{name}.java" for name in sources),
+                    HERE.parent / "Release112Probe.java"], check=True)
     summary = {"seed": SEED, "server_sha1": SERVER_SHA1, "server_sha256": digest(server, "sha256")}
     folded_matches = True
     for mode in ("folded", "unfolded"):
-        run_java(output, mode, [probe_classes], "Release112Terrain", [mode, str(SEED)])
+        run_java(output, mode, [probe_classes], "com.farlands.g1.worldgen.pre118.Release112Probe", [mode, str(SEED)])
         probe = read_columns(output / f"{mode}.csv", f"pre118-1122-terrain-v1 mode={mode} seed={SEED}", points)
         with (output / f"{mode}-differences.csv").open("w", encoding="ascii", newline="") as data:
             details = csv.writer(data)

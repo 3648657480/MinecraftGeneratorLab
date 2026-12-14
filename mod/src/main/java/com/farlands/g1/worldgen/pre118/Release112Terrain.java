@@ -1,8 +1,10 @@
-import java.util.Random;
-import java.util.Scanner;
+package com.farlands.g1.worldgen.pre118;
 
-/** Independent default-overworld terrain through the biome surface phase, at absolute block positions. */
-public final class Release112Terrain {
+import java.util.Random;
+import java.math.BigInteger;
+
+/** Default 1.12.2 overworld terrain through the biome surface phase. */
+final class Release112Terrain {
     static final int HEIGHT = 256, SEA_LEVEL = 63, AIR = 0, STONE = 1, WATER = 9;
     private static final int LEVELS = 33;
     private static final float COORDINATE_SCALE = 684.412f;
@@ -18,39 +20,39 @@ public final class Release112Terrain {
 
     private final boolean folded;
     private final Release112Biomes biomes;
-    private final Pre118Spike.Octaves lower, upper, main, depth;
+    private final Release112Octaves lower, upper, main, depth;
     private final Release112Surface surface;
-    // In 1.12.2 these are constructed in sequence even though terrain never samples them.
-    final Pre118Spike.Octaves scale, forest;
 
     Release112Terrain(long seed, boolean folded) {
         this.folded = folded;
         biomes = new Release112Biomes(seed);
         Random random = new Random(seed);
-        lower = new Pre118Spike.Octaves(random, 16);
-        upper = new Pre118Spike.Octaves(random, 16);
-        main = new Pre118Spike.Octaves(random, 8);
+        lower = new Release112Octaves(random, 16);
+        upper = new Release112Octaves(random, 16);
+        main = new Release112Octaves(random, 8);
         surface = new Release112Surface(seed, new Release112Simplex(random, 4));
-        scale = new Pre118Spike.Octaves(random, 10);
-        depth = new Pre118Spike.Octaves(random, 16);
-        forest = new Pre118Spike.Octaves(random, 8);
+        // The unused scale octaves still consume the original random sequence.
+        new Release112Octaves(random, 10);
+        depth = new Release112Octaves(random, 16);
     }
 
     record Chunk(int[][] base, int[][] surface, int[] biomes) {}
 
-    Chunk chunk(int chunkX, int chunkZ) {
-        int blockX = chunkX * 16, blockZ = chunkZ * 16;
+    Chunk chunk(BigInteger chunkX, BigInteger chunkZ, boolean retainBase) {
+        // GenLayer and the surface pass use legacy signed 32-bit block coordinates.
+        int blockX = chunkX.intValue() << 4, blockZ = chunkZ.intValue() << 4;
+        double sampleX = latticeOrigin(chunkX), sampleZ = latticeOrigin(chunkZ);
         biomes.startChunk();
         double[][][] density = new double[5][5][];
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
-                density[x][z] = density(chunkX * 4, chunkZ * 4, x, z);
+                density[x][z] = density(sampleX, sampleZ, blockX >> 2, blockZ >> 2, x, z);
             }
         }
-        int[][] base = new int[256][];
+        int[][] base = retainBase ? new int[256][] : null;
         int[][] surfaced = new int[256][];
         int[] surfaceBiomes = new int[256];
-        Random random = new Random(chunkX * 341873128712L + chunkZ * 132897987541L);
+        Random random = new Random(chunkX.longValue() * 341873128712L + chunkZ.longValue() * 132897987541L);
         // The surface pass visits local X first within each Z row. Its biome routine
         // receives transposed local offsets and reverses them when indexing the primer.
         for (int z = 0; z < 16; z++) {
@@ -58,17 +60,24 @@ public final class Release112Terrain {
                 int index = x + z * 16;
                 int id = biomes.surface(blockX + x, blockZ + z);
                 surfaceBiomes[index] = id;
-                base[index] = interpolate(density, x, z);
-                surfaced[index] = base[index].clone();
+                surfaced[index] = interpolate(density, x, z);
+                if (retainBase) base[index] = surfaced[index].clone();
                 surface.apply(surfaced[index], id, blockX + z, blockZ + x, blockX + x, blockZ + z, random);
             }
         }
         return new Chunk(base, surfaced, surfaceBiomes);
     }
 
-    private double[] density(int startX, int startZ, int x, int z) {
+    private static double latticeOrigin(BigInteger chunk) {
+        // At extreme distances bound the input to keep the extrapolated fade polynomial finite
+        // even when both axes exceed the legacy lattice's signed int range.
+        double limit = 0x1.0p48;
+        return Math.clamp(chunk.shiftLeft(2).doubleValue(), -limit, limit);
+    }
+
+    private double[] density(double startX, double startZ, int biomeX, int biomeZ, int x, int z) {
         float totalWeight = 0, totalDepth = 0, totalScale = 0;
-        int gx = startX + x, gz = startZ + z;
+        int gx = biomeX + x, gz = biomeZ + z;
         float center = generationBiome(gx, gz).depth();
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
@@ -139,39 +148,4 @@ public final class Release112Terrain {
         return blocks;
     }
 
-    public static void main(String[] args) {
-        if (args.length != 2 || !(args[0].equals("folded") || args[0].equals("unfolded"))) {
-            throw new IllegalArgumentException("Usage: Release112Terrain folded|unfolded seed < points.txt");
-        }
-        long seed = Long.parseLong(args[1]);
-        var probe = new Release112Terrain(seed, args[0].equals("folded"));
-        Chunk chunk = null;
-        int previousX = 0, previousZ = 0;
-        System.out.printf("pre118-1122-terrain-v1 mode=%s seed=%d%n", args[0], seed);
-        try (Scanner points = new Scanner(System.in)) {
-            while (points.hasNext()) {
-                int x = points.nextInt(), z = points.nextInt();
-                int chunkX = x >> 4, chunkZ = z >> 4;
-                if (chunk == null || chunkX != previousX || chunkZ != previousZ) {
-                    chunk = probe.chunk(chunkX, chunkZ);
-                    previousX = chunkX;
-                    previousZ = chunkZ;
-                }
-                int column = (x & 15) + (z & 15) * 16;
-                System.out.printf("%d,%d,%d,%s,%s%n", x, z, chunk.biomes[column],
-                        encode(chunk.base[column]), encode(chunk.surface[column]));
-            }
-        }
-    }
-
-    private static String encode(int[] column) {
-        StringBuilder cells = new StringBuilder();
-        for (int state : column) {
-            if (!cells.isEmpty()) cells.append(' ');
-            int id = state & 0xfff;
-            boolean solid = id != AIR && id != WATER && id != 111; // Water lily uses a plant material.
-            cells.append((state << 1) | (solid ? 1 : 0));
-        }
-        return cells.toString();
-    }
 }

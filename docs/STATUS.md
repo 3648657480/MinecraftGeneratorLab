@@ -5,6 +5,31 @@
 
 更新：2026-12-14
 
+## pre118 主世界生成接入
+
+- **closed（P118.01–07）**。从 `df923b5` 接入已验证的 1.12.2 地形和表层。固定种子 1729，默认主世界，关闭结构与并行生成，视距和模拟距离均为 4。各生成对照使用独立新世界，核对运行 JAR、`world-noise-v1`、`testgen-grid-v4`、pre118 后端标记、FULL、flush 和正常停服。保存检验单独使用同一世界重启。本轮专服取证脚本和运行日志为本地诊断探针，位于忽略目录。 [验收清单](TASK.md) · [共享状态](../build/pre118-integration/shared-state.json) · [官方基线](../build/pre118-integration/baseline/summary.json)
+
+- **接入路径**。1.12.2 采样器移入 `worldgen/pre118`，独立参照探针复用同一实现。游戏在 `Pre118ChunkStatusMixin` 填写主世界群系，在 `NoiseBasedChunkGeneratorWideOriginMixin` 的地形任务入口将绝对区块交给 `Pre118TerrainProvider`。旧八度插值以绝对区块采样，沿用局部段内索引写入方块。后端填写生成期高度图，原有状态任务填写存档高度图。`cwg` 仍以 `POLICY VIOLATION` 拒绝加载。 [旧版对照复跑](../build/pre118-integration/probe-rerun.log) · [cwg 专服](../build/pre118-integration/worlds/reject-cwg/console.log)
+
+- **近域**。(0,0)、(3,−2) 各 256 列，(−1,0) 另取 133 列。最高固体 Y、固体掩码和表层使用的旧群系 ID 各 **645/645** 列一致，转换后的方块类型 **0/165,120** 格差异，最高固体 Y 为 62–79。存档的 42 个群系采样点全部与对应旧列映射一致。将现代 4 格存储单元展开至全部 645 列后，有 **627/645** 列与各自旧列映射一致。 [近域对照](../build/pre118-integration/near-acceptance.json)
+
+- **远域**。两个目标 X 所在区块为 (784426,0) 和 (−784427,0)。表格高度均为最高固体 Y，内外按 Z=0 首高列的 X 分界，列数覆盖区块内全部 Z。正负两侧首高列分别有 9、10 段断续固体，首两段同为 Y=0–14、32–45，最高一段均为 231–246。正负区块分别有 4,605、3,324 格水及 761、748 格基岩。 [区块和逐列统计](../build/pre118-integration/wall-acceptance.json)
+
+| 目标 X | Z=0 首高列 X | 相邻列高度 | 内侧列数、最小／中位／最大 Y | 外侧列数、最小／中位／最大 Y |
+| ---: | ---: | ---: | --- | --- |
+| +12,550,824 | +12,550,821 | 68 → 246（+178） | 80 列，68／68／69 | 176 列，213／255／255 |
+| −12,550,824 | −12,550,825 | 70 → 246（+176） | 128 列，70／70／71 | 128 列，213／255／255 |
+
+- **帧不变性**。绝对区块 (784426,0) 用原点 (784426,0,0) 与 (784429,0,0) 分别生成。局部区块 X 为 0 和 −3。Y=−64…319 共 **0/98,304** 格方块状态差异，存档群系及四张高度图完全一致。方块状态 SHA-256 为 `d63b3a6163ebfeaa8674e9ebf763b6588f419382818108486895f303ad83b1db`。 [完整验收](../build/pre118-integration/acceptance.json)
+
+- **存档**。在 (51,100,−27) 放置钻石块并 flush、停服。重启同一世界，服务端命令通过 `execute if block`，持久 FULL 区块前后 **0/98,304** 格差异。 [放置日志](../build/pre118-integration/worlds/save-reload/initial.log) · [重启日志](../build/pre118-integration/worlds/save-reload/console.log) · [存档对照](../build/pre118-integration/persistence.json)
+
+- **旧模式回归**。mc263 与 post118 分别比较零帧 (3,−2) 和以 `113047773059701272477699` 为帧原点 X 的绝对区块 (113047773059701272477696,0)。与前版相同设置的四个样本各 **0/98,304** 格差异，四份解压区块 NBT 逐字节一致。 [回归数据](../build/pre118-integration/acceptance.json)
+
+- **构建与覆盖安装**。JDK 25 离线 `:mod:build :patcher-cli:build` 和 `frameCoordinateCheck` 通过。重打 wide + continuity identity fork，34,225 个 ZIP 项名及解压内容与旧安装件一致。覆盖安装至 `26.3-A FarLands` 并核对构建、专服验收和安装件。mod SHA-256 `c5bea1492c7262f322bf363e29bfd56709ba7454fb10116170f1a423249e1396`，identity fork `374a03bd5876907d07ce5ed3c9a9d17233af02b362b0b0ea174e61711cebacd5`，patcher-cli `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。两件旧 JAR 备份后缀 `.jar.before-pre118-df923b5`。 [构建](../build/pre118-integration/build.log) · [fork 校验](../build/pre118-integration/fork-verification.log) · [安装](../build/pre118-integration/install.log)
+
+- **当前范围**。噪声型主世界新区块的 Y=0…255。旧群系中已退役的变种映射至现代群系；洞穴、峡谷、地物和结构暂缺。GenLayer 与表层沿用旧版 32 位水平坐标语义，极远处密度晶格输入限于 ±2⁴⁸（约 ±2⁵⁰ 方块）以保持外推有限。
+
 ## pre118 1.12.2 默认主世界独立探针
 
 - **closed（R112.01–05，独立探针）**。从 `cd700e4` 上未提交的 `Release112*` 和参照适配器继续。验收条件为 JDK 21 干净构建、固定三区各 ≥571 列、原版折叠组逐列一致及独立复跑一致。种子 1729，默认主世界，各进程新建内存生成器。X 取三个中心各 ±64 格，Z=−32、0、16、64、256。对照阶段为基础填充和群系表层，Y=0…255。固体按 1.12.2 `Material.isSolid()` 判定。 [共享状态](../build/pre118-spike/release112/shared-state.txt) · [复跑入口](../tools/pre118-spike/README.md#1122-默认主世界探针)

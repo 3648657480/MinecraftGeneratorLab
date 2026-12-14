@@ -1,0 +1,136 @@
+package com.farlands.g1.worldgen.pre118;
+
+import com.farlands.g1.util.FarConfig;
+import com.farlands.g1.util.GenerationCoordinateProbe;
+import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
+import java.util.Arrays;
+import java.util.EnumSet;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+
+/** Translates 1.12.2 terrain and biome IDs into a local 26.3 chunk. */
+public final class Pre118TerrainProvider {
+    private Pre118TerrainProvider() {}
+
+    public static boolean applies(ServerLevel level, ChunkGenerator generator, ChunkAccess chunk) {
+        return FarConfig.pre118Noise() && level.dimension().equals(Level.OVERWORLD)
+                && generator instanceof NoiseBasedChunkGenerator && !chunk.isUpgrading();
+    }
+
+    public static void fillBiomes(long seed, AbsoluteChunk absolute, ChunkAccess chunk,
+            HolderLookup<Biome> biomes) {
+        int[] ids = new Release112Biomes(seed).quartBiomes(absolute.x(), absolute.z());
+        var palette = Arrays.stream(ids).mapToObj(Pre118TerrainProvider::biomeKey)
+                .map(biomes::getOrThrow).toList();
+        chunk.fillBiomesFromNoise((x, y, z) -> palette.get((x & 3) + (z & 3) * 4));
+        chunk.markUnsaved();
+    }
+
+    public static ChunkAccess fillTerrain(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
+        var terrain = new Release112Terrain(seed, false).chunk(absolute.x(), absolute.z(), false);
+        if (GenerationCoordinateProbe.active()) {
+            System.out.printf("[FarLands] pre118-terrain-v1 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
+                    seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z(),
+                    Arrays.toString(terrain.biomes()));
+            System.out.flush();
+        }
+        int minY = Math.max(0, chunk.getMinY());
+        int maxY = Math.min(Release112Terrain.HEIGHT, chunk.getMaxY() + 1);
+        for (int y = minY; y < maxY; y++) {
+            var section = chunk.getSection(chunk.getSectionIndex(y));
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    int state = terrain.surface()[x + z * 16][y];
+                    if (state != Release112Terrain.AIR) {
+                        section.setBlockState(x, y & 15, z, blockState(state));
+                    }
+                }
+            }
+        }
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG,
+                Heightmap.Types.WORLD_SURFACE_WG));
+        chunk.markUnsaved();
+        return chunk;
+    }
+
+    private static BlockState blockState(int legacy) {
+        int meta = legacy >>> 12;
+        Block block = switch (legacy & 0xfff) {
+            case 1 -> Blocks.STONE;
+            case 2 -> Blocks.GRASS_BLOCK;
+            case 3 -> switch (meta) {
+                case 1 -> Blocks.COARSE_DIRT;
+                case 2 -> Blocks.PODZOL;
+                default -> Blocks.DIRT;
+            };
+            case 7 -> Blocks.BEDROCK;
+            case 9 -> Blocks.WATER;
+            case 12 -> meta == 1 ? Blocks.RED_SAND : Blocks.SAND;
+            case 13 -> Blocks.GRAVEL;
+            case 24 -> Blocks.SANDSTONE;
+            case 79 -> Blocks.ICE;
+            case 80 -> Blocks.SNOW_BLOCK;
+            case 110 -> Blocks.MYCELIUM;
+            case 111 -> Blocks.LILY_PAD;
+            case 159 -> Blocks.DYED_TERRACOTTA.pick(DyeColor.byId(meta));
+            case 172 -> Blocks.TERRACOTTA;
+            case 179 -> Blocks.RED_SANDSTONE;
+            default -> throw new IllegalArgumentException("Unknown 1.12.2 terrain block " + legacy);
+        };
+        return block.defaultBlockState();
+    }
+
+    private static ResourceKey<Biome> biomeKey(int id) {
+        // Merge retired hills and mutated variants into their closest surviving biome.
+        return switch (id) {
+            case 0 -> Biomes.OCEAN;
+            case 1 -> Biomes.PLAINS;
+            case 2, 17, 130 -> Biomes.DESERT;
+            case 3, 20 -> Biomes.WINDSWEPT_HILLS;
+            case 4, 18 -> Biomes.FOREST;
+            case 5, 19, 133 -> Biomes.TAIGA;
+            case 6, 134 -> Biomes.SWAMP;
+            case 7 -> Biomes.RIVER;
+            case 10 -> Biomes.FROZEN_OCEAN;
+            case 11 -> Biomes.FROZEN_RIVER;
+            case 12, 13 -> Biomes.SNOWY_PLAINS;
+            case 14, 15 -> Biomes.MUSHROOM_FIELDS;
+            case 16 -> Biomes.BEACH;
+            case 21, 22, 149 -> Biomes.JUNGLE;
+            case 23, 151 -> Biomes.SPARSE_JUNGLE;
+            case 24 -> Biomes.DEEP_OCEAN;
+            case 25 -> Biomes.STONY_SHORE;
+            case 26 -> Biomes.SNOWY_BEACH;
+            case 27, 28 -> Biomes.BIRCH_FOREST;
+            case 29, 157 -> Biomes.DARK_FOREST;
+            case 30, 31, 158 -> Biomes.SNOWY_TAIGA;
+            case 32, 33 -> Biomes.OLD_GROWTH_PINE_TAIGA;
+            case 34 -> Biomes.WINDSWEPT_FOREST;
+            case 35 -> Biomes.SAVANNA;
+            case 36 -> Biomes.SAVANNA_PLATEAU;
+            case 37, 39, 167 -> Biomes.BADLANDS;
+            case 38, 166 -> Biomes.WOODED_BADLANDS;
+            case 129 -> Biomes.SUNFLOWER_PLAINS;
+            case 131, 162 -> Biomes.WINDSWEPT_GRAVELLY_HILLS;
+            case 132 -> Biomes.FLOWER_FOREST;
+            case 140 -> Biomes.ICE_SPIKES;
+            case 155, 156 -> Biomes.OLD_GROWTH_BIRCH_FOREST;
+            case 160, 161 -> Biomes.OLD_GROWTH_SPRUCE_TAIGA;
+            case 163, 164 -> Biomes.WINDSWEPT_SAVANNA;
+            case 165 -> Biomes.ERODED_BADLANDS;
+            default -> throw new IllegalArgumentException("Unknown 1.12.2 overworld biome " + id);
+        };
+    }
+}

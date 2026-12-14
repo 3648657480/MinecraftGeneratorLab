@@ -6,6 +6,7 @@ import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.util.WideIdentity;
 import com.farlands.g1.window.FrameCoordinates;
 import com.farlands.g1.window.LocalGenerationBounds;
+import com.farlands.g1.worldgen.pre118.Pre118TerrainProvider;
 import java.math.BigInteger;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -49,6 +50,16 @@ public abstract class NoiseBasedChunkGeneratorWideOriginMixin {
             WorldGenRegion region, Set<Holder<Biome>> biomes) {
         ChunkPos local = chunk.getPos();
         var frame = FrameCoordinates.of(region.getLevel());
+        if (Pre118TerrainProvider.applies(region.getLevel(),
+                (NoiseBasedChunkGenerator) (Object) this, chunk)) {
+            var absolute = frame.absoluteChunk(local.x(), local.z());
+            long seed = randomState.seed();
+            FarProjection.countTestgenInterpolation();
+            return CompletableFuture.supplyAsync(() -> GenerationCoordinateProbe.terrain(
+                    absolute.x(), absolute.z(), local.getMinBlockX(), local.getMinBlockZ(),
+                    absolute.x().shiftLeft(SectionPos.SECTION_BITS), absolute.z().shiftLeft(SectionPos.SECTION_BITS),
+                    () -> Pre118TerrainProvider.fillTerrain(seed, absolute, chunk)), executor);
+        }
         if (frame.sectionOrigin().x().signum() == 0 && frame.sectionOrigin().z().signum() == 0) {
             FarProjection.countTestgenInterpolation();
             if (!Boolean.getBoolean("farlands.sample_wide") || !WideIdentity.available()) {

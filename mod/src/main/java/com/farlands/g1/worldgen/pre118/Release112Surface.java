@@ -1,3 +1,5 @@
+package com.farlands.g1.worldgen.pre118;
+
 import java.util.Arrays;
 import java.util.Random;
 

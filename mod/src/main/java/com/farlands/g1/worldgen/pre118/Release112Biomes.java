@@ -1,3 +1,6 @@
+package com.farlands.g1.worldgen.pre118;
+
+import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntPredicate;
@@ -85,6 +88,18 @@ final class Release112Biomes {
 
     int surface(int x, int z) {
         return surface.get(x, z);
+    }
+
+    int[] quartBiomes(BigInteger chunkX, BigInteger chunkZ) {
+        int blockX = chunkX.intValue() << 4, blockZ = chunkZ.intValue() << 4;
+        startChunk();
+        int[] result = new int[16];
+        for (int z = 0; z < 4; z++) {
+            for (int x = 0; x < 4; x++) {
+                result[x + z * 4] = surface(blockX + x * 4, blockZ + z * 4);
+            }
+        }
+        return result;
     }
 
     static Biome biome(int id) {
