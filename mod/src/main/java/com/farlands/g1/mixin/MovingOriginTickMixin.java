@@ -165,7 +165,7 @@ public class MovingOriginTickMixin implements FrameCoordinates.Access, FrameSwit
         if (farlands$constructionTiming != null) {
             farlands$constructionTiming.end(Phase.ORIGIN_READ);
         }
-        FARLANDS_MOVING_ORIGIN_LOGGER.info("[Frame] entity-save-v1 startup dimension={} section={} vertical=vertical-window-v1 perf=frame-diagnostics-v1 save=zero-frame-v1 load=lookahead-v1 tp=tp68-v1 loadDriver=tick-v2 prefetchLoginGate=v1 loadColumns={}",
+        FARLANDS_MOVING_ORIGIN_LOGGER.info("[Frame] entity-save-v1 startup dimension={} section={} vertical=vertical-window-v1 terrain=absolute-y-v1 perf=frame-diagnostics-v1 save=zero-frame-v1 load=lookahead-v1 tp=tp68-v1 loadDriver=tick-v2 prefetchLoginGate=v1 loadColumns={}",
                 dimension.identifier(), farlands$runtimeFrame.sectionOrigin(), FARLANDS_LOAD_COLUMNS);
         if (SenderSample.ENABLED) {
             FARLANDS_MOVING_ORIGIN_LOGGER.info("[SwitchCorr] version=sender-sample-v1 dimension={} sampleEvery=64",

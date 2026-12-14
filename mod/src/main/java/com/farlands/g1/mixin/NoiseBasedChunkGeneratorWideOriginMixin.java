@@ -58,7 +58,7 @@ public abstract class NoiseBasedChunkGeneratorWideOriginMixin {
             return CompletableFuture.supplyAsync(() -> GenerationCoordinateProbe.terrain(
                     absolute.x(), absolute.z(), local.getMinBlockX(), local.getMinBlockZ(),
                     absolute.x().shiftLeft(SectionPos.SECTION_BITS), absolute.z().shiftLeft(SectionPos.SECTION_BITS),
-                    () -> Pre118TerrainProvider.fillTerrain(seed, absolute, chunk)), executor);
+                    () -> Pre118TerrainProvider.fillTerrain(seed, absolute, chunk, frame.sectionOrigin().y().shiftLeft(4))), executor);
         }
         if (frame.sectionOrigin().x().signum() == 0 && frame.sectionOrigin().z().signum() == 0) {
             FarProjection.countTestgenInterpolation();

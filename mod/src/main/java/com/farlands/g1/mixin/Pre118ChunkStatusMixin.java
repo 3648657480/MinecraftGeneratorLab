@@ -48,8 +48,9 @@ abstract class Pre118ChunkStatusMixin {
         var level = context.level();
         if (Pre118TerrainProvider.applies(level, context.generator(), chunk)) {
             var pos = chunk.getPos();
-            var absolute = FrameCoordinates.of(level).absoluteChunk(pos.x(), pos.z());
-            Pre118TerrainProvider.decorate(level, absolute, chunk);
+            var frame = FrameCoordinates.of(level);
+            var absolute = frame.absoluteChunk(pos.x(), pos.z());
+            Pre118TerrainProvider.decorate(level, absolute, chunk, frame.sectionOrigin().y().shiftLeft(4));
             cir.setReturnValue(CompletableFuture.completedFuture(chunk));
         }
     }

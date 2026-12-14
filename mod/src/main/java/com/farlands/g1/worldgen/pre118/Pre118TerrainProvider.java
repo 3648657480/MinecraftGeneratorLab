@@ -3,6 +3,7 @@ package com.farlands.g1.worldgen.pre118;
 import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,9 @@ public final class Pre118TerrainProvider {
         chunk.markUnsaved();
     }
 
-    public static ChunkAccess fillTerrain(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
+    public static ChunkAccess fillTerrain(long seed, AbsoluteChunk absolute, ChunkAccess chunk, BigInteger originY) {
+        if (!intersects(chunk, originY)) return chunk;
+        int offsetY = originY.intValueExact();
         var terrain = new Release112Terrain(seed, false).carvedChunk(absolute.x(), absolute.z());
         if (GenerationCoordinateProbe.active()) {
             System.out.printf("[FarLands] pre118-carvers-v2 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
@@ -77,10 +80,10 @@ public final class Pre118TerrainProvider {
                     Arrays.toString(terrain.biomes()));
             System.out.flush();
         }
-        int minY = Math.max(0, chunk.getMinY());
-        int maxY = Math.min(Release112Terrain.HEIGHT, chunk.getMaxY() + 1);
+        int minY = Math.max(0, chunk.getMinY() + offsetY);
+        int maxY = Math.min(Release112Terrain.HEIGHT, chunk.getMaxY() + offsetY + 1);
         for (int y = minY; y < maxY; y++) {
-            var section = chunk.getSection(chunk.getSectionIndex(y));
+            var section = chunk.getSection(chunk.getSectionIndex(y - offsetY));
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     int state = terrain.blocks()[x + z * 16][y];
@@ -96,17 +99,24 @@ public final class Pre118TerrainProvider {
         return chunk;
     }
 
-    public static void decorate(ServerLevel level, AbsoluteChunk absolute, ChunkAccess chunk) {
+    private static boolean intersects(ChunkAccess chunk, BigInteger originY) {
+        return originY.compareTo(BigInteger.valueOf(-(long) chunk.getMaxY())) >= 0
+                && originY.compareTo(BigInteger.valueOf(Release112Terrain.HEIGHT - 1L - chunk.getMinY())) <= 0;
+    }
+
+    public static void decorate(ServerLevel level, AbsoluteChunk absolute, ChunkAccess chunk, BigInteger originY) {
+        if (!intersects(chunk, originY)) return;
+        int offsetY = originY.intValueExact();
         long seed = level.getSeed();
         int baseX = chunk.getPos().x() << 4, baseZ = chunk.getPos().z() << 4;
         Release112Population.decorate(seed, absolute.x(), absolute.z(), Release112FossilTemplates::get,
                 new Release112Population.Target() {
             private boolean withinBuildHeight(int y) {
-                return y >= chunk.getMinY() && y <= chunk.getMaxY();
+                return y >= 0 && y < Release112Terrain.HEIGHT && chunk.isInsideBuildHeight(y - offsetY);
             }
 
             private BlockPos pos(int x, int y, int z) {
-                return new BlockPos(baseX + x, y, baseZ + z);
+                return new BlockPos(baseX + x, y - offsetY, baseZ + z);
             }
 
             @Override
@@ -174,7 +184,7 @@ public final class Pre118TerrainProvider {
                 var entity = type.create(level, EntitySpawnReason.CHUNK_GENERATION);
                 if (entity == null) return;
                 if (entity instanceof Sheep sheep) sheep.setColor(DyeColor.byId(woolColor));
-                entity.snapTo(baseX + x + 0.5, y, baseZ + z + 0.5, yaw, 0.0f);
+                entity.snapTo(baseX + x + 0.5, y - offsetY, baseZ + z + 0.5, yaw, 0.0f);
                 chunk.addEntity(entity);
                 if (GenerationCoordinateProbe.ENABLED) {
                     System.out.printf("[FarLands] pre118-spawn-v1 absoluteChunk=(%s,%s) offset=(%d,%d,%d) mob=%s%n",
