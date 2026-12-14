@@ -5,6 +5,20 @@
 
 更新：2026-12-14
 
+## pre118 创建界面与存档验收
+
+- **closed（UI118.01–06）**。起点 `c449647`。创建页选择与保存、无界面及图形客户端创建与重开、两种既有噪声模式回归、cwg 拦截、构建和覆盖安装均通过。种子、坐标及预期见本轮清单。 [验收清单](TASK.md) · [共享状态](../build/pre118-ui/shared-state.json)
+
+- `c449647` 已让创建前校验与存档加载共用的噪声解析接受 `pre118`。同哈希基线在图形客户端已通过选择、保存、进入世界和重新加载。本轮将 1.12.2 主世界基础地形与表层的说明移入噪声工具提示，红字只提示 `cwg` 无法用于创建世界。已有 `noise=pre118` 的存档可直接打开，已补入中英配置文档。 [基线客户端](../build/pre118-ui/gui/instance-base-2/console.log)
+
+- 本地专服脚本和图形客户端 Mixin 为隔离诊断探针，位于忽略目录 `build/pre118-ui`。固定样本的 `WORLD_SURFACE` 高度按最高非空气方块 Y 统计，种子 1729，结构和并行生成关闭。专服以 `mode=vanilla` 取零帧区块 (3,−2)，图形客户端沿用 `mode=aligned`，截图记录实际出生点。
+
+- **无界面**。用实际草稿写入路径生成 `noise=pre118`、`noise=mc263` 和 `noise=post118` 三份配置。每个模式新建和重开均出现对应 `world-noise-v1`，区块为 FULL，完成 flush 和正常停服。前后配置字节相同，各 **0/98,304** 格方块状态差异。三个新世界与基线各 **0/98,304** 格差异，首次生成区块的解压 NBT 逐字节一致，地表 Y 范围依次是 69–79、62–62、62–62。已有 `noise=pre118` 的旧试验存档副本直接打开，保留 (51,100,−27) 的钻石块，区块方块状态与原存档一致。专服仍以 `POLICY VIOLATION` 拒绝 `noise=cwg`。 [基线](../build/pre118-ui/headless-baseline.log) · [专服验收](../build/pre118-ui/headless-candidate.log) · [cwg 拒绝日志](../build/pre118-ui/headless/candidate/reject-cwg/console.log)
+
+- **图形客户端**。26.3 Fabric 客户端探针点击创建页噪声控件，确认运行新提示。选 `cwg` 后出现拦截提示且未写入配置，返回同一草稿后可切换到 `pre118` 并创建。进入世界后调用实际 F3 键处理器，截图在 (104,76,7) 显示地形、种子 1729 和 `minecraft:full` 区块。三个模式均保存退出并从游戏加载流程重开，`noise` 与选择一致，重开前后配置字节一致。图形探针使用隔离实例和英文 UI，启动器实例的手动复核步骤见清单。 [客户端日志](../build/pre118-ui/gui/instance-candidate/console.log) · [F3 截图](../build/pre118-ui/gui/instance-candidate/screenshots/2026-12-14_12.26.07.png)
+
+- **构建与覆盖安装**。JDK 25 离线 `:mod:build :patcher-cli:build` 及 `frameCoordinateCheck` 通过。重打 wide + continuity identity fork，34,225 个 ZIP 项名和解压内容与基线一致。已覆盖安装到 `26.3-A FarLands`，两件旧 JAR 备份后缀为 `.jar.before-pre118-ui-c449647`。构建、专服与客户端实测、安装件的 mod SHA-256 为 `b89a0c082fb57b5310281b0a70343817688506ef4abfd655bc21076326e80fad`，identity fork 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。patcher-cli 构建件为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/pre118-ui/build.log) · [fork 校验](../build/pre118-ui/fork-verification.log) · [安装](../build/pre118-ui/install.log)
+
 ## pre118 主世界生成接入
 
 - **closed（P118.01–07）**。从 `df923b5` 接入已验证的 1.12.2 地形和表层。固定种子 1729，默认主世界，关闭结构与并行生成，视距和模拟距离均为 4。各生成对照使用独立新世界，核对运行 JAR、`world-noise-v1`、`testgen-grid-v4`、pre118 后端标记、FULL、flush 和正常停服。保存检验单独使用同一世界重启。本轮专服取证脚本和运行日志为本地诊断探针，位于忽略目录。 [验收清单](TASK.md) · [共享状态](../build/pre118-integration/shared-state.json) · [官方基线](../build/pre118-integration/baseline/summary.json)

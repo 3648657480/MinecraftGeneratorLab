@@ -169,6 +169,8 @@ With the official Far Lands flags enabled, select `noise=mc263_debug` or use
 
 Select Noise on the FarLands tab when creating a world, or edit the save's `farlands.properties`. Existing saves without the key use `mc263`. Reopen the world to apply the setting to newly generated chunks.
 
+Selecting `pre118` during creation writes `noise=pre118` to the save's `farlands.properties`. Saves that already contain this setting can be opened directly.
+
 | `noise` | Folding and sampling |
 | --- | --- |
 | `mc263` | Default 26.3 path. |

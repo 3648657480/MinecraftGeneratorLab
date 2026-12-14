@@ -145,6 +145,8 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 
 在创建世界的 FarLands 页签选择“噪声”，或编辑存档的 `farlands.properties`。旧存档缺省为 `mc263`。重新进入世界后，该设置应用于新生成的区块。
 
+创建时选择 `pre118` 会在存档的 `farlands.properties` 写入 `noise=pre118`。已包含该配置的存档可直接打开。
+
 | `noise` | 折叠与采样 |
 | --- | --- |
 | `mc263` | 默认，沿用 26.3 路径。 |
