@@ -254,11 +254,11 @@ final class Release112Carvers {
         return (random.nextFloat() - random.nextFloat()) * random.nextFloat();
     }
 
-    private static float sin(float angle) {
+    static float sin(float angle) {
         return SIN[(int) (angle * 10430.378f) & 65535];
     }
 
-    private static float cos(float angle) {
+    static float cos(float angle) {
         return SIN[(int) (angle * 10430.378f + 16384.0f) & 65535];
     }
 }

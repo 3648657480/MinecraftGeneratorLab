@@ -65,10 +65,35 @@ public final class Pre118TerrainProvider {
         return chunk;
     }
 
+    public static void decorateOres(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
+        int minY = chunk.getMinY();
+        int maxY = chunk.getMaxY();
+        Release112Ores.decorate(seed, absolute.x(), absolute.z(), (x, y, z, legacy) -> {
+            if (y < minY || y > maxY) return;
+            var section = chunk.getSection(chunk.getSectionIndex(y));
+            BlockState previous = section.getBlockState(x, y & 15, z);
+            if (previous.is(Blocks.STONE) || previous.is(Blocks.GRANITE) || previous.is(Blocks.DIORITE)
+                    || previous.is(Blocks.ANDESITE)) {
+                section.setBlockState(x, y & 15, z, blockState(legacy));
+            }
+        });
+        chunk.markUnsaved();
+        if (GenerationCoordinateProbe.ENABLED) {
+            System.out.printf("[FarLands] pre118-ores-v1 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+                    seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
+            System.out.flush();
+        }
+    }
+
     private static BlockState blockState(int legacy) {
         int meta = legacy >>> 12;
         Block block = switch (legacy & 0xfff) {
-            case 1 -> Blocks.STONE;
+            case 1 -> switch (legacy) {
+                case Release112Ores.GRANITE -> Blocks.GRANITE;
+                case Release112Ores.DIORITE -> Blocks.DIORITE;
+                case Release112Ores.ANDESITE -> Blocks.ANDESITE;
+                default -> Blocks.STONE;
+            };
             case 2 -> Blocks.GRASS_BLOCK;
             case 3 -> switch (meta) {
                 case 1 -> Blocks.COARSE_DIRT;
@@ -80,11 +105,18 @@ public final class Pre118TerrainProvider {
             case Release112Carvers.FLOWING_LAVA, Release112Carvers.LAVA -> Blocks.LAVA;
             case 12 -> meta == 1 ? Blocks.RED_SAND : Blocks.SAND;
             case 13 -> Blocks.GRAVEL;
+            case Release112Ores.GOLD -> Blocks.GOLD_ORE;
+            case Release112Ores.IRON -> Blocks.IRON_ORE;
+            case Release112Ores.COAL -> Blocks.COAL_ORE;
+            case Release112Ores.LAPIS -> Blocks.LAPIS_ORE;
             case 24 -> Blocks.SANDSTONE;
+            case Release112Ores.DIAMOND -> Blocks.DIAMOND_ORE;
+            case Release112Ores.REDSTONE -> Blocks.REDSTONE_ORE;
             case 79 -> Blocks.ICE;
             case 80 -> Blocks.SNOW_BLOCK;
             case 110 -> Blocks.MYCELIUM;
             case 111 -> Blocks.LILY_PAD;
+            case Release112Ores.EMERALD -> Blocks.EMERALD_ORE;
             case 159 -> Blocks.DYED_TERRACOTTA.pick(DyeColor.byId(meta));
             case 172 -> Blocks.TERRACOTTA;
             case 179 -> Blocks.RED_SANDSTONE;

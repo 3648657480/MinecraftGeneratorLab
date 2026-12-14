@@ -42,10 +42,14 @@ abstract class Pre118ChunkStatusMixin {
     }
 
     @Inject(method = "generateFeatures", at = @At("HEAD"), cancellable = true)
-    private static void farlands$skipModernFeatures(WorldGenContext context, ChunkStep step,
+    private static void farlands$pre118Features(WorldGenContext context, ChunkStep step,
             StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk,
             CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
-        if (Pre118TerrainProvider.applies(context.level(), context.generator(), chunk)) {
+        var level = context.level();
+        if (Pre118TerrainProvider.applies(level, context.generator(), chunk)) {
+            var pos = chunk.getPos();
+            var absolute = FrameCoordinates.of(level).absoluteChunk(pos.x(), pos.z());
+            Pre118TerrainProvider.decorateOres(level.getSeed(), absolute, chunk);
             cir.setReturnValue(CompletableFuture.completedFuture(chunk));
         }
     }
