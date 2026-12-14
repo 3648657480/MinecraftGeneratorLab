@@ -161,11 +161,11 @@ public class MovingOriginTickMixin implements FrameCoordinates.Access, FrameSwit
             origin = new Address(new BigInteger(section[0].trim()), new BigInteger(section[1].trim()),
                     new BigInteger(section[2].trim()));
         }
-        farlands$publishFrame(new FrameCoordinates(origin), farlands$frameEpoch);
+        farlands$publishFrame(new FrameCoordinates(origin), origin.y().signum() == 0 ? 0 : 1);
         if (farlands$constructionTiming != null) {
             farlands$constructionTiming.end(Phase.ORIGIN_READ);
         }
-        FARLANDS_MOVING_ORIGIN_LOGGER.info("[Frame] entity-save-v1 startup dimension={} section={} perf=frame-diagnostics-v1 save=zero-frame-v1 load=lookahead-v1 tp=tp68-v1 loadDriver=tick-v2 prefetchLoginGate=v1 loadColumns={}",
+        FARLANDS_MOVING_ORIGIN_LOGGER.info("[Frame] entity-save-v1 startup dimension={} section={} vertical=vertical-window-v1 perf=frame-diagnostics-v1 save=zero-frame-v1 load=lookahead-v1 tp=tp68-v1 loadDriver=tick-v2 prefetchLoginGate=v1 loadColumns={}",
                 dimension.identifier(), farlands$runtimeFrame.sectionOrigin(), FARLANDS_LOAD_COLUMNS);
         if (SenderSample.ENABLED) {
             FARLANDS_MOVING_ORIGIN_LOGGER.info("[SwitchCorr] version=sender-sample-v1 dimension={} sampleEvery=64",
@@ -346,7 +346,7 @@ public class MovingOriginTickMixin implements FrameCoordinates.Access, FrameSwit
         }
 
         var absolute = farlands$runtimeFrame.absoluteChunk(dx, dz);
-        var origin = new Address(absolute.x(), BigInteger.ZERO, absolute.z());
+        var origin = new Address(absolute.x(), farlands$runtimeFrame.sectionOrigin().y(), absolute.z());
         var nextFrame = new FrameCoordinates(origin);
         long nextEpoch = Math.incrementExact(farlands$frameEpoch);
         var migration = FrameSwitch.migrate(level, owner, dx, dz, nextEpoch, farlands$switchDeferred,

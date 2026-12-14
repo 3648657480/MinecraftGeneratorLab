@@ -6,6 +6,7 @@ import com.farlands.g1.window.FrameStructureKeys;
 import com.farlands.g1.window.StructureColumnReferences;
 import com.farlands.g1.window.WideColumnKey;
 import com.farlands.g1.window.storage.FramePositionTags;
+import com.farlands.g1.window.storage.VerticalChunkTags;
 import com.farlands.g1.window.storage.StructureReferenceTags;
 import com.farlands.g1.window.storage.StructureStartTags;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -38,6 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SerializableChunkData.class)
 public class SerializableChunkDataFrameMixin {
     @Shadow @Final private CompoundTag structureData;
+    @Unique private int farlands$sectionCount;
     @Unique private FrameCoordinates farlands$snapshotFrame;
 
     @Shadow
@@ -117,6 +119,7 @@ public class SerializableChunkDataFrameMixin {
             StructureStartTags.write(snapshot.structureData, owner, frame.absoluteChunk(owner.x(), owner.z()));
             if (!frame.isIdentity()) {
                 snapshot.farlands$snapshotFrame = frame;
+                snapshot.farlands$sectionCount = chunk.getSectionsCount();
             }
         }
     }
@@ -124,7 +127,8 @@ public class SerializableChunkDataFrameMixin {
     @Inject(method = "write", at = @At("RETURN"), cancellable = true)
     private void farlands$writeAbsolute(CallbackInfoReturnable<CompoundTag> cir) {
         if (farlands$snapshotFrame != null) {
-            cir.setReturnValue(FramePositionTags.chunk(cir.getReturnValue(), farlands$snapshotFrame, true));
+            var tag = FramePositionTags.chunk(cir.getReturnValue(), farlands$snapshotFrame, true);
+            cir.setReturnValue(VerticalChunkTags.save(tag, farlands$snapshotFrame, farlands$sectionCount));
         }
     }
 
@@ -135,6 +139,6 @@ public class SerializableChunkDataFrameMixin {
             return tag;
         }
         var frame = FrameCoordinates.of(level);
-        return frame.isIdentity() ? tag : FramePositionTags.chunk(tag, frame, false);
+        return FramePositionTags.chunk(VerticalChunkTags.load(tag, frame, height), frame, false);
     }
 }

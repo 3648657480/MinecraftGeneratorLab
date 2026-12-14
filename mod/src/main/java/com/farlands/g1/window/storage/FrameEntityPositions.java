@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 public final class FrameEntityPositions {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String EXACT_POS = "farlands:absolute_pos";
+    private static final String EXACT_Y = "farlands:absolute_y";
 
     private FrameEntityPositions() {}
 
@@ -23,14 +24,26 @@ public final class FrameEntityPositions {
             return pos;
         }
         double dx = frame.blocks().blockXFromLocal(0).doubleValue();
+        double dy = frame.blocks().blockYFromLocal(0).doubleValue();
         double dz = frame.blocks().blockZFromLocal(0).doubleValue();
-        return new Vec3(save ? pos.x + dx : pos.x - dx, pos.y, save ? pos.z + dz : pos.z - dz);
+        return new Vec3(save ? pos.x + dx : pos.x - dx, save ? pos.y + dy : pos.y - dy, save ? pos.z + dz : pos.z - dz);
     }
 
     public static void position(CompoundTag tag, FrameCoordinates frame, boolean save) {
-        if (!frame.isIdentity()) {
-            tag.read("Pos", Vec3.CODEC).ifPresent(pos -> tag.store("Pos", Vec3.CODEC, translate(pos, frame, save)));
-        }
+        if (frame.isIdentity() && !tag.contains(EXACT_Y)) return;
+        tag.read("Pos", Vec3.CODEC).ifPresent(pos -> {
+            var translated = translate(pos, frame, save);
+            var offset = new BigDecimal(frame.blocks().blockYFromLocal(0));
+            if (save && offset.signum() != 0) {
+                tag.putString(EXACT_Y, offset.add(BigDecimal.valueOf(pos.y)).toPlainString());
+            } else if (!save) {
+                double localY = tag.getString(EXACT_Y).map(BigDecimal::new)
+                        .map(y -> y.subtract(offset).doubleValue()).orElse(translated.y);
+                translated = new Vec3(translated.x, localY, translated.z);
+                tag.remove(EXACT_Y);
+            }
+            tag.store("Pos", Vec3.CODEC, translated);
+        });
     }
 
     public static void entity(CompoundTag tag, FrameCoordinates frame, boolean save) {
@@ -73,7 +86,12 @@ public final class FrameEntityPositions {
         var exact = new CompoundTag();
         exact.putString("x", new BigDecimal(frame.blocks().blockXFromLocal(0))
                 .add(BigDecimal.valueOf(local.x)).toPlainString());
-        exact.putDouble("y", local.y);
+        if (frame.sectionOrigin().y().signum() == 0) {
+            exact.putDouble("y", local.y);
+        } else {
+            exact.putString("y", new BigDecimal(frame.blocks().blockYFromLocal(0))
+                    .add(BigDecimal.valueOf(local.y)).toPlainString());
+        }
         exact.putString("z", new BigDecimal(frame.blocks().blockZFromLocal(0))
                 .add(BigDecimal.valueOf(local.z)).toPlainString());
         tag.put(EXACT_POS, exact);
@@ -84,9 +102,20 @@ public final class FrameEntityPositions {
         return tag.getCompound(EXACT_POS).map(exact -> new Vec3(
                 new BigDecimal(exact.getString("x").orElseThrow())
                         .subtract(new BigDecimal(frame.blocks().blockXFromLocal(0))).doubleValue(),
-                exact.getDouble("y").orElseThrow(),
+                exact.getString("y").map(y -> new BigDecimal(y)
+                        .subtract(new BigDecimal(frame.blocks().blockYFromLocal(0))).doubleValue())
+                        .orElseGet(() -> exact.getDouble("y").orElseThrow()
+                                - frame.blocks().blockYFromLocal(0).doubleValue()),
                 new BigDecimal(exact.getString("z").orElseThrow())
                         .subtract(new BigDecimal(frame.blocks().blockZFromLocal(0))).doubleValue()));
+    }
+
+    static Optional<BigDecimal> readAbsoluteY(CompoundTag tag) {
+        var exact = tag.getCompoundOrEmpty(EXACT_POS);
+        return tag.getString(EXACT_Y).map(BigDecimal::new)
+                .or(() -> exact.getString("y").map(BigDecimal::new))
+                .or(() -> exact.getDouble("y").map(BigDecimal::valueOf))
+                .or(() -> tag.read("Pos", Vec3.CODEC).map(pos -> BigDecimal.valueOf(pos.y)));
     }
 
     public static void player(CompoundTag tag, ServerLevel level, boolean save) {

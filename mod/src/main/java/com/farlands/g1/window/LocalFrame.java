@@ -5,15 +5,17 @@ import com.farlands.g1.window.MovingOrigin.Address;
 import java.math.BigInteger;
 import java.util.Objects;
 
-/** Immutable coordinate frame with a section-aligned horizontal origin. */
+/** Immutable coordinate frame with a section-aligned origin. */
 public final class LocalFrame {
     private final Address origin;
     private final BigInteger blockOriginX;
+    private final BigInteger blockOriginY;
     private final BigInteger blockOriginZ;
 
     public LocalFrame(Address origin) {
         this.origin = Objects.requireNonNull(origin);
         blockOriginX = origin.x().shiftLeft(4);
+        blockOriginY = origin.y().shiftLeft(4);
         blockOriginZ = origin.z().shiftLeft(4);
     }
 
@@ -27,14 +29,14 @@ public final class LocalFrame {
         return toLocal(absoluteBlock, blockOriginX, "block X");
     }
 
-    /** Converts local Y in blocks to absolute Y with zero offset. */
+    /** Converts local Y in blocks to absolute Y. */
     public BigInteger blockYFromLocal(int localBlock) {
-        return BigInteger.valueOf(localBlock);
+        return toAbsolute(localBlock, blockOriginY);
     }
 
-    /** Converts absolute Y in blocks to local Y with zero offset. */
+    /** Converts absolute Y in blocks to local Y. */
     public int localBlockY(BigInteger absoluteBlock) {
-        return toLocal(absoluteBlock, BigInteger.ZERO, "block Y");
+        return toLocal(absoluteBlock, blockOriginY, "block Y");
     }
 
     /** Converts local Z in blocks to absolute Z in blocks. */

@@ -6,7 +6,7 @@ import java.math.RoundingMode;
 import java.util.regex.Pattern;
 import net.minecraft.world.phys.Vec3;
 
-/** Decimal block coordinates before projection into the horizontal runtime frame. */
+/** Decimal block coordinates before projection into the runtime frame. */
 public record ExactPosition(BigDecimal x, BigDecimal y, BigDecimal z) {
     private static final BigDecimal DOUBLE_INTEGER_LIMIT = BigDecimal.valueOf(1L << 53);
     private static final String DECIMAL = "([+-]?(?:[0-9]++(?:\\.[0-9]*+)?|\\.[0-9]++)(?:[eE][+-]?[0-9]++)?)";
@@ -35,12 +35,14 @@ public record ExactPosition(BigDecimal x, BigDecimal y, BigDecimal z) {
     }
 
     public Vec3 local(FrameCoordinates frame) {
-        return new Vec3(local(x, frame.blocks().blockXFromLocal(0)), y.doubleValue(),
+        return new Vec3(local(x, frame.blocks().blockXFromLocal(0)), local(y, frame.blocks().blockYFromLocal(0)),
                 local(z, frame.blocks().blockZFromLocal(0)));
     }
 
-    public FrameCoordinates destinationFrame() {
-        return new FrameCoordinates(new MovingOrigin.Address(section(x), BigInteger.ZERO, section(z)));
+    public FrameCoordinates destinationFrame(FrameCoordinates frame, boolean shiftXz, boolean shiftY) {
+        var origin = frame.sectionOrigin();
+        return new FrameCoordinates(new MovingOrigin.Address(shiftXz ? section(x) : origin.x(),
+                shiftY ? section(y) : origin.y(), shiftXz ? section(z) : origin.z()));
     }
 
     private static BigInteger section(BigDecimal blocks) {

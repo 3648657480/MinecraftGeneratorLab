@@ -47,6 +47,9 @@ public final class FramePositionTags {
         readInteger(entry, "x").ifPresent(x -> writeInteger(entry, "x",
                 save ? frame.blocks().blockXFromLocal(x.intValueExact())
                         : BigInteger.valueOf(frame.blocks().localBlockX(x)), true));
+        readInteger(entry, "y").ifPresent(y -> writeInteger(entry, "y",
+                save ? frame.blocks().blockYFromLocal(y.intValueExact())
+                        : BigInteger.valueOf(frame.blocks().localBlockY(y)), true));
         readInteger(entry, "z").ifPresent(z -> writeInteger(entry, "z",
                 save ? frame.blocks().blockZFromLocal(z.intValueExact())
                         : BigInteger.valueOf(frame.blocks().localBlockZ(z)), true));
@@ -87,6 +90,8 @@ public final class FramePositionTags {
             double direction = save ? 1 : -1;
             pos.getDouble(0).ifPresent(x -> pos.set(0,
                     DoubleTag.valueOf(x + direction * frame.blocks().blockXFromLocal(0).doubleValue())));
+            pos.getDouble(1).ifPresent(y -> pos.set(1,
+                    DoubleTag.valueOf(y + direction * frame.blocks().blockYFromLocal(0).doubleValue())));
             pos.getDouble(2).ifPresent(z -> pos.set(2,
                     DoubleTag.valueOf(z + direction * frame.blocks().blockZFromLocal(0).doubleValue())));
         });
@@ -98,13 +103,21 @@ public final class FramePositionTags {
         }
         CompoundTag tag = source.copy();
         CompoundTag sections = tag.getCompoundOrEmpty("Sections");
+        var projected = new CompoundTag();
         for (String key : sections.keySet()) {
-            for (var element : sections.getCompoundOrEmpty(key).getListOrEmpty("Records")) {
+            BigInteger absolute = new BigInteger(key);
+            BigInteger shifted = save ? frame.absoluteSectionY(absolute.intValueExact())
+                    : absolute.subtract(frame.sectionOrigin().y());
+            if (!save && shifted.bitLength() > 15) continue;
+            var section = sections.getCompoundOrEmpty(key);
+            for (var element : section.getListOrEmpty("Records")) {
                 if (element instanceof CompoundTag entry) {
                     vector(entry, "pos", frame, save);
                 }
             }
+            projected.put(shifted.toString(), section);
         }
+        tag.put("Sections", projected);
         return tag;
     }
 
@@ -118,15 +131,16 @@ public final class FramePositionTags {
                 : BigInteger.valueOf(blocks.localBlockX(xyz[0]));
         BigInteger z = save ? blocks.blockZFromLocal(xyz[2].intValueExact())
                 : BigInteger.valueOf(blocks.localBlockZ(xyz[2]));
-        int y = xyz[1].intValueExact();
-        if (x.bitLength() <= 31 && z.bitLength() <= 31) {
-            tag.putIntArray(key, new int[]{x.intValueExact(), y, z.intValueExact()});
-        } else if (x.bitLength() <= 63 && z.bitLength() <= 63) {
-            tag.putLongArray(key, new long[]{x.longValueExact(), y, z.longValueExact()});
+        BigInteger y = save ? blocks.blockYFromLocal(xyz[1].intValueExact())
+                : BigInteger.valueOf(blocks.localBlockY(xyz[1]));
+        if (x.bitLength() <= 31 && y.bitLength() <= 31 && z.bitLength() <= 31) {
+            tag.putIntArray(key, new int[]{x.intValueExact(), y.intValueExact(), z.intValueExact()});
+        } else if (x.bitLength() <= 63 && y.bitLength() <= 63 && z.bitLength() <= 63) {
+            tag.putLongArray(key, new long[]{x.longValueExact(), y.longValueExact(), z.longValueExact()});
         } else {
             var wide = new CompoundTag();
             writeInteger(wide, "x", x, true);
-            wide.putInt("y", y);
+            writeInteger(wide, "y", y, true);
             writeInteger(wide, "z", z, true);
             tag.put(key, wide);
         }

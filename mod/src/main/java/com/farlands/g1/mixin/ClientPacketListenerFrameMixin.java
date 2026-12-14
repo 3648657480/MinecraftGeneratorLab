@@ -69,7 +69,10 @@ public abstract class ClientPacketListenerFrameMixin {
         farlands$expectedFrameEpoch.put(dimension, epoch + 1);
 
         var minecraft = Minecraft.getInstance();
-        if (ClientFrameSwitch.enabled(minecraft, getLevel())) {
+        var current = ((com.farlands.g1.client.ClientFrameLevel) getLevel()).farlands$frame();
+        if (ClientFrameSwitch.enabled(minecraft, getLevel())
+                || new java.math.BigInteger(frame.originY()).signum() != 0
+                || current.origin().y().signum() != 0) {
             ClientFrameSwitch.enqueue(minecraft.packetProcessor(), (ClientPacketListener) (Object) this,
                     getLevel(), frame);
             return;

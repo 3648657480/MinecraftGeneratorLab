@@ -7,6 +7,7 @@ import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
 import com.farlands.g1.window.FrameStructureKeys.StorageAccess;
 import com.farlands.g1.window.storage.FarSectionStore;
 import com.farlands.g1.window.storage.FrameChunkStorage;
+import com.farlands.g1.window.storage.VerticalChunkTags;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
 import java.nio.file.Path;
@@ -252,7 +253,9 @@ public abstract class ChunkMapFrameStorageMixin extends SimpleRegionStorage
         }
         return farlands$submitSidecar(() -> {
             if (!SharedConstants.DEBUG_DONT_SAVE_WORLD) {
-                FrameChunkStorage.writeSidecar(farlands$frameStore, absolute, snapshot.get());
+                var previous = FrameChunkStorage.readSidecar(farlands$frameStore, absolute).orElse(null);
+                FrameChunkStorage.writeSidecar(farlands$frameStore, absolute,
+                        VerticalChunkTags.merge(previous, snapshot.get()));
             }
             return null;
         });

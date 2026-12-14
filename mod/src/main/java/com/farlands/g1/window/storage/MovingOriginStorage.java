@@ -34,9 +34,6 @@ public final class MovingOriginStorage {
             origin = new Address(new BigInteger(coordinates[0]), new BigInteger(coordinates[1]),
                     new BigInteger(coordinates[2]));
             if (runtime) {
-                if (origin.y().signum() != 0) {
-                    throw new IOException("Runtime frame must be horizontal");
-                }
                 runtimeOrigin = origin;
             }
             // Untagged files record a window centre from the old tracking path.

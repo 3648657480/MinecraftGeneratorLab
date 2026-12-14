@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 
-/** Immutable X/Z conversion for one snapshot of a level's runtime chunk frame. */
+/** Immutable coordinate conversion for one snapshot of a level's runtime chunk frame. */
 public final class FrameCoordinates {
     public interface Access {
         FrameCoordinates farlands$runtimeFrame();
@@ -61,6 +61,14 @@ public final class FrameCoordinates {
 
     public BigInteger absoluteChunkX(int localChunkX) {
         return absolute(localChunkX, originX, "chunk X");
+    }
+
+    public BigInteger absoluteSectionY(int localSectionY) {
+        return absolute(localSectionY, sectionOrigin.y(), "section Y");
+    }
+
+    public int localSectionY(BigInteger absoluteSectionY) {
+        return local(absoluteSectionY, sectionOrigin.y(), "section Y");
     }
 
     public BigInteger absoluteChunkZ(int localChunkZ) {

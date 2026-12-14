@@ -84,15 +84,17 @@ public class TeleportCommandMixin {
         long start = System.nanoTime();
         FARLANDS_TP_STAGED.set(false);
         // Teleport can enqueue destination chunks before a tick can publish a new frame.
-        if (!LocalGenerationBounds.contains(local.x, local.z)) {
+        boolean shiftXz = !LocalGenerationBounds.contains(local.x, local.z);
+        boolean shiftY = level.getHeight() == 384 && (local.y < level.getMinY() || local.y >= level.getMaxY() + 1);
+        if (shiftXz || shiftY) {
             if (!Double.isFinite(target.x) || !Double.isFinite(target.y) || !Double.isFinite(target.z)) {
                 throw FARLANDS_OUTSIDE_FRAME.create("non-finite target");
             }
+            var previous = frame.sectionOrigin();
             var origin = new com.farlands.g1.window.MovingOrigin.Address(
-                    java.math.BigDecimal.valueOf(target.x).divide(java.math.BigDecimal.valueOf(16),
-                            0, java.math.RoundingMode.FLOOR).toBigIntegerExact(), java.math.BigInteger.ZERO,
-                    java.math.BigDecimal.valueOf(target.z).divide(java.math.BigDecimal.valueOf(16),
-                            0, java.math.RoundingMode.FLOOR).toBigIntegerExact());
+                    shiftXz ? farlands$section(target.x) : previous.x(),
+                    shiftY ? farlands$section(target.y) : previous.y(),
+                    shiftXz ? farlands$section(target.z) : previous.z());
             Vec3 from = entity.position().add(farlands$blockOffset(FrameCoordinates.of((ServerLevel) entity.level())));
             LookAt deferredLookAt = lookAt instanceof LookAt.LookAtPosition at
                     ? new LookAt.LookAtPosition(at.position().add(farlands$blockOffset(FrameCoordinates.of(source.getLevel())))
@@ -114,7 +116,7 @@ public class TeleportCommandMixin {
                         Vec3 offset = farlands$blockOffset(next);
                         if (actual == null || actual.level() != level
                                 || !(Math.abs(actual.getX() + offset.x - target.x) < FARLANDS_TELEPORT_EPSILON
-                                && Math.abs(actual.getY() - target.y) < FARLANDS_TELEPORT_EPSILON
+                                && Math.abs(actual.getY() + offset.y - target.y) < FARLANDS_TELEPORT_EPSILON
                                 && Math.abs(actual.getZ() + offset.z - target.z) < FARLANDS_TELEPORT_EPSILON)) {
                             throw new IllegalStateException("[Frame] far teleport mismatch target=" + target);
                         }
@@ -132,9 +134,9 @@ public class TeleportCommandMixin {
         if (!(entity instanceof ServerPlayer player) || player.isRemoved()) {
             return;
         }
-        var origin = frame.absoluteChunk(0, 0);
+        var origin = frame.sectionOrigin();
         FARLANDS_TELEPORT_LOGGER.info("[Frame] teleport target=({},{},{}) local=({},{},{}) origin=({},{},{})",
-                target.x, target.y, target.z, local.x, local.y, local.z, origin.x(), 0, origin.z());
+                target.x, target.y, target.z, local.x, local.y, local.z, origin.x(), origin.y(), origin.z());
         if (FARLANDS_CHECK_TELEPORT) {
             Vec3 actualLocal = new Vec3(player.getX(), player.getY(), player.getZ());
             Vec3 actual = actualLocal.add(farlands$blockOffset(frame));
@@ -142,7 +144,7 @@ public class TeleportCommandMixin {
                     && Math.abs(actual.y - target.y) < FARLANDS_TELEPORT_EPSILON
                     && Math.abs(actual.z - target.z) < FARLANDS_TELEPORT_EPSILON)) {
                 throw new IllegalStateException("[Frame] teleport mismatch actual=" + actual
-                        + " target=" + target + " actualLocal=" + actualLocal + " origin=(" + origin.x() + ",0," + origin.z() + ")");
+                        + " target=" + target + " actualLocal=" + actualLocal + " origin=(" + origin.x() + "," + origin.y() + "," + origin.z() + ")");
             }
         }
     }
@@ -186,12 +188,20 @@ public class TeleportCommandMixin {
     @Unique
     private static Vec3 farlands$absoluteTarget(Coordinates position, Vec3 resolved, ServerLevel sourceLevel) {
         Vec3 origin = farlands$blockOffset(FrameCoordinates.of(sourceLevel));
-        return resolved.add(position.isXRelative() ? origin.x : 0, 0, position.isZRelative() ? origin.z : 0);
+        return resolved.add(position.isXRelative() ? origin.x : 0,
+                position.isYRelative() ? origin.y : 0, position.isZRelative() ? origin.z : 0);
+    }
+
+    @Unique
+    private static java.math.BigInteger farlands$section(double block) {
+        return java.math.BigDecimal.valueOf(block).setScale(0, java.math.RoundingMode.FLOOR)
+                .toBigIntegerExact().shiftRight(4);
     }
 
     @Unique
     private static Vec3 farlands$blockOffset(FrameCoordinates frame) {
-        return new Vec3(frame.blocks().blockXFromLocal(0).doubleValue(), 0, frame.blocks().blockZFromLocal(0).doubleValue());
+        return new Vec3(frame.blocks().blockXFromLocal(0).doubleValue(),
+                frame.blocks().blockYFromLocal(0).doubleValue(), frame.blocks().blockZFromLocal(0).doubleValue());
     }
 
     /** Horizontal bounds are checked after projecting the target into the destination frame. */

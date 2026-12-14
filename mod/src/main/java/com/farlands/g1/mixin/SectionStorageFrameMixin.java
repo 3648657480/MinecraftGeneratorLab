@@ -5,6 +5,7 @@ import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
 import com.farlands.g1.window.PackedPoiFrame;
 import com.farlands.g1.window.storage.FramePositionTags;
 import com.farlands.g1.window.storage.FrameRegionSidecar;
+import com.farlands.g1.window.storage.VerticalSectionTags;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -45,14 +46,26 @@ public abstract class SectionStorageFrameMixin {
     @Redirect(method = "tryRead", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/storage/SimpleRegionStorage;read(Lnet/minecraft/world/level/ChunkPos;)Ljava/util/concurrent/CompletableFuture;"))
     private CompletableFuture<Optional<CompoundTag>> farlands$readPoi(SimpleRegionStorage storage, ChunkPos local) {
         FrameCoordinates frame = farlands$poiFrame();
-        if (frame == null || frame.isIdentity()) {
-            return storage.read(local);
-        }
+        if (frame == null) return storage.read(local);
         var absolute = frame.absoluteChunk(local.x(), local.z());
         var read = FrameRegionSidecar.needsSidecar(absolute) ? FrameRegionSidecar.read(storage, absolute)
                 : storage.read(farlands$regionColumn(absolute));
         return read
-                .thenApply(result -> result.map(tag -> FramePositionTags.poi(tag, frame, false)));
+                .thenApply(result -> result.map(tag -> farlands$projectPoi(tag, frame)));
+    }
+
+    @Unique
+    private CompoundTag farlands$projectPoi(CompoundTag source, FrameCoordinates frame) {
+        if (levelHeightAccessor.getHeight() != 384) return FramePositionTags.poi(source, frame, false);
+        var tag = source.copy();
+        var sections = tag.getCompoundOrEmpty("Sections");
+        var min = frame.absoluteSectionY(levelHeightAccessor.getMinSectionY());
+        var max = frame.absoluteSectionY(levelHeightAccessor.getMaxSectionY());
+        for (String key : java.util.List.copyOf(sections.keySet())) {
+            var y = new java.math.BigInteger(key);
+            if (y.compareTo(min) < 0 || y.compareTo(max) > 0) sections.remove(key);
+        }
+        return FramePositionTags.poi(tag, frame, false);
     }
 
     @Inject(method = "tryRead", at = @At("RETURN"), cancellable = true)
@@ -90,11 +103,9 @@ public abstract class SectionStorageFrameMixin {
     @Redirect(method = "writeChunk(Lnet/minecraft/world/level/ChunkPos;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/storage/SimpleRegionStorage;write(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)Ljava/util/concurrent/CompletableFuture;"))
     private CompletableFuture<Void> farlands$writePoi(SimpleRegionStorage storage, ChunkPos local, CompoundTag tag) {
         FrameCoordinates frame = farlands$poiFrame();
-        if (frame == null || frame.isIdentity()) {
-            return storage.write(local, tag);
-        }
+        if (frame == null) return storage.write(local, tag);
         var absolute = frame.absoluteChunk(local.x(), local.z());
-        var saved = FramePositionTags.poi(tag, frame, true);
+        var saved = VerticalSectionTags.mark(FramePositionTags.poi(tag, frame, true), frame, levelHeightAccessor);
         return FrameRegionSidecar.needsSidecar(absolute) ? FrameRegionSidecar.write(storage, absolute, () -> saved)
                 : storage.write(farlands$regionColumn(absolute), saved);
     }

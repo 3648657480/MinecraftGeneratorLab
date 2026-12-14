@@ -93,6 +93,7 @@ public final class FarTeleport {
     private int skipped;
     private long saveNanos;
     private final AtomicInteger pendingWrites = new AtomicInteger();
+    private final AtomicInteger failedWrites = new AtomicInteger();
     private boolean saveWarningScheduled;
     private boolean timingFinished;
     private final ChunkPos targetColumn;
@@ -170,10 +171,11 @@ public final class FarTeleport {
             });
         }
         write.whenComplete((unused, failure) -> {
-            pending.decrementAndGet();
             if (failure != null) {
+                failedWrites.incrementAndGet();
                 LogUtils.getLogger().error("[Tp68] old-frame save failed absolute={}", column, failure);
             }
+            pending.decrementAndGet();
         });
     }
 
@@ -301,6 +303,17 @@ public final class FarTeleport {
                                     .map(entry -> ChunkPos.unpack(entry.getKey()) + "=" + entry.getValue()).toList());
                 }
                 return false;
+            }
+            var oldOrigin = FrameCoordinates.of(level).sectionOrigin();
+            var dy = destination.sectionOrigin().y().subtract(oldOrigin.y());
+            if (dy.signum() != 0) {
+                if (failedWrites.get() != 0) return reject("old vertical window save failed");
+                if (pendingWrites.get() != 0) {
+                    reason = "old vertical window writes";
+                    return false;
+                }
+                LogUtils.getLogger().info("[Frame] vertical-window-v1 originY={} targetOriginY={} dySections={}",
+                        oldOrigin.y(), destination.sectionOrigin().y(), dy);
             }
             reportSaves();
             EmptyFrameSwitch.commit(level, destination);

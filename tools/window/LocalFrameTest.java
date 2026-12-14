@@ -62,7 +62,7 @@ class LocalFrameTest {
         BigInteger absolute = BigInteger.valueOf(-17);
         equal((-3L - 5) * 16, shifted.localBlockX(absolute) - negative.localBlockX(absolute));
         equal((7L - (-2)) * 16, shifted.localBlockZ(absolute) - negative.localBlockZ(absolute));
-        equal(negative.localBlockY(absolute), shifted.localBlockY(absolute));
+        equal((11L - (-8)) * 16, shifted.localBlockY(absolute) - negative.localBlockY(absolute));
         equal(absolute, shifted.blockXFromLocal(shifted.localBlockX(absolute)));
         equal(absolute, shifted.blockZFromLocal(shifted.localBlockZ(absolute)));
         equal(31, negative.localBlockX(absolute));
@@ -76,8 +76,7 @@ class LocalFrameTest {
         long z = (long) absolute + 16L * origin;
         checkBlock(absolute, x, 16L * origin, frame::localBlockX, frame::blockXFromLocal);
         checkBlock(absolute, z, -16L * origin, frame::localBlockZ, frame::blockZFromLocal);
-        equal(absolute, frame.localBlockY(BigInteger.valueOf(absolute)));
-        equal(BigInteger.valueOf(absolute), frame.blockYFromLocal(absolute));
+        checkBlock(absolute, (long) absolute - 176, 176, frame::localBlockY, frame::blockYFromLocal);
     }
 
     private static void checkBlock(long absolute, long expected, long offset,

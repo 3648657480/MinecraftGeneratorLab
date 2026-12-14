@@ -3,6 +3,8 @@ package com.farlands.g1.mixin;
 import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
 import com.farlands.g1.window.FrameDiagnostics;
 import com.farlands.g1.window.storage.FrameChunkStorage;
+import com.farlands.g1.window.storage.VerticalChunkTags;
+import com.farlands.g1.window.storage.VerticalSectionTags;
 import java.io.IOException;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +23,14 @@ public abstract class IOWorkerFrameCheckMixin {
             require = 1, allow = 1)
     private void farlands$writeAndSample(RegionFileStorage storage, ChunkPos absolute, CompoundTag tag)
             throws IOException {
+        if (tag != null && !SharedConstants.DEBUG_DONT_SAVE_WORLD) {
+            String type = storage.info().type();
+            if ("chunk".equals(type)) {
+                tag = VerticalChunkTags.merge(storage.read(absolute), tag);
+            } else if (VerticalSectionTags.needsMerge(tag)) {
+                tag = VerticalSectionTags.merge(storage.read(absolute), tag, "poi".equals(type));
+            }
+        }
         storage.write(absolute, tag);
         if (!FrameDiagnostics.STORAGE || SharedConstants.DEBUG_DONT_SAVE_WORLD
                 || tag == null || !"chunk".equals(storage.info().type())) {

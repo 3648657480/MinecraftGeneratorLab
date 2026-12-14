@@ -11,7 +11,6 @@ import com.mojang.logging.LogUtils;
 import java.math.BigDecimal;
 import java.util.Set;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +18,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.Relative;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class ExactTeleportCommand {
@@ -32,19 +30,19 @@ public final class ExactTeleportCommand {
             throws CommandSyntaxException {
         long start = System.nanoTime();
         FarTeleport.requireActive(entity);
-        // Preserve the existing finite target gate and the runtime frame's zero Y origin.
-        double y = target.y().doubleValue();
         if (!Double.isFinite(target.x().doubleValue()) || !Double.isFinite(target.z().doubleValue())
-                || !Double.isFinite(y) || Math.abs(y) > Integer.MAX_VALUE
-                || !Level.isInSpawnableBounds(BlockPos.containing(0, y, 0))) {
+                || !Double.isFinite(target.y().doubleValue())) {
             throw INVALID_POSITION.create();
         }
 
         var level = source.getLevel();
         var current = FrameCoordinates.of(level);
         var currentLocal = target.local(current);
-        boolean needsFrame = !LocalGenerationBounds.contains(currentLocal.x, currentLocal.z);
-        var destination = needsFrame ? target.destinationFrame() : current;
+        boolean shiftXz = !LocalGenerationBounds.contains(currentLocal.x, currentLocal.z);
+        boolean shiftY = level.getHeight() == 384
+                && (currentLocal.y < level.getMinY() || currentLocal.y >= level.getMaxY() + 1);
+        boolean needsFrame = shiftXz || shiftY;
+        var destination = needsFrame ? target.destinationFrame(current, shiftXz, shiftY) : current;
         var local = needsFrame ? target.local(destination) : currentLocal;
         if (!LocalGenerationBounds.contains(local.x, local.z)) throw INVALID_POSITION.create();
 
@@ -62,7 +60,9 @@ public final class ExactTeleportCommand {
                         + " local=" + landing + " origin=" + origin);
             }
             ExactPosition arrived = landingY == local.y
-                    ? target : new ExactPosition(target.x(), BigDecimal.valueOf(landingY), target.z());
+                    ? target : new ExactPosition(target.x(),
+                            new BigDecimal(destination.blocks().blockYFromLocal(0)).add(BigDecimal.valueOf(landingY)),
+                            target.z());
             String adjustment = landingY == local.y ? "" : " (raised from Y=" + target.y() + " to clear blocks)";
             source.sendSuccess(() -> Component.literal("Teleported " + actual.getName().getString()
                     + " to absolute " + arrived + adjustment), true);

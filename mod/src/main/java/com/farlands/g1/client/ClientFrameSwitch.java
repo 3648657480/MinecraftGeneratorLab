@@ -110,13 +110,13 @@ public final class ClientFrameSwitch {
             }
             var previous = frameLevel.farlands$frame();
             if (packet.epoch() <= previous.epoch()
-                    || (previous.epoch() != 0 && packet.epoch() != Math.incrementExact(previous.epoch()))
-                    || origin.y().signum() != 0) {
-                throw new IllegalStateException("unexpected epoch or vertical origin after " + previous);
+                    || (previous.epoch() != 0 && packet.epoch() != Math.incrementExact(previous.epoch()))) {
+                throw new IllegalStateException("unexpected epoch after " + previous);
             }
             BigInteger deltaX = origin.x().subtract(previous.origin().x());
             BigInteger deltaZ = origin.z().subtract(previous.origin().z());
-            boolean farTeleport = deltaX.abs().compareTo(FAR_TELEPORT_CHUNK_DELTA) > 0
+            boolean farTeleport = !origin.y().equals(previous.origin().y())
+                    || deltaX.abs().compareTo(FAR_TELEPORT_CHUNK_DELTA) > 0
                     || deltaZ.abs().compareTo(FAR_TELEPORT_CHUNK_DELTA) > 0;
             int dx = farTeleport ? 0 : LocalFrame.absoluteIntNarrow(deltaX, "client frame packet chunk delta X");
             int dz = farTeleport ? 0 : LocalFrame.absoluteIntNarrow(deltaZ, "client frame packet chunk delta Z");
@@ -174,11 +174,7 @@ public final class ClientFrameSwitch {
             chunks = cache.getLoadedChunksCount();
 
             frameLevel.farlands$setFrame(new ClientFrameLevel.State(packet.epoch(), origin));
-            double oldY = player.getY();
             if (!farTeleport) move(player, bx, bz);
-            if (Double.compare(player.getY(), oldY) != 0) {
-                throw new IllegalStateException("[Frame] client player Y changed from " + oldY + " to " + player.getY());
-            }
             if (!farTeleport) {
                 shiftLastSentPosition(player, "xLast", bx);
                 shiftLastSentPosition(player, "zLast", bz);

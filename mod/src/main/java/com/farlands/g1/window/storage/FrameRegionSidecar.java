@@ -34,25 +34,35 @@ public final class FrameRegionSidecar {
     public static CompletableFuture<Optional<CompoundTag>> read(SimpleRegionStorage storage, AbsoluteChunk column) {
         return submit(storage, () -> {
             Path path = path(storage, column);
-            try {
-                var envelope = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-                if (!FramePositionTags.readInteger(envelope, "x").equals(Optional.of(column.x()))
-                        || !FramePositionTags.readInteger(envelope, "z").equals(Optional.of(column.z()))) {
-                    throw new IOException("Sidecar column mismatch at " + path + " for " + column);
-                }
-                return Optional.of(envelope.getCompound("data")
-                        .orElseThrow(() -> new IOException("Missing sidecar data at " + path)));
-            } catch (NoSuchFileException missing) {
-                return Optional.empty();
-            }
+            return read(path, column);
         });
+    }
+
+    private static Optional<CompoundTag> read(Path path, AbsoluteChunk column) throws IOException {
+        try {
+            var envelope = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
+            if (!FramePositionTags.readInteger(envelope, "x").equals(Optional.of(column.x()))
+                    || !FramePositionTags.readInteger(envelope, "z").equals(Optional.of(column.z()))) {
+                throw new IOException("Sidecar column mismatch at " + path + " for " + column);
+            }
+            return Optional.of(envelope.getCompound("data")
+                    .orElseThrow(() -> new IOException("Missing sidecar data at " + path)));
+        } catch (NoSuchFileException missing) {
+            return Optional.empty();
+        }
     }
 
     public static CompletableFuture<Void> write(SimpleRegionStorage storage, AbsoluteChunk column,
             Supplier<CompoundTag> tag) {
         return submit(storage, () -> {
             if (!SharedConstants.DEBUG_DONT_SAVE_WORLD) {
-                write(path(storage, column), column, tag.get());
+                var path = path(storage, column);
+                var next = tag.get();
+                if (VerticalSectionTags.needsMerge(next)) {
+                    var previous = read(path, column).orElse(null);
+                    next = VerticalSectionTags.merge(previous, next, next.contains("Sections"));
+                }
+                write(path, column, next);
             }
             return null;
         });

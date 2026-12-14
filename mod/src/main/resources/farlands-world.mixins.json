@@ -16,6 +16,7 @@
         "MaterialNoiseFrameMixin",
         "ShiftBNoiseFrameMixin",
         "NoiseBasedChunkGeneratorWideOriginMixin",
+    "VerticalWindowGenerationMixin",
         "Pre118ChunkStatusMixin",
         "ChunkStepRandomFrameMixin",
         "ChunkGeneratorBiomeFrameMixin",
