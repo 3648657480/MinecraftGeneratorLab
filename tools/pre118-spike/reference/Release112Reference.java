@@ -29,10 +29,15 @@ public final class Release112Reference {
         private final anl biomes;
 
         TerrainWorld(bfd info) {
+            this(info, new anl(info));
+        }
+
+        private TerrainWorld(bfd info, anl biomes) {
             super(null, info, new aym() {
                 @Override public ayn q() { return ayn.a; }
+                @Override public anl k() { return biomes; }
             }, null, false);
-            biomes = new anl(info);
+            this.biomes = biomes;
         }
 
         @Override public anl C() { return biomes; }

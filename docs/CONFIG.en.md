@@ -176,7 +176,7 @@ Selecting `pre118` during creation writes `noise=pre118` to the save's `farlands
 | `mc263` | Default 26.3 path. |
 | `post118` | Selects `mc262` for folding and sampling. Sampling converts the exact absolute block coordinate once to the nearest double, with ties rounded to even. |
 | `mc263_debug` | Official 26.3 debug path. Launch with both `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`. |
-| `pre118` | Uses 1.12.2 default Overworld terrain, seawater, surfaces and bedrock with horizontal octave wrapping disabled. Applies to noise-based Overworld generation. Legacy biome IDs map to current biomes on the four-block storage grid. Generation currently stops at the surface phase. |
+| `pre118` | Uses 1.12.2 default Overworld terrain, seawater, caves, ravines, surfaces and bedrock with horizontal octave wrapping disabled. Applies to noise-based Overworld generation. Caves and ravines carve before the surface pass, and ravines can branch. Legacy biome IDs map to current biomes on the four-block storage grid. |
 | `cwg` | Unimplemented. World creation and loading reject this value. |
 
 `-Dfarlands.noise=<value>` overrides the world selection. The diagnostic properties `-Dfarlands.noise.fold=mc263|mc262` and `-Dfarlands.noise.sampling=mc263|mc262` override their respective backends. The mc262 sampler requires mc262 folding. When folded inputs exceed the int lattice, compatible sampling uses the 26.2 saturating floor and double interpolation, with density capped at a magnitude of 2^120 before entering the float graph. The official debug flags are incompatible with mc262 folding.

@@ -39,9 +39,9 @@ public final class Pre118TerrainProvider {
     }
 
     public static ChunkAccess fillTerrain(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
-        var terrain = new Release112Terrain(seed, false).chunk(absolute.x(), absolute.z(), false);
+        var terrain = new Release112Terrain(seed, false).carvedChunk(absolute.x(), absolute.z());
         if (GenerationCoordinateProbe.active()) {
-            System.out.printf("[FarLands] pre118-terrain-v1 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
+            System.out.printf("[FarLands] pre118-carvers-v1 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z(),
                     Arrays.toString(terrain.biomes()));
             System.out.flush();
@@ -52,7 +52,7 @@ public final class Pre118TerrainProvider {
             var section = chunk.getSection(chunk.getSectionIndex(y));
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
-                    int state = terrain.surface()[x + z * 16][y];
+                    int state = terrain.blocks()[x + z * 16][y];
                     if (state != Release112Terrain.AIR) {
                         section.setBlockState(x, y & 15, z, blockState(state));
                     }
@@ -77,6 +77,7 @@ public final class Pre118TerrainProvider {
             };
             case 7 -> Blocks.BEDROCK;
             case 9 -> Blocks.WATER;
+            case Release112Carvers.FLOWING_LAVA, Release112Carvers.LAVA -> Blocks.LAVA;
             case 12 -> meta == 1 ? Blocks.RED_SAND : Blocks.SAND;
             case 13 -> Blocks.GRAVEL;
             case 24 -> Blocks.SANDSTONE;

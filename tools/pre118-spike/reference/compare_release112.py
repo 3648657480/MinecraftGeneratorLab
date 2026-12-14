@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 SERVER_SHA1 = "886945bfb2b978778c3a0288fd7fab09d315b25f"
 SEED = 1729
 CENTERS = (-12550824, 0, 12550824)
-STAGES = ("base", "surface")
+STAGES = ("base", "surface", "caves", "carved")
 HEIGHT = 256
 
 
@@ -38,10 +38,10 @@ def read_columns(path, marker, points):
     with path.open(encoding="ascii", newline="") as source:
         if source.readline().strip() != marker:
             raise ValueError(f"{path}: unexpected run marker")
-        for x, z, biome, base, surface in csv.reader(source):
+        for x, z, biome, *stages in csv.reader(source):
             pos = int(x), int(z)
-            columns = [tuple(map(int, stage.split())) for stage in (base, surface)]
-            if pos in rows or any(len(column) != HEIGHT for column in columns):
+            columns = [tuple(map(int, stage.split())) for stage in stages]
+            if pos in rows or len(columns) != len(STAGES) or any(len(c) != HEIGHT for c in columns):
                 raise ValueError(f"{path}: invalid or duplicate column {pos}")
             rows[pos] = int(biome), columns
     if list(rows) != points:
@@ -60,6 +60,7 @@ def compare_window(reference, probe, points, center, details):
     for stage_index, stage in enumerate(STAGES):
         heights, deltas, mask_counts, state_counts, state_pairs = (Counter() for _ in range(5))
         masks_by_y = Counter()
+        states_by_y = Counter()
         reference_blocks = Counter()
         for p in points:
             expected = reference[p][1][stage_index]
@@ -78,6 +79,7 @@ def compare_window(reference, probe, points, center, details):
                     masks_by_y[y] += 1
                 if a >> 1 != b >> 1:
                     state_diff += 1
+                    states_by_y[y] += 1
                     state_pairs[f"{a >> 1}->{b >> 1}"] += 1
             deltas[delta] += 1
             mask_counts[mask_diff] += 1
@@ -99,6 +101,7 @@ def compare_window(reference, probe, points, center, details):
                 mask_differences_per_column_histogram=mask_counts,
                 mask_differences_by_y=masks_by_y,
                 state_differences_per_column_histogram=state_counts,
+                state_differences_by_y=states_by_y,
                 state_transitions=state_pairs,
             )
         summary[stage] = result
@@ -122,6 +125,11 @@ def main():
         c: [(c + x, z) for z in (-32, 0, 16, 64, 256) for x in range(-64, 65)]
         for c in CENTERS
     }
+    near = {(x, z) for cx, cz in ((0, 0), (3, -2))
+            for x in range(cx * 16, cx * 16 + 16) for z in range(cz * 16, cz * 16 + 16)}
+    near.update((x, 16) for x in range(-64, 65))
+    near.update((x, 32) for x in range(-2, 2))
+    groups[0] = sorted(near)
     points = sorted((p for group in groups.values() for p in group),
                     key=lambda p: (p[0] // 16, p[1] // 16, p))
     (output / "points.txt").write_text("".join(f"{x} {z}\n" for x, z in points), encoding="ascii")
@@ -129,22 +137,23 @@ def main():
     subprocess.run(["javac", "-Xlint:all", "-cp", server, "-d", reference_classes,
                     HERE / "Release112Reference.java", HERE / "Release112Server.java"], check=True)
     run_java(output, "server", [reference_classes, server], "Release112Server", [str(SEED)])
-    reference = read_columns(output / "server.csv", f"1.12.2-server-terrain-v1 seed={SEED}", points)
+    reference = read_columns(output / "server.csv", f"1.12.2-server-carvers-v1 seed={SEED}", points)
     save_json(output / "baseline.json", {
         c: compare_window(reference, None, group, c, None) for c, group in groups.items()
     })
 
     backend = HERE.parents[2] / "mod/src/main/java/com/farlands/g1/worldgen/pre118"
     sources = ("Release112Terrain", "Release112Biomes", "Release112Simplex",
-               "Release112Surface", "Release112Octaves")
+               "Release112Surface", "Release112Octaves", "Release112Carvers")
     subprocess.run(["javac", "-Xlint:all", "-d", probe_classes,
                     *(backend / f"{name}.java" for name in sources),
                     HERE.parent / "Release112Probe.java"], check=True)
     summary = {"seed": SEED, "server_sha1": SERVER_SHA1, "server_sha256": digest(server, "sha256")}
-    folded_matches = True
-    for mode in ("folded", "unfolded"):
+    modes = ("vanilla-order", "unbranched", "folded", "unfolded")
+    vanilla_matches = True
+    for mode in modes:
         run_java(output, mode, [probe_classes], "com.farlands.g1.worldgen.pre118.Release112Probe", [mode, str(SEED)])
-        probe = read_columns(output / f"{mode}.csv", f"pre118-1122-terrain-v1 mode={mode} seed={SEED}", points)
+        probe = read_columns(output / f"{mode}.csv", f"pre118-1122-carvers-v1 mode={mode} seed={SEED}", points)
         with (output / f"{mode}-differences.csv").open("w", encoding="ascii", newline="") as data:
             details = csv.writer(data)
             details.writerow(["center_x", "x", "z", "stage", "reference_biome", "probe_biome",
@@ -152,20 +161,25 @@ def main():
             summary[mode] = windows = {
                 c: compare_window(reference, probe, group, c, details) for c, group in groups.items()
             }
-        if mode == "folded":
-            folded_matches = probe == reference
+        if mode == "vanilla-order":
+            vanilla_matches = probe == reference
         for center, result in windows.items():
-            stage = result["surface"]
-            print(f"{mode:8} X={center:9} height={stage['height_columns_equal']}/{result['columns']} "
+            stage = result["carved"]
+            print(f"{mode:13} X={center:9} height={stage['height_columns_equal']}/{result['columns']} "
                   f"mask={stage['mask_columns_equal']}/{result['columns']} "
-                  f"state cells different={stage['state_cells_different']}")
+                  f"mask cells different={stage['mask_cells_different']} "
+                  f"state cells different={stage['state_cells_different']}", flush=True)
     summary["output_sha256"] = {
         name: digest(output / name, "sha256")
-        for name in ("points.txt", "server.csv", "folded.csv", "unfolded.csv")
+        for name in ("points.txt", "server.csv", *(f"{mode}.csv" for mode in modes))
     }
     save_json(output / "summary.json", summary)
-    if not folded_matches:
-        raise SystemExit("Folded probe differs from the vanilla server reference")
+    if not vanilla_matches:
+        raise SystemExit("Vanilla-order probe differs from the vanilla server reference")
+    near = summary["unfolded"][0]
+    if any(near["carved"][metric] * 100 < near["columns"] * 99
+           for metric in ("height_columns_equal", "mask_columns_equal")):
+        raise SystemExit("Pre118 near-field agreement is below 99%")
 
 
 if __name__ == "__main__":

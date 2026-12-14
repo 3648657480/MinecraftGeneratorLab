@@ -3,7 +3,7 @@ package com.farlands.g1.worldgen.pre118;
 import java.util.Random;
 import java.math.BigInteger;
 
-/** Default 1.12.2 overworld terrain through the biome surface phase. */
+/** Default 1.12.2 overworld density and surface, with pre118 carvers. */
 final class Release112Terrain {
     static final int HEIGHT = 256, SEA_LEVEL = 63, AIR = 0, STONE = 1, WATER = 9;
     private static final int LEVELS = 33;
@@ -22,9 +22,11 @@ final class Release112Terrain {
     private final Release112Biomes biomes;
     private final Release112Octaves lower, upper, main, depth;
     private final Release112Surface surface;
+    private final Release112Carvers carvers;
 
     Release112Terrain(long seed, boolean folded) {
         this.folded = folded;
+        carvers = new Release112Carvers(seed);
         biomes = new Release112Biomes(seed);
         Random random = new Random(seed);
         lower = new Release112Octaves(random, 16);
@@ -36,10 +38,18 @@ final class Release112Terrain {
         depth = new Release112Octaves(random, 16);
     }
 
-    record Chunk(int[][] base, int[][] surface, int[] biomes) {}
+    record Chunk(int[][] blocks, int[] biomes) {}
 
-    Chunk chunk(BigInteger chunkX, BigInteger chunkZ, boolean retainBase) {
-        // GenLayer and the surface pass use legacy signed 32-bit block coordinates.
+    Chunk carvedChunk(BigInteger chunkX, BigInteger chunkZ) {
+        Chunk chunk = fill(chunkX, chunkZ);
+        carvers.caves(chunkX, chunkZ, chunk.blocks(), chunk.biomes());
+        carvers.ravines(chunkX, chunkZ, chunk.blocks(), chunk.biomes(), true);
+        applySurface(chunkX, chunkZ, chunk);
+        return chunk;
+    }
+
+    Chunk fill(BigInteger chunkX, BigInteger chunkZ) {
+        // GenLayer uses legacy signed 32-bit block coordinates.
         int blockX = chunkX.intValue() << 4, blockZ = chunkZ.intValue() << 4;
         double sampleX = latticeOrigin(chunkX), sampleZ = latticeOrigin(chunkZ);
         biomes.startChunk();
@@ -49,23 +59,30 @@ final class Release112Terrain {
                 density[x][z] = density(sampleX, sampleZ, blockX >> 2, blockZ >> 2, x, z);
             }
         }
-        int[][] base = retainBase ? new int[256][] : null;
-        int[][] surfaced = new int[256][];
+        int[][] blocks = new int[256][];
         int[] surfaceBiomes = new int[256];
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int index = x + z * 16;
+                surfaceBiomes[index] = biomes.surface(blockX + x, blockZ + z);
+                blocks[index] = interpolate(density, x, z);
+            }
+        }
+        return new Chunk(blocks, surfaceBiomes);
+    }
+
+    void applySurface(BigInteger chunkX, BigInteger chunkZ, Chunk chunk) {
+        int blockX = chunkX.intValue() << 4, blockZ = chunkZ.intValue() << 4;
         Random random = new Random(chunkX.longValue() * 341873128712L + chunkZ.longValue() * 132897987541L);
         // The surface pass visits local X first within each Z row. Its biome routine
         // receives transposed local offsets and reverses them when indexing the primer.
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int index = x + z * 16;
-                int id = biomes.surface(blockX + x, blockZ + z);
-                surfaceBiomes[index] = id;
-                surfaced[index] = interpolate(density, x, z);
-                if (retainBase) base[index] = surfaced[index].clone();
-                surface.apply(surfaced[index], id, blockX + z, blockZ + x, blockX + x, blockZ + z, random);
+                surface.apply(chunk.blocks()[index], chunk.biomes()[index],
+                        blockX + z, blockZ + x, blockX + x, blockZ + z, random);
             }
         }
-        return new Chunk(base, surfaced, surfaceBiomes);
     }
 
     private static double latticeOrigin(BigInteger chunk) {
