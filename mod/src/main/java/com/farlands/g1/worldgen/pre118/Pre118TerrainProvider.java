@@ -11,8 +11,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -93,7 +96,8 @@ public final class Pre118TerrainProvider {
         return chunk;
     }
 
-    public static void decorate(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
+    public static void decorate(ServerLevel level, AbsoluteChunk absolute, ChunkAccess chunk) {
+        long seed = level.getSeed();
         int baseX = chunk.getPos().x() << 4, baseZ = chunk.getPos().z() << 4;
         Release112Population.decorate(seed, absolute.x(), absolute.z(), Release112FossilTemplates::get,
                 new Release112Population.Target() {
@@ -113,6 +117,14 @@ public final class Pre118TerrainProvider {
                 BlockState previous = chunk.setBlockState(pos, state, Block.UPDATE_NONE);
                 if (previous != null && previous.hasBlockEntity() && previous.getBlock() != state.getBlock()) {
                     chunk.removeBlockEntity(pos);
+                }
+                if (state.is(Blocks.SNOW) || previous != null && previous.is(Blocks.SNOW)) {
+                    BlockPos below = pos.below();
+                    BlockState support = chunk.getBlockState(below);
+                    if (support.hasProperty(BlockStateProperties.SNOWY)) {
+                        chunk.setBlockState(below, support.setValue(BlockStateProperties.SNOWY, state.is(Blocks.SNOW)),
+                                Block.UPDATE_NONE);
+                    }
                 }
             }
 
@@ -141,10 +153,38 @@ public final class Pre118TerrainProvider {
                 spawner.setEntityId(type, RandomSource.create(0));
                 chunk.setBlockEntity(spawner);
             }
+
+            @Override
+            public void spawn(Release112Spawns.Mob mob, int x, int y, int z, float yaw, int woolColor) {
+                if (!withinBuildHeight(y)) return;
+                EntityType<?> type = switch (mob) {
+                    case SHEEP -> EntityTypes.SHEEP;
+                    case PIG -> EntityTypes.PIG;
+                    case CHICKEN -> EntityTypes.CHICKEN;
+                    case COW -> EntityTypes.COW;
+                    case HORSE -> EntityTypes.HORSE;
+                    case DONKEY -> EntityTypes.DONKEY;
+                    case LLAMA -> EntityTypes.LLAMA;
+                    case WOLF -> EntityTypes.WOLF;
+                    case RABBIT -> EntityTypes.RABBIT;
+                    case POLAR_BEAR -> EntityTypes.POLAR_BEAR;
+                    case MOOSHROOM -> EntityTypes.MOOSHROOM;
+                    case PARROT -> EntityTypes.PARROT;
+                };
+                var entity = type.create(level, EntitySpawnReason.CHUNK_GENERATION);
+                if (entity == null) return;
+                if (entity instanceof Sheep sheep) sheep.setColor(DyeColor.byId(woolColor));
+                entity.snapTo(baseX + x + 0.5, y, baseZ + z + 0.5, yaw, 0.0f);
+                chunk.addEntity(entity);
+                if (GenerationCoordinateProbe.ENABLED) {
+                    System.out.printf("[FarLands] pre118-spawn-v1 absoluteChunk=(%s,%s) offset=(%d,%d,%d) mob=%s%n",
+                            absolute.x(), absolute.z(), x, y, z, mob);
+                }
+            }
         });
         chunk.markUnsaved();
         if (GenerationCoordinateProbe.ENABLED) {
-            System.out.printf("[FarLands] pre118-population-v4 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+            System.out.printf("[FarLands] pre118-population-v5 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
             System.out.flush();
         }
@@ -230,6 +270,7 @@ public final class Pre118TerrainProvider {
             case Release112Ores.COAL -> Blocks.COAL_ORE;
             case Release112Ores.LAPIS -> Blocks.LAPIS_ORE;
             case 24 -> Blocks.SANDSTONE;
+            case Release112Weather.SNOW_LAYER -> Blocks.SNOW;
             case Release112Dungeons.MOSSY_COBBLESTONE -> Blocks.MOSSY_COBBLESTONE;
             case Release112Dungeons.SPAWNER -> Blocks.SPAWNER;
             case Release112Ores.DIAMOND -> Blocks.DIAMOND_ORE;

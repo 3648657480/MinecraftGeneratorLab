@@ -49,7 +49,16 @@ abstract class Pre118ChunkStatusMixin {
         if (Pre118TerrainProvider.applies(level, context.generator(), chunk)) {
             var pos = chunk.getPos();
             var absolute = FrameCoordinates.of(level).absoluteChunk(pos.x(), pos.z());
-            Pre118TerrainProvider.decorate(level.getSeed(), absolute, chunk);
+            Pre118TerrainProvider.decorate(level, absolute, chunk);
+            cir.setReturnValue(CompletableFuture.completedFuture(chunk));
+        }
+    }
+
+    @Inject(method = "generateSpawn", at = @At("HEAD"), cancellable = true)
+    private static void farlands$skipModernPopulation(WorldGenContext context, ChunkStep step,
+            StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk,
+            CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
+        if (Pre118TerrainProvider.applies(context.level(), context.generator(), chunk)) {
             cir.setReturnValue(CompletableFuture.completedFuture(chunk));
         }
     }

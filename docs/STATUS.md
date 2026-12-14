@@ -5,6 +5,28 @@
 
 更新：2026-12-14
 
+## pre118 1.12.2 被动生物与冰雪
+
+- **closed（WS.01–05）**。起点 `93aed15`，固定种子 1729、默认主世界、新世界，关闭结构与并行生成。旧件复跑五个近域区块及墙侧，各 0／98,304 格差异，解压区块 NBT 与上一轮一致。另采集 (-150,123) 寒冷基线。官方对照与专服采集均为验收探针。 [本轮清单](TASK.md) · [共享状态](../build/pre118-world-spawn/shared-state.json) · [基线](../build/pre118-world-spawn/baseline.log)
+
+官方 `aze.b` 在群系后置装饰后调用 `anb.a`，用独立 `World.rand` 加权选条目和初始化羊毛颜色，用填充随机流抽组数、组大小、位置扰动与朝向。原版世界随机流的初始状态随进程变化。生产回放以绝对源区块的填充种子和固定盐初始化独立流，对照时在两侧注入相同状态。随后按 (+8,+8) 偏移区的降水高度逐列先冰后雪。两项均要求温度小于 0.15、方块光照低于 10，温度自 Y>64 起按旧版噪声及高度调整。结冰接受水源，薄雪要求空气和可承托表面。冰雪消耗 0 次随机抽样。 [Mojang 1.12.2 服务端 JAR](https://piston-data.mojang.com/v1/objects/886945bfb2b978778c3a0288fd7fab09d315b25f/server.jar) · [官方字节码](../build/pre118-world-spawn/official-bytecode.txt) · [群系名单](../build/pre118-world-spawn/biome-spawns.txt) · [方块光照夹具](../build/pre118-world-spawn/weather-light.log)
+
+120 次官方雕刻地形源区块回放比较 `Random.next` 的位宽和返回值，并对照阶段写入的绝对坐标及旧版状态。主随机流前缀从填充播种起算。 [逐阶段对照](../build/pre118-world-spawn/oracle-real.log)
+
+| 阶段 | 方块坐标和状态 | 主流阶段 `Random.next` | 主流累计前缀 | 累计方块重合 |
+| --- | ---: | ---: | ---: | ---: |
+| 被动生物 | 0／0 | 453／453 | 1,546,857／1,546,857 | 404,132／404,132 |
+| 逐列结冰 | 1,077／1,077 | 0／0 | 1,546,857／1,546,857 | 405,156／405,156 |
+| 落雪 | 4,255／4,255 | 0／0 | 1,546,857／1,546,857 | 409,405／409,405 |
+
+真实地形回放中 10 个源区块生成 37 只生物，兔 14、羊 16、狼 3、鸡 4，独立世界流 43／43。隔离对照在 62 个官方群系 ID 上执行 63,488 次，涵盖出生空间受限、液面、树叶、基岩和台阶；主流 293,306／293,306，独立世界流 10,925／10,925。类型数量分别为羊 3,262、猪 2,593、鸡 2,975、牛 2,259、马 94、驴 9、羊驼 300、狼 697、兔 1,300、北极熊 16、哞菇 1,218、鹦鹉 259。两个对照中的坐标偏差分布均为全部 (0,0,0)，其余偏差 0，朝向逐项一致。隔离对照还核对羊毛颜色。 [真实地形生物坐标](../build/pre118-world-spawn/oracle-animals.csv) · [全群系对照](../build/pre118-world-spawn/spawn-catalog.log)
+
+原版新世界与候选专服的七个固定区块中，各存有 1 只羊，绝对坐标相同，偏差 (0,0,0)。候选在 (3,−1) 的 FULL 存档和换帧存档均记录该羊，服务端位置读回误差为 0。寒冷样本 (−150,123) 的雪 170／170、冰 38／38。冻河补样 (−148,121) 的雪匹配 17 格，官方 47 格、候选 48 格，差异涉及树冠、植被和积雪高度。冰匹配 200 格，双方各 202 格，另有两对水与冰互换坐标，具体归因待逐块对齐。 [专服逐格及实体存档](../build/pre118-world-spawn/final-acceptance.json) · [冻河日志](../build/pre118-world-spawn/runtime-frozen.log)
+
+七组换帧、四组 post118／mc263 回归各 **0／98,304**，解压区块 NBT 逐字节一致。墙侧 (784426,0) 的 256 列固体剖面逐列相同，首高列仍为 X=12,550,821，Y=68→246，中心保留 9 段固体。墙侧新增 156 格一层雪及 156 格草方块积雪状态。 [专服验收](../build/pre118-world-spawn/final-acceptance.json) · [运行日志](../build/pre118-world-spawn/runtime-final.log)
+
+JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。`26.3-A FarLands` 已覆盖安装，旧 mod 备份后缀为 `.jar.before-pre118-world-spawn-93aed15`。构建、专服和实装 mod SHA-256 均为 `7743e999a5f0b43c353cd3bf528a872656e3a1cea9e9f47f5627da18a8c3d651`。在用 identity fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`，重打件 SHA-256 为 `ce06d8b3ee81dbcffab1e6cc7b438c40fcc332e82d6bb34460a50c3a0df95087`，34,225 个 ZIP 项名及解压内容逐项一致。patcher-cli SHA-256 为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/pre118-world-spawn/build-final.log) · [fork 核验](../build/pre118-world-spawn/fork-verification.json) · [安装](../build/pre118-world-spawn/install.json)
+
 ## pre118 1.12.2 群系后置装饰
 
 - **closed（PB.01–06）**。验收判据见 [本轮清单](TASK.md)，官方对照及专服采集为验收探针。
@@ -130,7 +152,7 @@ JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。已�
 | 20 | 水泉 | 同上，启用泉时默认五十次 |
 | 21 | 熔岩泉 | 同上，启用泉时默认二十次 |
 | 22 | 群系专属后置阶段 | 各 `Biome*.decorate`，见下表 |
-| 23 | 被动生物生成 | `populate` 调用 `WorldEntitySpawner.performWorldGenSpawning`，沿用同一随机流 |
+| 23 | 被动生物生成 | `populate` 调用 `WorldEntitySpawner.performWorldGenSpawning`，群系条目和羊毛颜色使用世界随机流，组大小、位置和朝向使用填充随机流 |
 | 24 | 地表结冰 → 雪层 | `populate`，对偏移 (+8,+8) 的 16×16 列，逐列判断降水高度，先冰后雪，无随机抽样 |
 
 | 群系 | 相对于通用装饰器的附加顺序 | 反编译依据 |
@@ -172,9 +194,9 @@ JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。已�
 - **帧和回归**。pre118 近域 (3,−2) 和带地牢的 (4,0) 分别使用原点 X=0／3，墙侧 (784426,0) 使用 784426／784429。每组 **0／98,304** 格差异。post118 与 mc263 各对照近域 (3,−2) 和远域 (113047773059701272477696,0)，四组均为 **0／98,304**。七组解压区块 NBT 逐字节一致。墙侧区块与基线方块状态一致，Z=0 首高列仍为 X=12,550,821，高度由 Y=68 升至 246，X=12,550,824 保留 9 段固体。 [专服验收](../build/pre118-decoration/runtime-acceptance.json) · [墙体统计](../build/pre118-decoration/wall.json)
 - **构建与覆盖安装**。JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。已覆盖安装到 `26.3-A FarLands`，旧 mod 备份后缀为 `.jar.before-pre118-decoration-704734b`。构建、专服验收与安装件的 mod SHA-256 均为 `7cc1a352384339f10f1c3a75104d01978ec99cc47757f183cef4abaa2d5d303e`。wide + continuity identity fork 重打件与实装件的 34,225 个 ZIP 项名和解压内容逐项一致。已装 fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`，重打 fork 为 `06d706d568c946e44e4e73676f4317a00d7df0c4ea9de2f6b38a4380f336d179`，patcher-cli 为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/pre118-decoration/build.log) · [fork 核验](../build/pre118-decoration/fork-verification.json) · [安装](../build/pre118-decoration/install.json)
 
-## pre118 其余装饰与逐块对齐
+## pre118 旧版结构与完整存档逐块对齐
 
-- **paused**。边界为群系后置装饰结束。复工时固定种子、地形及源区块顺序，从群系后置结束的主随机流对照被动生物生成，再核对降水高度、结冰和落雪。旧版结构另需在启用结构的基线下核对。完整存档仍有差异，丛林样本 (−4,−74) 的 6 格西瓜待定位，后续需测量相邻区块填充顺序、实际光照和流体更新。
+- **paused**。边界为关闭结构时的填充阶段回放至逐列冰雪。结构复工时以启用结构的新世界固定种子建立基线，按矿井、村庄、要塞、零散结构、海底神殿和林地府邸的官方顺序核对插入点及村庄对湖泊的影响。逐块存档对齐复工时固定邻区块填充顺序，再测量丛林 (−4,−74) 的 6 格西瓜差异和冻河 (−148,121) 的冰雪差异，并记录地形、树冠、实际光照和流体更新。
 
 ## pre118 矿石生成
 

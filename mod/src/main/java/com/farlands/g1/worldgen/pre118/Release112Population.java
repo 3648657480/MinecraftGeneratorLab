@@ -8,11 +8,12 @@ import java.util.Random;
 import java.util.function.IntFunction;
 
 /** Replays population from absolute source chunks without mutating adjacent game chunks. */
-final class Release112Population implements Release112Flora.Terrain, Release112Dungeons.Terrain {
+final class Release112Population implements Release112Flora.Terrain, Release112Dungeons.Terrain,
+        Release112Weather.Terrain {
     private static final Release112Simplex TEMPERATURE = new Release112Simplex(new Random(1234), 1);
     private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    interface Target {
+    interface Target extends Release112Spawns.Target {
         void set(int x, int y, int z, int state);
         void chest(int x, int y, int z, int state, long lootSeed);
         void spawner(int x, int y, int z, int mob);
@@ -43,6 +44,7 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
         var flora = new Release112Flora(region, trees);
         var suffix = new Release112BiomeSuffix(region, trees, fossilTemplates);
         var random = new Random(seed);
+        var selection = new Random(0);
         long xSalt = random.nextLong() / 2 * 2 + 1;
         long zSalt = random.nextLong() / 2 * 2 + 1;
 
@@ -52,7 +54,8 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
             for (int dz = -1; dz <= 0; dz++) {
                 BigInteger sourceX = chunkX.add(BigInteger.valueOf(dx));
                 BigInteger sourceZ = chunkZ.add(BigInteger.valueOf(dz));
-                random.setSeed((sourceX.longValue() * xSalt + sourceZ.longValue() * zSalt) ^ seed);
+                long populationSeed = (sourceX.longValue() * xSalt + sourceZ.longValue() * zSalt) ^ seed;
+                random.setSeed(populationSeed);
                 int x = dx * 16, z = dz * 16;
                 int biome = region.biome(x + 16, z + 16);
                 Release112Lakes.water(region, random, biome, x, z);
@@ -67,6 +70,9 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
                 trees.decorate(random, biome, x, z);
                 flora.decorate(random, biome, x, z, absoluteX, absoluteZ);
                 suffix.decorate(random, biome, seed, sourceX, sourceZ, x, z);
+                selection.setSeed(Release112Spawns.selectionSeed(populationSeed));
+                Release112Spawns.populate(region, random, selection, biome, x + 8, z + 8, region::spawn);
+                Release112Weather.populate(region, x + 8, z + 8);
             }
         }
     }
@@ -98,6 +104,10 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
         if (inTarget(x, z)) target.spawner(x, y, z, mob);
     }
 
+    private void spawn(Release112Spawns.Mob mob, int x, int y, int z, float yaw, int woolColor) {
+        if (inTarget(x, z)) target.spawn(mob, x, y, z, yaw, woolColor);
+    }
+
     private void replaceStone(int x, int y, int z, int block) {
         if ((get(x, y, z) & 0xfff) == Release112Terrain.STONE) set(x, y, z, block);
     }
@@ -125,7 +135,17 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
 
     @Override
     public boolean canFreeze(int x, int y, int z) {
-        if (get(x, y, z) != Release112Terrain.WATER) return false;
+        int state = get(x, y, z);
+        return (state == Release112Terrain.WATER || state == Release112Flora.FLOWING_WATER)
+                && cold(x, y, z) && !hasLight(x, y, z, 5, false, false);
+    }
+
+    @Override
+    public boolean canSnow(int x, int y, int z) {
+        return cold(x, y, z) && !hasLight(x, y, z, 5, false, false);
+    }
+
+    private boolean cold(int x, int y, int z) {
         float temperature = Release112Biomes.biome(biome(x, z)).temperature();
         if (y > 64) {
             float bx = ((chunkX.intValue() << 4) + x) / 8.0f;
@@ -133,7 +153,7 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
             float offset = (float) (TEMPERATURE.value(bx, bz) * 4);
             temperature -= (offset + y - 64.0f) * 0.05f / 30.0f;
         }
-        return temperature < 0.15f && !hasLight(x, y, z, 5, false, false);
+        return temperature < 0.15f;
     }
 
     @Override
