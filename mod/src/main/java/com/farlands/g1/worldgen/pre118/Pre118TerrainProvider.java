@@ -5,20 +5,28 @@ import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.window.FrameCoordinates.AbsoluteChunk;
 import java.util.Arrays;
 import java.util.EnumSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 
 /** Translates 1.12.2 terrain and biome IDs into a local 26.3 chunk. */
 public final class Pre118TerrainProvider {
@@ -65,21 +73,57 @@ public final class Pre118TerrainProvider {
         return chunk;
     }
 
-    public static void decorateOres(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
-        int minY = chunk.getMinY();
-        int maxY = chunk.getMaxY();
-        Release112Ores.decorate(seed, absolute.x(), absolute.z(), (x, y, z, legacy) -> {
-            if (y < minY || y > maxY) return;
-            var section = chunk.getSection(chunk.getSectionIndex(y));
-            BlockState previous = section.getBlockState(x, y & 15, z);
-            if (previous.is(Blocks.STONE) || previous.is(Blocks.GRANITE) || previous.is(Blocks.DIORITE)
-                    || previous.is(Blocks.ANDESITE)) {
-                section.setBlockState(x, y & 15, z, blockState(legacy));
+    public static void decorate(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
+        int baseX = chunk.getPos().x() << 4, baseZ = chunk.getPos().z() << 4;
+        Release112Population.decorate(seed, absolute.x(), absolute.z(), new Release112Population.Target() {
+            private boolean withinBuildHeight(int y) {
+                return y >= chunk.getMinY() && y <= chunk.getMaxY();
+            }
+
+            private BlockPos pos(int x, int y, int z) {
+                return new BlockPos(baseX + x, y, baseZ + z);
+            }
+
+            @Override
+            public void set(int x, int y, int z, int legacy) {
+                if (!withinBuildHeight(y)) return;
+                BlockPos pos = pos(x, y, z);
+                BlockState state = blockState(legacy);
+                BlockState previous = chunk.setBlockState(pos, state, Block.UPDATE_NONE);
+                if (previous != null && previous.hasBlockEntity() && previous.getBlock() != state.getBlock()) {
+                    chunk.removeBlockEntity(pos);
+                }
+            }
+
+            @Override
+            public void chest(int x, int y, int z, int legacy, long lootSeed) {
+                if (!withinBuildHeight(y)) return;
+                set(x, y, z, legacy);
+                BlockPos pos = pos(x, y, z);
+                var chest = BlockEntityTypes.CHEST.create(pos, chunk.getBlockState(pos));
+                chest.setLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
+                chest.setLootTableSeed(lootSeed);
+                chunk.setBlockEntity(chest);
+            }
+
+            @Override
+            public void spawner(int x, int y, int z, int mob) {
+                if (!withinBuildHeight(y)) return;
+                set(x, y, z, Release112Dungeons.SPAWNER);
+                BlockPos pos = pos(x, y, z);
+                var spawner = BlockEntityTypes.MOB_SPAWNER.create(pos, chunk.getBlockState(pos));
+                EntityType<?> type = switch (mob) {
+                    case 0 -> EntityTypes.SKELETON;
+                    case 3 -> EntityTypes.SPIDER;
+                    default -> EntityTypes.ZOMBIE;
+                };
+                spawner.setEntityId(type, RandomSource.create(0));
+                chunk.setBlockEntity(spawner);
             }
         });
         chunk.markUnsaved();
         if (GenerationCoordinateProbe.ENABLED) {
-            System.out.printf("[FarLands] pre118-ores-v1 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
+            System.out.printf("[FarLands] pre118-population-v1 seed=%d absolute=(%s,%s) local=(%d,%d)%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z());
             System.out.flush();
         }
@@ -87,7 +131,11 @@ public final class Pre118TerrainProvider {
 
     private static BlockState blockState(int legacy) {
         int meta = legacy >>> 12;
+        if ((legacy & 0xfff) == Release112Dungeons.CHEST) {
+            return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.from3DDataValue(meta));
+        }
         Block block = switch (legacy & 0xfff) {
+            case Release112Terrain.AIR -> Blocks.AIR;
             case 1 -> switch (legacy) {
                 case Release112Ores.GRANITE -> Blocks.GRANITE;
                 case Release112Ores.DIORITE -> Blocks.DIORITE;
@@ -100,6 +148,7 @@ public final class Pre118TerrainProvider {
                 case 2 -> Blocks.PODZOL;
                 default -> Blocks.DIRT;
             };
+            case Release112Dungeons.COBBLESTONE -> Blocks.COBBLESTONE;
             case 7 -> Blocks.BEDROCK;
             case 9 -> Blocks.WATER;
             case Release112Carvers.FLOWING_LAVA, Release112Carvers.LAVA -> Blocks.LAVA;
@@ -110,9 +159,11 @@ public final class Pre118TerrainProvider {
             case Release112Ores.COAL -> Blocks.COAL_ORE;
             case Release112Ores.LAPIS -> Blocks.LAPIS_ORE;
             case 24 -> Blocks.SANDSTONE;
+            case Release112Dungeons.MOSSY_COBBLESTONE -> Blocks.MOSSY_COBBLESTONE;
+            case Release112Dungeons.SPAWNER -> Blocks.SPAWNER;
             case Release112Ores.DIAMOND -> Blocks.DIAMOND_ORE;
             case Release112Ores.REDSTONE -> Blocks.REDSTONE_ORE;
-            case 79 -> Blocks.ICE;
+            case Release112Lakes.ICE -> Blocks.ICE;
             case 80 -> Blocks.SNOW_BLOCK;
             case 110 -> Blocks.MYCELIUM;
             case 111 -> Blocks.LILY_PAD;

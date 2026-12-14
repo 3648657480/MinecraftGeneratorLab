@@ -27,40 +27,24 @@ final class Release112Ores {
 
     private Release112Ores() {}
 
-    static void decorate(long seed, BigInteger chunkX, BigInteger chunkZ, Target target) {
-        var random = new Random(seed);
-        long xSalt = random.nextLong() / 2 * 2 + 1;
-        long zSalt = random.nextLong() / 2 * 2 + 1;
-        var biomes = new Release112Biomes(seed);
-
-        // Even size 33 stays within [0, 31] of its source chunk on both axes.
-        // Replay west/north contributions in X-then-Z order without writing to neighbors.
-        for (int dx = -1; dx <= 0; dx++) {
-            for (int dz = -1; dz <= 0; dz++) {
-                BigInteger sourceX = chunkX.add(BigInteger.valueOf(dx));
-                BigInteger sourceZ = chunkZ.add(BigInteger.valueOf(dz));
-                int biome = biomes.surface((sourceX.intValue() + 1) << 4, (sourceZ.intValue() + 1) << 4);
-                random.setSeed((sourceX.longValue() * xSalt + sourceZ.longValue() * zSalt) ^ seed);
-                advancePopulation(random, biome);
-
-                int baseX = geometryBase(sourceX);
-                int baseZ = geometryBase(sourceZ);
-                int targetX = baseX - dx * 16;
-                int targetZ = baseZ - dz * 16;
-                for (Deposit deposit : DEPOSITS) {
-                    scatter(random, target, deposit, baseX, baseZ, targetX, targetZ);
-                }
-                int lapisX = baseX + random.nextInt(16);
-                int lapisY = random.nextInt(16) + random.nextInt(16);
-                int lapisZ = baseZ + random.nextInt(16);
-                vein(random, target, LAPIS, 7, lapisX, lapisY, lapisZ, targetX, targetZ);
-                if ((biome >= 37 && biome <= 39) || (biome >= 165 && biome <= 167)) {
-                    scatter(random, target, MESA_GOLD, baseX, baseZ, targetX, targetZ);
-                }
-                if (dx == 0 && dz == 0 && mountain(biome)) {
-                    emeralds(random, target);
-                }
-            }
+    static void decorateSource(Random random, int biome, BigInteger sourceX, BigInteger sourceZ,
+            int dx, int dz, Target target) {
+        int baseX = geometryBase(sourceX);
+        int baseZ = geometryBase(sourceZ);
+        int targetX = baseX - dx * 16;
+        int targetZ = baseZ - dz * 16;
+        for (Deposit deposit : DEPOSITS) {
+            scatter(random, target, deposit, baseX, baseZ, targetX, targetZ);
+        }
+        int lapisX = baseX + random.nextInt(16);
+        int lapisY = random.nextInt(16) + random.nextInt(16);
+        int lapisZ = baseZ + random.nextInt(16);
+        vein(random, target, LAPIS, 7, lapisX, lapisY, lapisZ, targetX, targetZ);
+        if ((biome >= 37 && biome <= 39) || (biome >= 165 && biome <= 167)) {
+            scatter(random, target, MESA_GOLD, baseX, baseZ, targetX, targetZ);
+        }
+        if (dx == 0 && dz == 0 && mountain(biome)) {
+            emeralds(random, target);
         }
     }
 
@@ -76,45 +60,6 @@ final class Release112Ores {
             case 3, 20, 34, 131, 162 -> true;
             default -> false;
         };
-    }
-
-    private static void advancePopulation(Random random, int biome) {
-        // Replay the attempt draws before the ore pass. A low lake aborts before its shape draws.
-        // Terrain-dependent lava lining and successful dungeon draws require those features.
-        if (biome != 2 && biome != 17 && random.nextInt(4) == 0) {
-            random.nextInt(16);
-            int y = random.nextInt(256);
-            random.nextInt(16);
-            if (y > 4) advanceLakeShape(random);
-        }
-        if (random.nextInt(8) == 0) {
-            random.nextInt(16);
-            int y = random.nextInt(random.nextInt(248) + 8);
-            random.nextInt(16);
-            if ((y < Release112Terrain.SEA_LEVEL || random.nextInt(10) == 0) && y > 4) {
-                advanceLakeShape(random);
-            }
-        }
-        for (int i = 0; i < 8; i++) {
-            random.nextInt(16);
-            random.nextInt(256);
-            random.nextInt(16);
-            random.nextInt(2);
-            random.nextInt(2);
-        }
-        // BiomeForest rolls its double-plant count before starting ore decoration.
-        // Plant attempts themselves depend on the omitted surface decoration.
-        switch (biome) {
-            case 4, 18, 27, 28, 29, 132, 155, 156, 157 -> random.nextInt(5);
-            default -> { }
-        }
-    }
-
-    private static void advanceLakeShape(Random random) {
-        int ellipsoids = 4 + random.nextInt(4);
-        for (int i = 0; i < ellipsoids; i++) {
-            for (int parameter = 0; parameter < 6; parameter++) random.nextDouble();
-        }
     }
 
     private static void scatter(Random random, Target target, Deposit deposit,
