@@ -177,9 +177,8 @@ def main():
     if not vanilla_matches:
         raise SystemExit("Vanilla-order probe differs from the vanilla server reference")
     near = summary["unfolded"][0]
-    if any(near["carved"][metric] * 100 < near["columns"] * 99
-           for metric in ("height_columns_equal", "mask_columns_equal")):
-        raise SystemExit("Pre118 near-field agreement is below 99%")
+    if near["carved"]["state_cells_different"] or near["carved"]["mask_cells_different"]:
+        raise SystemExit("Pre118 near-field carved blocks differ from the vanilla server reference")
 
 
 if __name__ == "__main__":

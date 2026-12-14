@@ -5,6 +5,15 @@
 
 更新：2026-12-14
 
+## pre118 表层与雕刻顺序
+
+- **closed（ORDER.01–05）**。起点 `5d4bee6`，跟踪工作树干净。采用固定种子 1729、默认主世界、新世界、关闭结构与并行生成。验收条件见 [本轮清单](TASK.md)。独立官方对照与专服取证均为验收探针。
+- **基线**。复跑已核验的 Mojang 1.12.2 server JAR（SHA-1 `886945bfb2b978778c3a0288fd7fab09d315b25f`）。生产旧顺序下 645 列、165,120 格固体掩码一致，239 列共 300 格状态差异。按官方到基线的方向，269 格石头变砂砾、31 格石头变泥土，分布于 Y=5…58。只使用旧顺序的对照组复现相同差异。 [共享状态](../build/pre118-order/shared-state.json) · [基线](../build/pre118-order/baseline/summary.json)
+- **近域**。pre118 先填充地形和铺表层，再雕刻洞穴与峡谷。独立探针用旧版方块 ID 和元数据逐格对照，645 列合计 **0／165,120** 格差异。实装专服以对应的 26.3 方块状态读取 13 个 FULL 区块的同一批列，Y=0…255 仍为 **0／165,120** 格。(0,0) 和 (3,−2) 单独生成，分别为 **0／65,536** 格。三组位置、Y、区块和状态转换的差异分布均为空。 [独立对照](../build/pre118-order/official/summary.json) · [FULL 网格日志](../build/pre118-order/candidate/retry/worlds/near-grid/console.log)
+- **远域**。Z=0 的首高列保持在 X=+12,550,821，最高固体 Y 由 68 升至 246，X=+12,550,824 保留 9 段固体。目标区块 (784426,0) 与基线 **0／98,304** 格差异，墙侧 176 列均有多段固体。邻区块 (784426,−2) 的 58 格状态变化在 Y=23…76，256 列最高固体 Y 均一致，墙侧 176 列仍有多段固体。 [目标区块日志](../build/pre118-order/candidate/retry/worlds/wall-pos/console.log) · [邻区块日志](../build/pre118-order/candidate/retry/worlds/wall-active/console.log)
+- **帧与回归**。(3,−2) 和 (784426,0) 分别用原点 X 为 0／3 和 784426／784429 的帧生成。候选件通过 `pre118-carvers-v2`、FULL、flush 和正常停服核验。两个帧对照均为 **0／98,304**。post118、mc263 分别比较近域 (3,−2) 和远域 (113047773059701272477696,0)，四组前后版均为 **0／98,304**。以上六组解压 NBT 逐字节一致。 [专服逐块验收](../build/pre118-order/runtime-acceptance.json)
+- **构建与覆盖安装**。JDK 25 离线 `:mod:build :patcher-cli:build` 和 `frameCoordinateCheck` 通过。mod 已覆盖到 `26.3-A FarLands`，旧件备份后缀为 `.jar.before-pre118-order-5d4bee6`。构建、专服和安装件 SHA-256 均为 `dacd0aa1bf2468477038b43fec2529ae6452d850543a41aabbe833dc20f671a6`。同步重打的 wide + continuity identity fork 与已装件的 34,225 个 ZIP 项名和解压内容逐项相同，专服和启动器使用的已装 fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。重打 fork SHA-256 为 `10b74f47c30b523b3dff6ba66018f2ebdfab125134ce17a22a5d7827e71217f0`，patcher-cli SHA-256 为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/pre118-order/build.log) · [fork 核验](../build/pre118-order/fork-verification.json) · [安装](../build/pre118-order/install.json)
+
 ## pre118 创建界面与存档验收
 
 - **closed（UI118.01–06）**。起点 `c449647`。创建页选择与保存、无界面及图形客户端创建与重开、两种既有噪声模式回归、cwg 拦截、构建和覆盖安装均通过。种子、坐标及预期见本轮清单。 [验收清单](TASK.md) · [共享状态](../build/pre118-ui/shared-state.json)

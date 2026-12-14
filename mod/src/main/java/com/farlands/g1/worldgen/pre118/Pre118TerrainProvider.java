@@ -41,7 +41,7 @@ public final class Pre118TerrainProvider {
     public static ChunkAccess fillTerrain(long seed, AbsoluteChunk absolute, ChunkAccess chunk) {
         var terrain = new Release112Terrain(seed, false).carvedChunk(absolute.x(), absolute.z());
         if (GenerationCoordinateProbe.active()) {
-            System.out.printf("[FarLands] pre118-carvers-v1 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
+            System.out.printf("[FarLands] pre118-carvers-v2 seed=%d absolute=(%s,%s) local=(%d,%d) biomes=%s%n",
                     seed, absolute.x(), absolute.z(), chunk.getPos().x(), chunk.getPos().z(),
                     Arrays.toString(terrain.biomes()));
             System.out.flush();

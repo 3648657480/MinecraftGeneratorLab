@@ -15,7 +15,7 @@ public final class Release112Probe {
             throw new IllegalArgumentException("Usage: Release112Probe vanilla-order|unbranched|folded|unfolded seed < points.txt");
         }
         String mode = args[0];
-        boolean diagnostic = mode.equals("vanilla-order");
+        boolean surfaceFirst = !mode.equals("unbranched");
         boolean productionCarvers = mode.equals("unfolded") || mode.equals("folded");
         long seed = Long.parseLong(args[1]);
         var probe = new Release112Terrain(seed, !mode.equals("unfolded"));
@@ -32,16 +32,16 @@ public final class Release112Probe {
                     base = probe.fill(cx, cz);
                     surface = copy(base);
                     probe.applySurface(cx, cz, surface);
-                    caves = copy(diagnostic ? surface : base);
+                    caves = copy(surfaceFirst ? surface : base);
                     carvers.caves(cx, cz, caves.blocks(), caves.biomes());
                     if (productionCarvers) {
                         carved = probe.carvedChunk(cx, cz);
                     } else {
                         carved = copy(caves);
                         carvers.ravines(cx, cz, carved.blocks(), carved.biomes(), false);
-                        if (!diagnostic) probe.applySurface(cx, cz, carved);
+                        if (!surfaceFirst) probe.applySurface(cx, cz, carved);
                     }
-                    if (!diagnostic) probe.applySurface(cx, cz, caves);
+                    if (!surfaceFirst) probe.applySurface(cx, cz, caves);
                     previousX = chunkX;
                     previousZ = chunkZ;
                 }

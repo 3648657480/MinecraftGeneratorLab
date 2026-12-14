@@ -42,9 +42,9 @@ final class Release112Terrain {
 
     Chunk carvedChunk(BigInteger chunkX, BigInteger chunkZ) {
         Chunk chunk = fill(chunkX, chunkZ);
+        applySurface(chunkX, chunkZ, chunk);
         carvers.caves(chunkX, chunkZ, chunk.blocks(), chunk.biomes());
         carvers.ravines(chunkX, chunkZ, chunk.blocks(), chunk.biomes(), true);
-        applySurface(chunkX, chunkZ, chunk);
         return chunk;
     }
 
