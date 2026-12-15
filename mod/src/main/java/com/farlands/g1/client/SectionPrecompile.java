@@ -24,7 +24,7 @@ import org.slf4j.Logger;
 public final class SectionPrecompile {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED =
-            Boolean.parseBoolean(System.getProperty("farlands.perf.sectionPrecompile", "true"));
+            com.farlands.g1.util.FarConfig.PerformanceOption.SECTION_PRECOMPILE.enabled();
     private static final int REPORT_FRAMES = 20;
     private static final int SCAN_TICKS = 20;
     private static final int MARK_LIMIT = 32;

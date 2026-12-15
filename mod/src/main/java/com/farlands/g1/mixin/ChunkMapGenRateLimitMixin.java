@@ -1,5 +1,6 @@
 package com.farlands.g1.mixin;
 
+import com.farlands.g1.util.FarConfig.PerformanceOption;
 import java.util.List;
 import net.minecraft.server.level.ChunkGenerationTask;
 import net.minecraft.server.level.ChunkMap;
@@ -24,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ChunkMapGenRateLimitMixin {
 
     @Unique
-    private static final int MAX_PER_RUN = 2000;
+    private static final int MAX_PER_RUN = PerformanceOption.WORLDGEN_MAX_TASKS.intValue();
 
     @Shadow
     @Final
@@ -33,6 +34,11 @@ public class ChunkMapGenRateLimitMixin {
     @Shadow
     private void runGenerationTask(ChunkGenerationTask task) {
         throw new AssertionError();
+    }
+
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void farlands$logRateLimit(CallbackInfo ci) {
+        com.mojang.logging.LogUtils.getLogger().info("[FarLands] chunk-generation-rate-v1 maxPerRun={}", MAX_PER_RUN);
     }
 
     @Inject(method = "runGenerationTasks", at = @At("HEAD"), cancellable = true)

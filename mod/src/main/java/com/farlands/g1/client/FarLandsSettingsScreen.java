@@ -3,7 +3,10 @@ package com.farlands.g1.client;
 import com.farlands.g1.client.config.FarLandsGlobalConfig;
 import com.farlands.g1.client.config.FarLandsOption;
 import com.farlands.g1.client.config.FarLandsPresets;
+import com.farlands.g1.util.FarConfig;
+import com.farlands.g1.util.FarConfig.PerformanceOption;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -30,6 +33,7 @@ public class FarLandsSettingsScreen extends Screen {
     private static final String[][] CATEGORIES = {
         {"\u5e38\u89c4", "General"},
         {"\u8c03\u8bd5\u5c4f\u5e55", "Debug screen"},
+        {"性能", "Performance"},
     };
 
     private static final java.util.List<FarLandsOption> OPTIONS = java.util.List.of(
@@ -103,10 +107,42 @@ public class FarLandsSettingsScreen extends Screen {
             FarLandsOption.Type.ENUM, FarLandsOption.Scope.GLOBAL, "0", "0", "1", "2", "3")
     );
 
+    private static final int PERFORMANCE_CATEGORY = 2;
+    private static final List<FarLandsOption> PERFORMANCE_OPTIONS = List.of(
+        performance(PerformanceOption.WORLDGEN_PARALLEL, "世界生成并行", "Parallel world generation",
+            "允许多个生成批次并行运行。", "Allow multiple generation batches to run in parallel."),
+        performance(PerformanceOption.WORLDGEN_THREADS, "世界生成线程数", "World generation threads",
+            "并行生成使用的线程数，0 为自动（逻辑核数的一半，至少 2），也可填 1–64。",
+            "Parallel generation worker count. Use 0 for auto (half the logical cores, minimum 2) or 1–64."),
+        performance(PerformanceOption.WORLDGEN_MAX_TASKS, "每 tick 区块生成任务上限", "Chunk generation tasks per tick",
+            "限制每次队列处理的生成任务数，至少 1。", "Limit generation tasks per queue drain, minimum 1."),
+        performance(PerformanceOption.LOAD_COLUMNS, "预取预算（列）", "Prefetch budget (columns)",
+            "限制单人区块预取每 tick 的列数，0 关闭预取。",
+            "Cap singleplayer prefetch columns per tick. Use 0 to disable prefetch."),
+        performance(PerformanceOption.LOAD_BUDGET_MS, "预取预算（毫秒）", "Prefetch budget (ms)",
+            "限制单人区块预取每 tick 的毫秒数，0 关闭预取。",
+            "Cap singleplayer prefetch time per tick in milliseconds. Use 0 to disable prefetch."),
+        performance(PerformanceOption.SECTION_PRECOMPILE, "客户端网格预编译", "Client mesh precompile",
+            "提前编译视野附近区段的网格。", "Compile section meshes near the view ahead of time."),
+        performance(PerformanceOption.TEN_STACK, "ten-stack · 实验性，未验收",
+            "ten-stack · Experimental, unverified",
+            "启用六项组合优化，兼容旧标记文件。",
+            "Enable six trial optimizations. The legacy marker can also enable them.")
+    );
+
+    private static FarLandsOption performance(PerformanceOption option, String cn, String en,
+            String descCn, String descEn) {
+        return new FarLandsOption(option.key(), cn, en, descCn, descEn,
+            option.isBoolean() ? FarLandsOption.Type.BOOL : FarLandsOption.Type.TEXT,
+            FarLandsOption.Scope.GLOBAL, option.defaultValue());
+    }
+
     private static final String[] PRESETS = {"P1", "P2", "P3", "P4", "P5", "P6", "P7"};
     private static final int ROW_HEIGHT = 46;
 
     private final Screen parent;
+    private final FarLandsGlobalConfig draft = FarLandsGlobalConfig.get();
+    private Component saveError = Component.empty();
     private int category;
     private int page;
     private CycleButton<String> presetCycle;
@@ -128,6 +164,7 @@ public class FarLandsSettingsScreen extends Screen {
         for (int i = 0; i < CATEGORIES.length; i++) {
             final int index = i;
             Button button = Button.builder(FarLandsI18n.t(CATEGORIES[i][0], CATEGORIES[i][1]), b -> {
+                collectEdits();
                 this.category = index;
                 this.page = 0;
                 this.rebuildWidgets();
@@ -135,25 +172,34 @@ public class FarLandsSettingsScreen extends Screen {
             addRenderableWidget(button);
         }
 
-        FarLandsGlobalConfig config = FarLandsGlobalConfig.get();
-        presetCycle = CycleButton.builder(s -> Component.literal(s), config.preset)
-            .withValues(java.util.List.of(PRESETS))
-            .create(118, 22, 96, 20, FarLandsI18n.t("\u9884\u8bbe", "Preset"));
-        presetCycle.setTooltip(Tooltip.create(Component.literal(FarLandsPresets.describe(config.preset))));
-        addRenderableWidget(presetCycle);
-        addRenderableWidget(Button.builder(FarLandsI18n.t("\u5e94\u7528", "Apply"), b -> {
-            int applied = FarLandsPresets.apply(presetCycle.getValue(), config);
-            this.rebuildWidgets();
-            System.out.println("[FarLands-G1] preset " + presetCycle.getValue()
-                + " applied (" + applied + " value(s); press Save to persist)");
-        }).bounds(218, 22, 56, 20).build());
+        boolean performance = category == PERFORMANCE_CATEGORY;
+        presetCycle = null;
+        if (performance) {
+            addPerformancePreset(118, "保守", "Conservative", false, 2, 1000, 48, 6, false);
+            addPerformancePreset(204, "默认", "Default", false, 0, 2000, 96, 12, true);
+            addPerformancePreset(290, "激进", "Aggressive", true, 0, 4000, 128, 16, true);
+        } else {
+            presetCycle = CycleButton.builder(s -> Component.literal(s), draft.preset)
+                .withValues(java.util.List.of(PRESETS))
+                .create(118, 22, 96, 20, FarLandsI18n.t("\u9884\u8bbe", "Preset"));
+            presetCycle.setTooltip(Tooltip.create(Component.literal(FarLandsPresets.describe(draft.preset))));
+            addRenderableWidget(presetCycle);
+            addRenderableWidget(Button.builder(FarLandsI18n.t("\u5e94\u7528", "Apply"), b -> {
+                collectEdits();
+                int applied = FarLandsPresets.apply(draft.preset, draft);
+                this.rebuildWidgets();
+                System.out.println("[FarLands-G1] preset " + presetCycle.getValue()
+                    + " applied (" + applied + " value(s); press Save to persist)");
+            }).bounds(218, 22, 56, 20).build());
 
-        StringWidget source = new StringWidget(FarLandsI18n.t(
-            "\u6765\u6e90\uff1a\u5168\u5c40\u6a21\u677f config/farlands-g1.properties\uff08\u65b0\u4e16\u754c\u7ee7\u627f\uff09",
-            "Source: global template config/farlands-g1.properties (new worlds)"), font);
-        source.setX(284);
-        source.setY(26);
-        addRenderableWidget(source);
+            StringWidget source = new StringWidget(FarLandsI18n.t(
+                "\u6765\u6e90\uff1a\u5168\u5c40\u6a21\u677f config/farlands-g1.properties\uff08\u65b0\u4e16\u754c\u7ee7\u627f\uff09",
+                "Source: global template config/farlands-g1.properties (new worlds)"), font);
+            source.setX(284);
+            source.setY(26);
+            addRenderableWidget(source);
+
+        }
 
         java.util.List<FarLandsOption> rows = optionsFor(category);
         System.out.println("[FarLands-G1] settings init: category=" + category
@@ -161,7 +207,8 @@ public class FarLandsSettingsScreen extends Screen {
             + " options=" + OPTIONS.size()
             + " keys=" + OPTIONS.stream().map(o -> o.key() + ":" + family(o.key())).toList());
         System.out.flush();
-        int rowsPerPage = Math.max(2, (height - 64 - 52) / ROW_HEIGHT);
+        int rowHeight = performance ? 34 : ROW_HEIGHT;
+        int rowsPerPage = Math.max(1, (height - 64 - 52) / rowHeight);
         int pages = Math.max(1, (rows.size() + rowsPerPage - 1) / rowsPerPage);
         if (page >= pages) {
             page = pages - 1;
@@ -175,13 +222,23 @@ public class FarLandsSettingsScreen extends Screen {
         for (int i = from; i < to; i++) {
             FarLandsOption option = rows.get(i);
             Component label = labelFor(option);
-            Tooltip tooltip = Tooltip.create(Component.literal(option.key() + "\n"
-                + FarLandsI18n.t(option.descCn(), option.descEn()).getString()));
+            boolean experimental = option.key().equals(PerformanceOption.TEN_STACK.key());
+            String description = FarLandsI18n.t(option.descCn(), option.descEn()).getString();
+            var tooltipText = Component.literal(option.key() + "\n" + description);
+            if (performance) {
+                tooltipText.append(FarLandsI18n.t("\n保存后需重启游戏。", "\nRestart the game after saving."));
+            }
+            if (experimental) {
+                label = label.copy().withStyle(ChatFormatting.RED);
+                tooltipText.append(FarLandsI18n.t("\n实验性，未验收", "\nExperimental, unverified")
+                    .copy().withStyle(ChatFormatting.RED));
+            }
+            Tooltip tooltip = Tooltip.create(tooltipText);
             switch (option.type()) {
                 case BOOL -> {
                     Checkbox box = Checkbox.builder(label, font)
                         .pos(x, y + 7)
-                        .selected(config.getBool(option.key(), Boolean.parseBoolean(option.def())))
+                        .selected(draft.getBool(option.key(), Boolean.parseBoolean(option.def())))
                         .tooltip(tooltip)
                         .build();
                     checks.put(option.key(), box);
@@ -189,7 +246,7 @@ public class FarLandsSettingsScreen extends Screen {
                 }
                 case ENUM -> {
                     CycleButton<String> cycle = CycleButton.builder(s -> Component.literal(s),
-                            config.get(option.key(), option.def()))
+                            draft.get(option.key(), option.def()))
                         .withValues(java.util.List.of(option.choices()))
                         .create(x, y + 7, width, 20, label);
                     cycle.setTooltip(tooltip);
@@ -201,8 +258,8 @@ public class FarLandsSettingsScreen extends Screen {
                     rowLabel.setX(x);
                     rowLabel.setY(y);
                     addRenderableWidget(rowLabel);
-                    EditBox box = new EditBox(font, width, 18, Component.empty());
-                    box.setValue(config.get(option.key(), option.def()));
+                    EditBox box = new EditBox(font, performance ? Math.min(width, 104) : width, 18, label);
+                    box.setValue(draft.get(option.key(), option.def()));
                     box.setTooltip(tooltip);
                     box.setX(x);
                     box.setY(y + 14);
@@ -210,22 +267,25 @@ public class FarLandsSettingsScreen extends Screen {
                     addRenderableWidget(box);
                 }
             }
-            String descText = FarLandsI18n.t(option.descCn(), option.descEn()).getString();
-            StringWidget descWidget = new StringWidget(
-                Component.literal(descText).withStyle(ChatFormatting.GRAY), font);
-            descWidget.setX(x + 6);
-            descWidget.setY(option.type() == FarLandsOption.Type.TEXT ? y + 34 : y + 26);
-            addRenderableWidget(descWidget);
-            y += ROW_HEIGHT;
+            if (!performance) {
+                StringWidget descWidget = new StringWidget(
+                    Component.literal(description).withStyle(ChatFormatting.GRAY), font);
+                descWidget.setX(x + 6);
+                descWidget.setY(option.type() == FarLandsOption.Type.TEXT ? y + 34 : y + 26);
+                addRenderableWidget(descWidget);
+            }
+            y += rowHeight;
         }
 
         if (pages > 1) {
             final int current = page;
             Button prev = Button.builder(Component.literal("<"), b -> {
+                collectEdits();
                 this.page = Math.max(0, current - 1);
                 this.rebuildWidgets();
             }).bounds(118, height - 56, 24, 20).build();
             Button next = Button.builder(Component.literal(">"), b -> {
+                collectEdits();
                 this.page = Math.min(pages - 1, current + 1);
                 this.rebuildWidgets();
             }).bounds(146, height - 56, 24, 20).build();
@@ -238,9 +298,33 @@ public class FarLandsSettingsScreen extends Screen {
         }
 
         addRenderableWidget(Button.builder(FarLandsI18n.t("\u4fdd\u5b58", "Save"), b -> saveAll())
-            .bounds(width / 2 - 105, height - 30, 100, 20).build());
+            .bounds(this.width / 2 - 105, height - 30, 100, 20).build());
         addRenderableWidget(Button.builder(FarLandsI18n.t("\u5b8c\u6210", "Done"), b -> onClose())
-            .bounds(width / 2 + 5, height - 30, 100, 20).build());
+            .bounds(this.width / 2 + 5, height - 30, 100, 20).build());
+    }
+
+    @Override
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+            float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.text(font, saveError, Math.max(4, (width - font.width(saveError)) / 2), height - 9,
+            0xFFFF5555, false);
+    }
+
+    private void addPerformancePreset(int x, String cn, String en, boolean parallel,
+            int threads, int tasks, int columns, int ms, boolean precompile) {
+        addRenderableWidget(Button.builder(FarLandsI18n.t(cn, en), button -> {
+            collectEdits();
+            draft.set(PerformanceOption.WORLDGEN_PARALLEL.key(), Boolean.toString(parallel));
+            draft.set(PerformanceOption.WORLDGEN_THREADS.key(), Integer.toString(threads));
+            draft.set(PerformanceOption.WORLDGEN_MAX_TASKS.key(), Integer.toString(tasks));
+            draft.set(PerformanceOption.LOAD_COLUMNS.key(), Integer.toString(columns));
+            draft.set(PerformanceOption.LOAD_BUDGET_MS.key(), Integer.toString(ms));
+            draft.set(PerformanceOption.SECTION_PRECOMPILE.key(), Boolean.toString(precompile));
+            draft.set(PerformanceOption.TEN_STACK.key(), "false");
+            saveError = Component.empty();
+            rebuildWidgets();
+        }).bounds(x, 22, 80, 20).build());
     }
 
     private static Component labelFor(FarLandsOption option) {
@@ -248,7 +332,9 @@ public class FarLandsSettingsScreen extends Screen {
         if (option.scope() == FarLandsOption.Scope.WORLD) {
             suffix.append(FarLandsI18n.zh() ? " [\u4e16\u754c\u7ea7]" : " [world]");
         }
-        if (System.getProperty("farlands." + option.key()) != null
+        boolean performanceOverride = java.util.Arrays.stream(PerformanceOption.values())
+            .anyMatch(setting -> setting.key().equals(option.key()) && setting.jvmOverride() != null);
+        if (performanceOverride || System.getProperty("farlands." + option.key()) != null
             || System.getProperty("farlands." + option.key().replace('.', '_')) != null) {
             suffix.append(" [-D]");
         }
@@ -256,6 +342,7 @@ public class FarLandsSettingsScreen extends Screen {
     }
 
     private static java.util.List<FarLandsOption> optionsFor(int category) {
+        if (category == PERFORMANCE_CATEGORY) return PERFORMANCE_OPTIONS;
         java.util.List<FarLandsOption> out = new java.util.ArrayList<>();
         for (FarLandsOption option : OPTIONS) {
             if (family(option.key()) == category) {
@@ -269,15 +356,24 @@ public class FarLandsSettingsScreen extends Screen {
         return key.startsWith("f3_") ? 1 : 0;
     }
 
+    private void collectEdits() {
+        checks.forEach((key, box) -> draft.set(key, Boolean.toString(box.selected())));
+        cycles.forEach((key, cycle) -> draft.set(key, cycle.getValue()));
+        edits.forEach((key, box) -> draft.set(key, box.getValue()));
+        if (presetCycle != null) draft.preset = presetCycle.getValue();
+    }
+
     private void saveAll() {
-        FarLandsGlobalConfig config = FarLandsGlobalConfig.get();
-        checks.forEach((key, box) -> config.set(key, Boolean.toString(box.selected())));
-        cycles.forEach((key, cycle) -> config.set(key, cycle.getValue()));
-        edits.forEach((key, box) -> config.set(key, box.getValue()));
-        if (presetCycle != null) {
-            config.preset = presetCycle.getValue();
+        collectEdits();
+        try {
+            for (PerformanceOption option : PerformanceOption.values()) {
+                option.validate(draft.get(option.key(), option.defaultValue()));
+            }
+            draft.save();
+            saveError = Component.empty();
+        } catch (FarConfig.ConfigException e) {
+            saveError = Component.literal(e.getMessage());
         }
-        config.save();
     }
 
     @Override

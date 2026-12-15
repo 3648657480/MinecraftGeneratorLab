@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class GlobalWorldGenExecutors {
     public static final boolean ENABLED = FarConfig.worldgenParallel();
-    public static final int PARALLELISM = Math.max(2, Runtime.getRuntime().availableProcessors() / 2);
+    public static final int PARALLELISM = FarConfig.worldgenThreads();
 
     public static final int MAX_BATCHES = FarConfig.worldgenMaxBatches(PARALLELISM);
 

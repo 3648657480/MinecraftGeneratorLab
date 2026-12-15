@@ -1,5 +1,6 @@
 package com.farlands.g1.window;
 
+import com.farlands.g1.util.FarConfig.PerformanceOption;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,8 +29,8 @@ public final class LoadingWindow {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int SAMPLES = 20;
     private static final int LOGIN_RADIUS = 3;
-    private static final int COLUMN_LIMIT = Math.max(0, Integer.getInteger("farlands.load.columns", 96));
-    private static final int TIME_LIMIT_MS = Math.max(0, Integer.getInteger("farlands.load.budgetMs", 12));
+    private static final int COLUMN_LIMIT = PerformanceOption.LOAD_COLUMNS.intValue();
+    private static final int TIME_LIMIT_MS = PerformanceOption.LOAD_BUDGET_MS.intValue();
     private static final int MAX_PENDING = Math.max(0, Integer.getInteger("farlands.load.maxPending", 0));
     private static final boolean LOG = Boolean.parseBoolean(System.getProperty("farlands.load.log", "true"));
     private static final TicketType PREFETCH = new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING);
@@ -43,12 +44,12 @@ public final class LoadingWindow {
         double scale = Math.max(0.25, Math.min(1.0, health));
         int ms = (int) Math.max(1L, Math.round(budget.ms() * scale));
         int columns = (int) Math.max(8L, Math.round(budget.columns() * scale));
-        return new Budget(ms, columns);
+        return new Budget(Math.min(ms, budget.ms()), Math.min(columns, budget.columns()));
     }
 
     static Budget budget(double speed, boolean flying, int msLimit, int columnLimit) {
         if (flying || speed > 0.5) {
-            return scaled(new Budget(Math.min(12, msLimit), Math.min(96, columnLimit)));
+            return scaled(new Budget(msLimit, columnLimit));
         }
         if (speed < 0.1) {
             return scaled(new Budget(Math.min(3, msLimit), Math.min(32, columnLimit)));

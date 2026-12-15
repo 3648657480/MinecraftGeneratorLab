@@ -87,7 +87,7 @@ public final class FarConfig {
         "f3_sidecar", "f3_bookmarks", "f3_copy", "f3_generator",
         "f3_group_environment", "f3_group_options", "f3_farlands", "f3_exact_coords",
         "far_block_forward", "far_attack_fallback", "far_item_pickup", "far_border_fix",
-        "testgen", "testgen_stop", "testgen_settle", "testgen_spawn", "worldgen_parallel", "worldgen_max_batches"
+        "testgen", "testgen_stop", "testgen_settle", "testgen_spawn", "worldgen_max_batches"
     };
 
     private static final String[] RETIRED_KEYS = {
@@ -159,7 +159,7 @@ public final class FarConfig {
                             + file + " (old worlds are not migrated).");
                     }
                 }
-                for (String k : GLOBAL_KEYS) {
+                for (String k : globalDefaults().stringPropertyNames()) {
                     if (loaded.containsKey(k)) {
                         staleGlobalKeys = true;
                         System.out.println("[FarLands-G1] ignoring global-only key '" + k
@@ -450,22 +450,102 @@ public final class FarConfig {
         p.setProperty("testgen_stop", "false");
         p.setProperty("testgen_settle", "200");
         p.setProperty("testgen_spawn", "false");
-        p.setProperty("worldgen_parallel", "false");
+        for (PerformanceOption option : PerformanceOption.values()) {
+            p.setProperty(option.key(), option.defaultValue());
+        }
         p.setProperty("worldgen_max_batches", "0");
         return p;
     }
 
+    private static volatile Properties performanceAtStartup;
+
     private static String globalOverride(String jvmKey, String key, String fallback) {
+        ensureGlobalTemplate();
         Properties template = globalTemplate;
         return System.getProperty(jvmKey, template == null ? fallback : template.getProperty(key, fallback)).trim();
     }
 
-    public static boolean worldgenParallel() {
-        String value = globalOverride("farlands.worldgen.parallel", "worldgen_parallel", "false");
-        if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
-            policyViolation("worldgen_parallel must be true or false");
+    public enum PerformanceOption {
+        WORLDGEN_PARALLEL("worldgen_parallel", "false", "farlands.worldgen.parallel"),
+        WORLDGEN_THREADS("worldgen_threads", "0", null, 0, 64),
+        WORLDGEN_MAX_TASKS("worldgen_max_tasks_per_tick", "2000", null, 1, Integer.MAX_VALUE),
+        LOAD_COLUMNS("load_columns", "96", "farlands.load.columns", 0, Integer.MAX_VALUE),
+        LOAD_BUDGET_MS("load_budget_ms", "12", "farlands.load.budgetMs", 0, Integer.MAX_VALUE),
+        SECTION_PRECOMPILE("section_precompile", "true", "farlands.perf.sectionPrecompile"),
+        TEN_STACK("ten_stack", "false", null);
+
+        private final String key;
+        private final String defaultValue;
+        private final String legacyJvmKey;
+        private final int min;
+        private final int max;
+
+        PerformanceOption(String key, String defaultValue, String legacyJvmKey) {
+            this(key, defaultValue, legacyJvmKey, 0, 0);
         }
-        return Boolean.parseBoolean(value);
+
+        PerformanceOption(String key, String defaultValue, String legacyJvmKey, int min, int max) {
+            this.key = key;
+            this.defaultValue = defaultValue;
+            this.legacyJvmKey = legacyJvmKey;
+            this.min = min;
+            this.max = max;
+        }
+
+        public String key() { return key; }
+        public String defaultValue() { return defaultValue; }
+        public boolean isBoolean() { return max == 0; }
+
+        public String jvmOverride() {
+            String canonical = System.getProperty("farlands." + key);
+            return legacyJvmKey == null ? canonical : System.getProperty(legacyJvmKey, canonical);
+        }
+
+        public void validate(String raw) {
+            String value = raw.trim();
+            if (isBoolean()) {
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                    policyViolation(key + " must be true or false");
+                }
+                return;
+            }
+            try {
+                int number = Integer.parseInt(value);
+                if (number >= min && number <= max) return;
+            } catch (NumberFormatException ignored) {
+                // Report invalid integers through the same policy as out-of-range values.
+            }
+            policyViolation(key + " must be an integer in " + min + ".." + max);
+        }
+
+        private String effectiveValue(Properties template) {
+            String override = jvmOverride();
+            return override == null ? template.getProperty(key, defaultValue) : override;
+        }
+
+        private String startupValue() {
+            ensureGlobalTemplate();
+            return performanceAtStartup.getProperty(key);
+        }
+
+        public boolean enabled() { return Boolean.parseBoolean(startupValue()); }
+        public int intValue() { return Integer.parseInt(startupValue()); }
+    }
+
+    public static boolean worldgenParallel() {
+        return PerformanceOption.WORLDGEN_PARALLEL.enabled();
+    }
+
+    public static int worldgenThreads() {
+        int configured = PerformanceOption.WORLDGEN_THREADS.intValue();
+        return configured == 0 ? Math.max(2, Runtime.getRuntime().availableProcessors() / 2) : configured;
+    }
+
+    // A mixin's static fields can be initialized before Fabric calls the mod entry point.
+    public static synchronized void ensureGlobalTemplate() {
+        if (globalTemplate == null) {
+            loadGlobalTemplate(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
+        }
     }
 
     public static int worldgenMaxBatches(int automatic) {
@@ -482,57 +562,49 @@ public final class FarConfig {
         return automatic;
     }
 
-    public static void loadGlobalTemplate(Path configDir) {
+    public static synchronized void loadGlobalTemplate(Path configDir) {
+        Path file = configDir.resolve("farlands-g1.properties");
+        Properties p = globalDefaults();
+        boolean existing = Files.exists(file);
         try {
             Files.createDirectories(configDir);
-            globalFile = configDir.resolve("farlands-g1.properties");
-            Properties p = globalDefaults();
-            boolean created = false;
-            if (Files.isRegularFile(globalFile)) {
+            if (existing) {
                 Properties loaded = new Properties();
-                try (InputStream in = Files.newInputStream(globalFile)) {
+                try (InputStream in = Files.newInputStream(file)) {
                     loaded.load(in);
-                } catch (Exception e) {
-                    System.out.println("[FarLands-G1] global template read FAILED: " + e);
                 }
-                for (String k : GLOBAL_KEYS) {
-                    String v = loaded.getProperty(k);
-                    if (v != null) {
-                        p.setProperty(k, v);
-                    }
+                for (String key : p.stringPropertyNames()) {
+                    String value = loaded.getProperty(key);
+                    if (value != null) p.setProperty(key, value);
                 }
-                for (String k : WORLD_KEYS) {
-                    if (loaded.containsKey(k)) {
-                        System.out.println("[FarLands-G1] ignoring world-only key '" + k
+                for (String key : WORLD_KEYS) {
+                    if (loaded.containsKey(key)) {
+                        System.out.println("[FarLands-G1] ignoring world-only key '" + key
                             + "' in global template (set it per world)");
                     }
                 }
-            } else {
-                saveGlobalTemplate(p);
-                created = true;
             }
-            if (!created) {
-                boolean missing = false;
-                for (String k : GLOBAL_KEYS) {
-                    if (!p.containsKey(k)) {
-                        missing = true;
-                        break;
-                    }
-                }
-                if (missing) {
-                    saveGlobalTemplate(p);
-                }
-            }
-            globalTemplate = p;
-            System.out.println("[FarLands-G1] global template loaded: " + globalFile);
-        } catch (Exception e) {
-            globalTemplate = globalDefaults();
-            System.out.println("[FarLands-G1] global template FAILED: " + e);
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            throw configViolation("cannot read global template " + file + ": " + e);
         }
+        Properties startup = new Properties();
+        for (PerformanceOption option : PerformanceOption.values()) {
+            String value = option.effectiveValue(p);
+            option.validate(value);
+            startup.setProperty(option.key(), value.trim());
+        }
+        performanceAtStartup = startup;
+        globalFile = file;
+        if (!existing) saveGlobalTemplate(p);
+        globalTemplate = p;
+        System.out.println("[FarLands-G1] global template loaded: " + file);
     }
 
     public static Properties globalTemplate() {
-        return globalTemplate;
+        ensureGlobalTemplate();
+        Properties copy = new Properties();
+        copy.putAll(globalTemplate);
+        return copy;
     }
 
     public static Properties draft() {
@@ -598,9 +670,18 @@ public final class FarConfig {
             sb.append("testgen_stop=").append(p.getProperty("testgen_stop", "false")).append('\n');
             sb.append("testgen_settle=").append(p.getProperty("testgen_settle", "200")).append('\n');
             sb.append("testgen_spawn=").append(p.getProperty("testgen_spawn", "false")).append('\n');
-            sb.append("worldgen_parallel=").append(p.getProperty("worldgen_parallel", "false")).append('\n');
             sb.append("worldgen_max_batches=").append(p.getProperty("worldgen_max_batches", "0")).append('\n');
+            sb.append("\n# ---- performance (restart Minecraft or the dedicated server after editing) ----\n");
+            sb.append("# worldgen_threads: 0 = automatic, or 1..64\n");
+            sb.append("# load_columns / load_budget_ms: 0 disables window prefetch\n");
+            sb.append("# ten_stack: experimental, not accepted\n");
+            for (PerformanceOption option : PerformanceOption.values()) {
+                sb.append(option.key()).append('=').append(p.getProperty(option.key(), option.defaultValue())).append('\n');
+            }
             Files.writeString(f, sb.toString());
+            Properties saved = new Properties();
+            saved.putAll(p);
+            globalTemplate = saved;
         } catch (Exception e) {
             System.out.println("[FarLands-G1] global template write FAILED: " + e);
         }

@@ -5,6 +5,20 @@
 
 更新：2026-12-15
 
+## 全局性能设置
+
+- **closed（PF.01–06）**。起点 `b1c63cb`，分支 `integration/2026-12-10`。原本地清单备份为用户目录下的 `farlands-task-b1c63cb.md`。独立验收探针与数据位于 `build/performance-settings`。 [清单](TASK.md) · [共享状态](../build/performance-settings/shared-state.txt)
+
+PF.01–02 性能页提供七个控件、34 px 行高及保守、默认、激进预设。全局性能启动快照供客户端和专服使用，保存后重启进程。已有 JVM 别名优先，其次为 `-Dfarlands.<配置键>`、文件和默认值。生成队列沿用单次 drain 限额。飞行时可调高预取预算，走路和静止时保留速度分档。客户端探针分别验证 `ten_stack` 键和旧标记能启用六项开关，旧标记保持原有 2 ms 上传预算。 [配置入口](../build/performance-settings/ten-config.log) · [旧标记](../build/performance-settings/ten-legacy.log)
+
+PF.03 JDK 25 离线 `:mod:build frameCoordinateCheck` 通过。4 个可见逻辑核下自动启动 `farlands-worldgen-0/1`，显式 3 启动 `farlands-worldgen-0/1/2`。专服默认与显式日志分别为 `maxPerRun=2000` 和 `125`，显式实例生成并存盘。25 次 tick 后，网格预编译计数由开启时的 20 变为关闭时的 0，JVM 覆盖为开启时恢复到 20。预取默认 96 列/12 ms、文件 53 列/7 ms、JVM 41 列/5 ms。线程数 65、任务上限 0、列数 −1、毫秒数 12.5 均触发配置策略。 [构建](../build/performance-settings/build.log) · [无界面验收](../build/performance-settings/headless.log) · [专服日志](../build/performance-settings/explicit-rate/retry/worlds/mc263/console.log)
+
+PF.04 在 960×760 简体中文客户端从主菜单进入性能页，确认七项和红色实验标记。应用激进预设、修改、切类别、拒绝非法保存、合法保存、关闭重开，四个数值与三个开关均符合预期。 [图形日志](../build/performance-settings/gui.log) · [默认页](../build/performance-settings/performance-default.png) · [重开页](../build/performance-settings/performance-reopened.png)
+
+PF.05 固定种子 1729，关闭结构和并行，视距和模拟距离 4，各样本使用新世界。绝对区块 (3,−2)，Y=−64…319。pre118、post118、mc263、cwg 的候选与旧安装件比较，各 **0／98,304** 格差异。候选四模式在 X 原点从 section 0 移至 3 时，各 **0／98,304** 格差异。 [逐格比较](../build/performance-settings/regression.json)
+
+PF.06 覆盖安装到 `26.3-A FarLands`。构建、运行验收与实装 mod 的 SHA-256 为 `8f63a5e8b10c226ecbad86733077b913236727f2b7e06f3cbada50de731ab6ed`。验收和实装使用同一 wide + continuity identity fork，SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。旧 mod 备份后缀为 `.jar.before-performance-b1c63cb`。 [安装核验](../build/performance-settings/install.json)
+
 ## CWG 高精路径性能预研
 
 - **closed（HP.01–05）**。起点 `17528b3`，初始工作树干净。独立 Java 验收探针，无共享世界状态，无 Minecraft 依赖。Core Ultra 7 155H、Temurin 21.0.13、单线程、512 MiB 堆。独立 `javac` 构建与 `PASS cwg-precision-probe-v1` 通过。[探针及复跑命令](../tools/CwgPrecisionProbe.java)
