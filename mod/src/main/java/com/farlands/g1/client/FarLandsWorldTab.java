@@ -91,8 +91,8 @@ public class FarLandsWorldTab extends GridLayoutTab {
         Checkbox exactTerrain = toggle(font, d, inputs, FarConfig.EXACT_TERRAIN,
                 "精确地形噪声", "Exact terrain noise");
         exactTerrain.setTooltip(Tooltip.create(FarLandsI18n.t(
-                "适用于 pre118 和现代噪声。缩放后坐标绝对值超过 2^36 时启用高精度采样。",
-                "For pre118 and modern noise. Use exact sampling when the magnitude of a scaled coordinate exceeds 2^36.")));
+                "适用于 pre118、cwg 和现代噪声。缩放后坐标绝对值超过 2^36 时启用高精度采样。",
+                "For pre118, cwg and modern noise. Use exact sampling when the magnitude of a scaled coordinate exceeds 2^36.")));
         h.addChild(exactTerrain, 2);
         h.addChild(wideSave, 4);
 

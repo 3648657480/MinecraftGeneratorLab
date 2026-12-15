@@ -1,6 +1,9 @@
 package com.farlands.g1.worldgen.cwg;
 
+import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.FarProjection;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.util.Interval;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
@@ -26,9 +29,19 @@ record CwgDensity(CwgNoise selector, CwgNoise low, CwgNoise high, CwgNoise depth
 
             @Override
             public float sampleValue(SamplerContext context, int x, int y, int z) {
+                double offsetValue = heightOffset.sampleValue(context, x, y, z);
+                double factorValue = heightFactor.sampleValue(context, x, y, z);
+                if (FarConfig.exactCwgTerrain()) {
+                    BigInteger ex = FarProjection.exactSamplerX(x);
+                    BigInteger ey = FarProjection.exactCwgY(y);
+                    BigInteger ez = FarProjection.exactSamplerZ(z);
+                    if (CwgExact.mayNeed(CwgDensity.this, ex, ey, ez)) {
+                        return CwgExact.density(CwgDensity.this, new BigDecimal(ex),
+                                new BigDecimal(ey), new BigDecimal(ez), offsetValue, factorValue);
+                    }
+                }
                 double density = compute(FarProjection.samplerX(x), FarProjection.cwgSamplerY(y),
-                        FarProjection.samplerZ(z), heightOffset.sampleValue(context, x, y, z),
-                        heightFactor.sampleValue(context, x, y, z));
+                        FarProjection.samplerZ(z), offsetValue, factorValue);
                 // A positive power-of-two scale preserves the zero crossing and
                 // leaves room for unfurled octaves at the int32 block boundary.
                 // Reserve headroom for subtracting endpoints during float interpolation.

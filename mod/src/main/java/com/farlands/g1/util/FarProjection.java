@@ -169,6 +169,12 @@ public final class FarProjection {
         return origin == null ? localY : samplerCoordinate(origin, localY);
     }
 
+    /** Exact CWG absolute Y; same source as {@link #cwgSamplerY(int)} without the double round trip. */
+    public static BigInteger exactCwgY(int localY) {
+        BigInteger origin = CWG_BLOCK_Y.get();
+        return origin == null ? BigInteger.valueOf(localY) : origin.add(BigInteger.valueOf(localY));
+    }
+
     /** Noise sampler Z; see {@link #samplerX(int)}. */
     public static double samplerZ(int v) {
         GenerationOrigin origin = GENERATION_ORIGIN.get();

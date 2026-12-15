@@ -298,7 +298,8 @@ public final class FarConfig {
         System.out.println("[FarLands] world-noise-v1 noise=" + noise.mode()
                 + " fold=" + noise.fold() + " sampling=" + noise.sampling());
         System.out.println("[FarLands] blended-noise-sampling-v1 mode=" + noise.sampling());
-        System.out.println("[FarLands] exact-terrain-v1 enabled=" + exactTerrain());
+        System.out.println("[FarLands] exact-terrain-v1 enabled=" + generation.exactTerrain()
+                + " pre118=" + exactPre118Terrain() + " cwg=" + exactCwgTerrain());
         System.out.flush();
     }
 
@@ -418,6 +419,10 @@ public final class FarConfig {
 
     public static boolean exactPre118Terrain() {
         return generation.exactTerrain() && pre118Noise();
+    }
+
+    public static boolean exactCwgTerrain() {
+        return generation.exactTerrain() && cwgNoise();
     }
 
     /** Validates terrain settings before either launcher starts a server thread. */

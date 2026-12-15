@@ -1,4 +1,4 @@
-﻿# FarLands G1 Configuration Guide
+# FarLands G1 Configuration Guide
 
 > Version: see repo-root `VERSION` (the single authority)
 > Style: Strict Respect Style. The single configuration reference: global
@@ -112,7 +112,7 @@ it).
 
 | World key | Default | Effect |
 |---|---|---|
-| `exact_terrain` | `false` | Enable exact coordinates and saturated lattice sampling for distant pre118 and modern noise. Available on the FarLands create-world tab. |
+| `exact_terrain` | `false` | Enable exact coordinates and saturated lattice sampling for distant pre118, cwg and modern noise. Available on the FarLands create-world tab. |
 | `replaceDefaultFluid` | `false` | Replace sea-level water in newly generated Overworld chunks |
 | `replaceDefaultFluidBlock` | `minecraft:air` | Target block for sea-level water |
 | `replaceUndergroundLava` | `false` | Replace lava below sea level in newly generated Overworld chunks |
@@ -120,7 +120,7 @@ it).
 | `disabledStructureSpawn` | `false` | Stop creating new vanilla structure starts |
 | `disabledEntitySpawn` | `false` | Disable chunk-generation animals, regular natural spawning and world-ticked custom spawners |
 
-`exact_terrain` accepts `true` or `false`. In `pre118`, `post118`, `mc263`, and its debug mode, the precise path applies when the absolute value of any scaled sample axis strictly exceeds 2^36. Pre118 checks X/Z per octave, retains int32 lattice saturation and wraparound, and uses one scale per chunk to bring extreme densities into range for double interpolation. The default horizontal scale for modern blended noise is 171.103. Modern sampling preserves the mode's folding and int32 lattice saturation and caps very large magnitudes at the float graph boundary while preserving their signs. This setting has no effect on CWG.
+`exact_terrain` accepts `true` or `false`. In `pre118`, `post118`, `mc263`, its debug mode and `cwg`, the precise path applies when the absolute value of any scaled sample axis strictly exceeds 2^36. Pre118 checks X/Z per octave, retains int32 lattice saturation and wraparound, and uses one scale per chunk to bring extreme densities into range for double interpolation. The default horizontal scale for modern blended noise is 171.103. Modern sampling preserves the mode's folding and int32 lattice saturation and caps very large magnitudes at the float graph boundary while preserving their signs. CWG checks all three axes at the top octave of each of its four noise families (first triggering block coordinate about 401,626,370 on X/Z and 803,252,740 on Y). It keeps the same gradient table, hash, octave order and int32 saturation, and evaluates the complete density chain exactly before narrowing to float.
 
 In each column, sea-level water is the continuous run of water blocks going down from absolute Y = sea level minus one. Underground lava is any lava block below the Overworld sea level. Waterlogged blocks and frozen surfaces are preserved. The pass places the target's default block state after aquifers, surface rules, carving and the chunk's own features, before lighting initialization. CWG currently fills noise cavities with air, so dry chunks have zero replacements. Loading already generated chunks preserves their blocks.
 
