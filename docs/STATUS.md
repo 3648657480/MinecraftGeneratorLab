@@ -5,6 +5,19 @@
 
 更新：2026-12-15
 
+## 1.1.0-beta.1 本机装机与冒烟
+
+- **closed（R.01–04）**。起点 `fa768fd`，分支 `integration/2026-12-10`。本机游戏目录
+  `26.3-A FarLands`，种子 1729，默认主世界、新世界，视距和模拟距离 4，样本绝对区块 (3,−2)，
+  结构与并行生成设置沿用验收参照 harness（`generate-structures=true`，并行生成关闭）。
+  验收探针与临时世界位于忽略目录 `build/release-install`。 [清单](TASK.md) · [装机](../build/release-install/install.json) · [冒烟](../build/release-install/smoke.json)
+
+R.01 发布件哈希复核：zip `31e14fed…`、mod `e4e1c6fe…`、patcher-cli `b2b831bb…` 与 REL.03/REL.04 记录一致；在用版本 jar 为 wide + continuity identity fork `116cad8d…`；旧 mod `farlands-g1-mod-1.0.3.jar` 为 `2de3810a…`。
+
+R.02 旧 mod 复制备份为 `farlands-g1-mod-1.0.3.jar.before-1.1.0-beta.1`（哈希 `2de3810a…`）并移出 `mods/`；安装 `farlands-g1-mod-1.1.0-beta.1.jar`，安装件哈希 `e4e1c6fe…`；`mods/` 中活动 `.jar` 只有该件。
+
+R.03 用安装后的 jar 启动专服，pre118、post118、mc263、cwg 四模式各把 (3,−2) 生成为 FULL，日志含 `[FarLands-G1] 1.1.0-beta.1 no-epoch build`、对应 `world-noise-v1`、`testgen-grid-v4`、`Done (` 和 `Saved the game`，无异常；各 98,304 格状态与 `build/exact-terrain/baseline/worlds/<mode>-near/states.txt` 0 差异，SHA-256 依次为 `becbfc9d…`、`6b781e1a…`、`6b781e1a…`、`b3a7e052…`。本轮未跑图形客户端与 96/96 实机回归。
+
 ## 1.1.0-beta.1 预发布（REL.01–05）
 
 - **closed（REL.01–05）**。分支 `integration/2026-12-10`；首次 GitHub pre-release。
