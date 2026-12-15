@@ -5,10 +5,13 @@
     "compatibilityLevel": "JAVA_21",
     "mixins": [
         "MinecraftServerMixin",
-        "ChunkMapGenRateLimitMixin"
+        "ChunkMapGenRateLimitMixin",
+        "ChunkMapUnlockMixin"
     ],
     "client": [
-        "BufferBuilderGrowMixin"
+        "BufferBuilderGrowMixin",
+        "OptionsUnlockMixin",
+        "MinecraftUnlockWarnMixin"
     ],
     "injectors": { "defaultRequire": 1 }
 }

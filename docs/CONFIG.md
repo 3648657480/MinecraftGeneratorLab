@@ -325,6 +325,13 @@ java -Dfarlands.mode=aligned -Dfarlands.debug=1 -jar <游戏启动器>
 - **警告**：JVM 参数同样经过 policy 检查；非法值一样抛异常中止加载。
 - 旧 epoch 的 JVM 键不再读取（写了也不生效）；世界文件里出现旧键则直接中止（§0.6）。
 
+### 解锁模式（`-Dfarlands.unlock=true`）
+
+- 只有这一个 JVM 旗标，缺省关闭；关闭时所有路径与现在完全相同。
+- 开启后：客户端 `Options` 的渲染/模拟距离上限从 32/16 抬到 **96**（滑块可调范围随之到 96）；服务端 `ChunkMap.setServerViewDistance` 的 [2, 32] clamp 抬到 96；新世界缺少 `fluid_tick_limit` 键时默认 **0（不限）**。
+- 风险自担：96/96 约 3.7 万列区块；按 20 档推算约 16–32 GB 堆、随机 tick 约 22 倍，可能 OOM 或长时间卡顿。顶点上限的解除只在 Vulkan 下有效（OGL 下 `BufferBuilderGrowMixin` 的 Java 常量提升不会绕开驱动）。
+- 日志：客户端 `[FarLands] unlock-v1 distance option max 32 -> 96`、`[FarLands] unlock-v1 loaded options renderDistance=… simulationDistance=…`、`UNLOCK ENABLED`；服务端 `[FarLands] unlock-v1 fluid_tick_limit=…`、`[FarLands] unlock-v1 server view distance clamp 32 -> 96`。
+
 ---
 
 ## 4. 配置错误处理

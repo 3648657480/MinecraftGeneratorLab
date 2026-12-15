@@ -242,7 +242,8 @@ public final class FarConfig {
             if (!"vanilla".equals(mode) && !"native".equals(mode) && !"aligned".equals(mode)) {
                 policyViolation("mode must be vanilla/native/aligned, got '" + mode + "'");
             }
-            fluidTickLimit = Integer.parseInt(world.getProperty("fluid_tick_limit", "2000"));
+            fluidTickLimit = Integer.parseInt(world.getProperty("fluid_tick_limit",
+                    Unlock.enabled() ? "0" : "2000"));
             debug = Integer.parseInt(global.getProperty("debug", "0"));
             testgen = trimOrNull(global.getProperty("testgen"));
             testgenStop = Boolean.parseBoolean(global.getProperty("testgen_stop", "false"));
@@ -286,6 +287,9 @@ public final class FarConfig {
         generation = selectedGeneration;
         configuredWorld = world;
         System.out.println("[FarLands] world-generation-options-v1 " + generation);
+        if (Unlock.enabled()) {
+            System.out.println("[FarLands] unlock-v1 fluid_tick_limit=" + fluidTickLimit);
+        }
         if (fresh) {
             writeWorldConfig(world);
             draft = null;
@@ -517,7 +521,7 @@ public final class FarConfig {
         p.setProperty(NOISE, DEFAULT_NOISE);
         p.setProperty(TERRAIN_MODE, VANILLA_TERRAIN);
         p.setProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN);
-        p.setProperty("fluid_tick_limit", "2000");
+        p.setProperty("fluid_tick_limit", Unlock.enabled() ? "0" : "2000");
         p.setProperty("wide_chunk_save", "false");
         p.setProperty(REPLACE_DEFAULT_FLUID, "false");
         p.setProperty(DEFAULT_FLUID_BLOCK, AIR_ID);

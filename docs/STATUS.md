@@ -5,6 +5,16 @@
 
 更新：2026-12-15
 
+## 解锁模式（`-Dfarlands.unlock`）
+
+- **closed（UN.01–03）**。起点 `52f8f2d`，分支 `integration/2026-12-10`。只认 `-Dfarlands.unlock=true` 一个旗标，缺省关闭。
+
+UN.01 实现：客户端 `Options` 的渲染/模拟距离 `IntRange` 上限 32/16→96（`OptionsUnlockMixin`，按三参 `(IIZ)V` 构造的第 4/5 个 ordinal 3/4 定位；最初按全部 16 个构造数成 14/15，客户端崩溃后已修正）；服务端 `ChunkMap.setServerViewDistance` 的 `bipush 32`→96（`ChunkMapUnlockMixin`）；`FarConfig` 在解锁开启时把缺少该键的世界的 `fluid_tick_limit` 默认设为 0；`UnlockWarn` 改为只认 `-Dfarlands.unlock` 并注册 `MinecraftUnlockWarnMixin`（此前未注册）。原 `BufferBuilderGrowMixin` 保留。
+
+UN.02 验收：专服 `-Dfarlands.unlock=true` 且 `view-distance=96` 启动，日志出现 `unlock-v1 fluid_tick_limit=0`、`unlock-v1 server view distance clamp 32 -> 96`；不加旗标两组日志都不出现。图形客户端（options.txt `renderDistance:96`、`simulationDistance:96`）日志出现 `[FarLands] unlock-v1 distance option max 32 -> 96`、`[FarLands] unlock-v1 loaded options renderDistance=96 simulationDistance=96`、`UNLOCK ENABLED`；不加旗标没有这些日志。96/96 实机世界未跑（本机未冒 OOM 风险），只验证了上限与值读回。
+
+UN.03 `:mod:build` 与 `frameCoordinateCheck` 通过；安装件 SHA-256 `2de3810a0930263e671c6034be9c6cd8687026c5b1df23fc41dab39a3df471b7`（备份 `.before-unlock`）。文档见 `docs/CONFIG.md` §3 解锁模式。
+
 ## CWG 精确地形采样
 
 - **closed（CE.01–03）**。起点 `e100a36`，分支 `integration/2026-12-10`。种子 1729，主世界 `mode=vanilla`、`noise=cwg`，生成并行关闭，新世界。验收脚本与临时世界在忽略目录 `build/cwg-exact`。

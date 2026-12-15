@@ -1,6 +1,7 @@
 package com.farlands.g1.client;
 
 import com.farlands.g1.util.FarConfig;
+import com.farlands.g1.util.Unlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -76,7 +77,7 @@ public class FarLandsWorldTab extends GridLayoutTab {
         pair(h, font, "\u6d41\u4f53 tick \u9650\u5236", "Fluid ticks",
             "fluid_tick_limit\uff1a\u6bcf tick \u6d41\u4f53 tick \u4e0a\u9650\uff080 = \u4e0d\u9650\uff09\u3002",
             "fluid_tick_limit: max fluid ticks per game tick (0 = unlimited).",
-            text(font, d, "fluid_tick_limit", "2000", inputs));
+            text(font, d, "fluid_tick_limit", Unlock.enabled() ? "0" : "2000", inputs));
 
         Checkbox wideSave = Checkbox.builder(
                 FarLandsI18n.t("\u8fdc\u533a\u5757\u4fa7\u8f66\u81ea\u52a8\u4fdd\u5b58", "Auto-save far chunk sidecars"),

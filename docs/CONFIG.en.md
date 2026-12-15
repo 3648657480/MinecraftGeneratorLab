@@ -375,6 +375,13 @@ Rules:
 - Retired epoch JVM keys are no longer read (setting them has no effect); a
   world file containing an old key aborts the load (section 0.6).
 
+### Unlock mode (`-Dfarlands.unlock=true`)
+
+- This is the only JVM flag; it is off by default, and all paths are unchanged when absent.
+- When enabled: the client `Options` render/simulation distance maxima are raised from 32/16 to **96** (so the sliders reach 96); `ChunkMap.setServerViewDistance`'s [2, 32] clamp is raised to 96; new worlds without a `fluid_tick_limit` key default to **0 (unlimited)**.
+- Use at your own risk: 96/96 is about 37,000 chunk columns; extrapolating from the 20 setting that is roughly 16–32 GB of heap and about 22x the random ticks, so OOM or long stalls are possible. Lifting the vertex cap only works with Vulkan (under OGL the raised Java constant in `BufferBuilderGrowMixin` does not bypass the driver).
+- Logs: client `[FarLands] unlock-v1 distance option max 32 -> 96`, `[FarLands] unlock-v1 loaded options renderDistance=... simulationDistance=...`, `UNLOCK ENABLED`; server `[FarLands] unlock-v1 fluid_tick_limit=...`, `[FarLands] unlock-v1 server view distance clamp 32 -> 96`.
+
 ---
 
 ## 4. Error handling
