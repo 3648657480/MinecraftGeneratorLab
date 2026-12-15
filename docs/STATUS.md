@@ -5,6 +5,20 @@
 
 更新：2026-12-15
 
+## CWG 远域分界
+
+- **closed（PL.01–05）**。起点 `a752250`。种子 1729，新建默认主世界，关闭结构和并行生成，JDK 25，视距和模拟距离 4。运行标记为 `cwg-double-v1`，插值间距 4/8/4。采样和模拟客户端是验收探针。 [清单](TASK.md) · [共享状态](../build/cwg-plane/shared-state.txt)
+
+PL.01 默认窗口 Y=−64…319，Z=0 起始的相邻两块绝对区块 X=134217727、134217728 均为 FULL，固体列顶 Y=310…319，各 128／256 列触顶。
+
+PL.02 读取生产 CWG 插值采样器的缩放后密度，在 Z=0、X=2³¹ 加偏移 −256、−16、−1、0、1、16、256，逐格扫 Y=−512…8191，样本包含所有 8 格插值节点。七列各有 543 次符号翻转，逐格符号完全一致，估算零交叉最大偏差小于 0.000002 格。原上沿附近在 Y=316.0229 从固体转为空气，Y=320.3075 进固体，Y=333.1336 出固体，Y=351.1574 再进固体，Y=373.2809 再出固体。X=2³¹ 上 Y=316、317、320、321、333、334 的密度依次为 +7.42×10³⁰、−3.16×10³²、−1.29×10³³、+2.90×10³³、+8.39×10³²、−5.44×10³³。该列在默认窗口的 384 格与真实填充缓冲符号一致。首轮扩展探针误传 DensityVolume 参数顺序，作废；更正后用独立采样上下文读取生产路由。 [逐格密度](../build/cwg-plane/scan2/retry/worlds/east/scan.csv)
+
+PL.03 只把绝对 Y 原点从 0 移至 320（section 20），窗口为 Y=256…639。两个新世界的目标区块均为 FULL，起始列的 384 格填充符号与扩展采样一致；Y=320、321、333、334 的方块依次为空气、石质方块、石头、空气。每列从 Y=310 向上遇到的首个非正密度格在西块为 Y=311…355，东块为 Y=311…356。沿 X 可辨认多张片状固气界面，沿 Z 有起伏，X=2³¹ 紧邻两侧样本无符号断面。两块最高固体格均为 Y=627…639，各 160／256 列触及新上沿，固体分别为 56,781、57,094 格。384 格足以观察原上沿附近的界面，扫描上限附近仍有交替层，覆盖整个层系所需高度未定。两世界 flush 后移除探针重启，分别在线读取八个方块，重存后各 0／98,304 格差异。 [截面](../build/cwg-plane/cross-section.svg) · [逐层统计](../build/cwg-plane/acceptance.json) · [西块重启](../build/cwg-plane/20/retry/worlds/west/console.log) · [东块重启](../build/cwg-plane/20/retry/worlds/east/console.log)
+
+PL.05 普通传送 `tp 2147483648 320 0` 在基线发布 section (134217728,20,0)，净空升到局部 Y=320 后重复请求切帧，专服以 “A destination-frame teleport is already pending” 崩溃。候选只在净空抬到窗口上方第一格时直接完成已发布帧的落点。复测一次发布，绝对落点 (2147483648.5,640,0.5)，目标区块已发送，站立碰撞为零，模拟客户端移动 0.0625 格，flush 并正常退出。移除探针重启实传世界，读回 section (134217728,20,0)，目标区块在线读取八个方块，重存后 0／98,304 格差异。 [基线](../build/tp-cwg/plane320/console.log) · [复测](../build/tp-cwg/plane320-fixed/generation.log) · [重启](../build/tp-cwg/plane320-fixed/console.log)
+
+PL.04 修复前后各新建世界，以 FULL 方块状态逐格比较近域 CWG、pre118、post118、mc263，四组各 0／98,304 格差异。构件解压后只变更 `TeleportCommandMixin.class`。离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过，已覆盖安装到 `26.3-A FarLands`。复测与实装 mod SHA-256 为 `78b37401d6da07e3332c9b3be7c0a3f180e5bc320f76206d75bb8af97ce8d016`，identity fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。 [回归](../build/cwg-plane/regression.json) · [构建](../build/cwg-plane/candidate-build.log) · [安装](../build/cwg-plane/install.json)
+
 ## TP 与鞘翅回归
 
 - **closed（TP.01–05）**。起点 `017adb6`，分支 `integration/2026-12-10`。公共切帧等待和 CWG 埋入落点均有基线复现及修复证据，构建和安装通过。运行采集是验收探针，生产件未包含探针。 [清单](TASK.md) · [共享状态](../build/tp-cwg/shared-state.txt)

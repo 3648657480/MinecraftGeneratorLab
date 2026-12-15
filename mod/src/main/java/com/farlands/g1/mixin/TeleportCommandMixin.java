@@ -118,8 +118,15 @@ public class TeleportCommandMixin {
                         Vec3 landing = new Vec3(nextLocal.x, landingY, nextLocal.z);
                         Vec3 expected = landingY == nextLocal.y ? target
                                 : new Vec3(target.x, landingY + farlands$blockOffset(next).y, target.z);
-                        farlands$teleport(source, entity, level, expected, landing, next,
-                                absoluteRelatives, yaw, pitch, deferredLookAt);
+                        if (landingY == level.getMaxY() + 1 && landingY != nextLocal.y) {
+                            // Clearance may put the player's feet just above the loaded terrain.
+                            // The destination frame has already been published.
+                            performTeleport(source, entity, level, landing.x, landing.y, landing.z,
+                                    absoluteRelatives, yaw, pitch, deferredLookAt);
+                        } else {
+                            farlands$teleport(source, entity, level, expected, landing, next,
+                                    absoluteRelatives, yaw, pitch, deferredLookAt);
+                        }
                         Entity actual = entity.isRemoved() ? level.getEntityInAnyDimension(entity.getUUID()) : entity;
                         Vec3 offset = farlands$blockOffset(next);
                         if (actual == null || actual.level() != level
