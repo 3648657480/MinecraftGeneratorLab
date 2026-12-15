@@ -12,11 +12,8 @@ import java.math.BigDecimal;
 import java.util.Set;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.phys.Vec3;
 
@@ -48,7 +45,7 @@ public final class ExactTeleportCommand {
 
         FarTeleport.Completion complete = () -> {
             double landingY = needsFrame && entity instanceof ServerPlayer player && !player.isSpectator()
-                    ? clearLandingY(level, player, local) : local.y;
+                    ? FarTeleport.clearLandingY(level, player, local) : local.y;
             Vec3 landing = new Vec3(local.x, landingY, local.z);
             TeleportCommandInvoker.farlands$performTeleport(source, entity, level, landing.x, landing.y, landing.z,
                     Set.of(Relative.Y_ROT, Relative.X_ROT), entity.getYRot(), entity.getXRot(), null);
@@ -78,21 +75,6 @@ public final class ExactTeleportCommand {
             complete.run();
         }
         return 1;
-    }
-
-    private static double clearLandingY(ServerLevel level, ServerPlayer player, Vec3 target) {
-        // Destination columns are ready here. Leave room for the player to stand after gliding.
-        var box = player.getDimensions(Pose.STANDING).makeBoundingBox(target);
-        if (!level.getBlockCollisions(player, box).iterator().hasNext()) {
-            return target.y;
-        }
-        for (int y = Math.max(level.getMinY(), Mth.floor(target.y) + 1); y <= level.getMaxY() + 1; y++) {
-            if (!level.getBlockCollisions(player, box.move(0, y - target.y, 0)).iterator().hasNext()) {
-                LogUtils.getLogger().info("[Frame] tp-player-clearance-v1 requestedY={} landingY={}", target.y, y);
-                return y;
-            }
-        }
-        return target.y;
     }
 
     private static boolean samePosition(Vec3 actual, Vec3 expected) {

@@ -1,5 +1,6 @@
 package com.farlands.g1.mixin;
 
+import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.window.FarTeleport;
 import com.farlands.g1.window.FrameCoordinates;
 import com.farlands.g1.window.LocalGenerationBounds;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import net.minecraft.server.commands.TeleportCommand;
@@ -110,21 +112,28 @@ public class TeleportCommandMixin {
                             destination, target.subtract(farlands$blockOffset(destination)), start, () -> {
                         FrameCoordinates next = FrameCoordinates.of(level);
                         Vec3 nextLocal = target.subtract(farlands$blockOffset(next));
-                        farlands$teleport(source, entity, level, target, nextLocal, next,
+                        double landingY = level.dimension() == Level.OVERWORLD && FarConfig.cwgNoise()
+                                && entity instanceof ServerPlayer player && !player.isSpectator()
+                                ? FarTeleport.clearLandingY(level, player, nextLocal) : nextLocal.y;
+                        Vec3 landing = new Vec3(nextLocal.x, landingY, nextLocal.z);
+                        Vec3 expected = landingY == nextLocal.y ? target
+                                : new Vec3(target.x, landingY + farlands$blockOffset(next).y, target.z);
+                        farlands$teleport(source, entity, level, expected, landing, next,
                                 absoluteRelatives, yaw, pitch, deferredLookAt);
                         Entity actual = entity.isRemoved() ? level.getEntityInAnyDimension(entity.getUUID()) : entity;
                         Vec3 offset = farlands$blockOffset(next);
                         if (actual == null || actual.level() != level
-                                || !(Math.abs(actual.getX() + offset.x - target.x) < FARLANDS_TELEPORT_EPSILON
-                                && Math.abs(actual.getY() + offset.y - target.y) < FARLANDS_TELEPORT_EPSILON
-                                && Math.abs(actual.getZ() + offset.z - target.z) < FARLANDS_TELEPORT_EPSILON)) {
-                            throw new IllegalStateException("[Frame] far teleport mismatch target=" + target);
+                                || !(Math.abs(actual.getX() + offset.x - expected.x) < FARLANDS_TELEPORT_EPSILON
+                                && Math.abs(actual.getY() + offset.y - expected.y) < FARLANDS_TELEPORT_EPSILON
+                                && Math.abs(actual.getZ() + offset.z - expected.z) < FARLANDS_TELEPORT_EPSILON)) {
+                            throw new IllegalStateException("[Frame] far teleport mismatch target=" + expected);
                         }
+                        String adjustment = landingY == nextLocal.y ? "" : " (raised from Y=" + target.y + " to clear blocks)";
                         source.sendSuccess(() -> Component.literal("Teleported " + actual.getName().getString()
-                                + " to absolute " + target), true);
+                                + " to absolute " + expected + adjustment), true);
                         FARLANDS_TELEPORT_LOGGER.info(
                                 "[Frame] tp-far from=({},{},{}) to=({},{},{}) origin=({},{},{}) staged=true ms={}",
-                                from.x, from.y, from.z, target.x, target.y, target.z,
+                                from.x, from.y, from.z, expected.x, expected.y, expected.z,
                                 origin.x(), origin.y(), origin.z(), (System.nanoTime() - start) / 1_000_000.0);
                     }));
             FARLANDS_TP_STAGED.set(true);

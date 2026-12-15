@@ -1,5 +1,6 @@
 package com.farlands.g1.window;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -8,11 +9,31 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.storage.SectionStorage;
+import net.minecraft.world.level.entity.EntitySectionStorage;
+import net.minecraft.world.level.entity.PersistentEntitySectionManager;
+import net.minecraft.world.level.entity.Visibility;
 
 /** Destination-frame publication after vanilla has saved and unloaded every old column. */
 public final class EmptyFrameSwitch {
     private EmptyFrameSwitch() {}
+
+    /** Called after the ticket and chunk maps drain, while entity sections still belong to the old frame. */
+    static int queueRemainingEntityUnloads(ServerLevel level) {
+        var manager = (PersistentEntitySectionManager<?>) FrameSwitchGate.field(level, "entityManager");
+        var sections = (EntitySectionStorage<?>) FrameSwitchGate.field(manager, "sectionStorage");
+        var queued = (LongSet) FrameSwitchGate.field(manager, "chunksToUnload");
+        int added = 0;
+        for (long column : sections.getAllChunksWithExistingSections()) {
+            if (!queued.contains(column)) {
+                // Hidden columns can have entities without ever receiving a chunk-status transition.
+                manager.updateChunkStatus(ChunkPos.unpack(column), Visibility.HIDDEN);
+                added++;
+            }
+        }
+        return added;
+    }
 
     public static boolean ready(ServerLevel level, StringBuilder reason) {
         Object chunks = level.getChunkSource().chunkMap;

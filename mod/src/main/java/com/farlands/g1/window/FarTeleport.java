@@ -1,5 +1,6 @@
 package com.farlands.g1.window;
 
+import com.farlands.g1.util.FarConfig;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.logging.LogUtils;
@@ -19,10 +20,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
 import net.minecraft.util.thread.BlockableEventLoop;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.TicketStorage;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /** One bounded, server-thread destination-frame request. Owns the empty-frame transition and its timing. */
@@ -42,6 +47,30 @@ public final class FarTeleport {
 
     public static FrameCoordinates playerSaveFrame(ServerPlayer player) {
         return STAGED.getOrDefault(player, FrameCoordinates.of(player.level()));
+    }
+
+    /** Checks standing clearance after the destination columns have loaded. */
+    public static double clearLandingY(ServerLevel level, ServerPlayer player, Vec3 target) {
+        var box = player.getDimensions(Pose.STANDING).makeBoundingBox(target);
+        if (!level.getBlockCollisions(player, box).iterator().hasNext()) {
+            return target.y;
+        }
+        int firstY = Math.max(level.getMinY(), Mth.floor(target.y) + 1);
+        if (level.dimension() == Level.OVERWORLD && FarConfig.cwgNoise()) {
+            // A standing-sized cave below a CWG cliff can still trap a gliding player.
+            for (int x = Mth.floor(box.minX); x <= Mth.floor(Math.nextDown(box.maxX)); x++) {
+                for (int z = Mth.floor(box.minZ); z <= Mth.floor(Math.nextDown(box.maxZ)); z++) {
+                    firstY = Math.max(firstY, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
+                }
+            }
+        }
+        for (int y = firstY; y <= level.getMaxY() + 1; y++) {
+            if (!level.getBlockCollisions(player, box.move(0, y - target.y, 0)).iterator().hasNext()) {
+                LogUtils.getLogger().info("[Frame] tp-player-clearance-v1 requestedY={} landingY={}", target.y, y);
+                return y;
+            }
+        }
+        return target.y;
     }
 
     public interface Access {
@@ -291,6 +320,13 @@ public final class FarTeleport {
             var gate = new StringBuilder();
             if (!EmptyFrameSwitch.ready(level, gate)) {
                 reason = gate.toString();
+                if (reason.equals("entitySections")) {
+                    int queued = EmptyFrameSwitch.queueRemainingEntityUnloads(level);
+                    if (queued > 0) {
+                        LogUtils.getLogger().info("[Frame] tp-entity-unload-v1 queued={} origin={}",
+                                queued, FrameCoordinates.of(level).sectionOrigin());
+                    }
+                }
                 if ((level.getServer().getTickCount() - startedTick) % 100 == 0) {
                     Object chunks = level.getChunkSource().chunkMap;
                     var tickets = activeTickets();
