@@ -40,14 +40,14 @@ public class CreateWorldScreenMixin {
     }
 
     @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
-    private void farlands$checkNoiseBeforeCreate(CallbackInfo ci) {
+    private void farlands$checkWorldDraftBeforeCreate(CallbackInfo ci) {
         try {
-            FarConfig.checkNoiseConfig(WorldDraft.get());
+            FarConfig.checkWorldDraft(WorldDraft.get());
         } catch (FarConfig.ConfigException e) {
             Minecraft minecraft = Minecraft.getInstance();
             CreateWorldScreen screen = (CreateWorldScreen) (Object) this;
             minecraft.gui.setScreen(new AlertScreen(() -> minecraft.gui.setScreen(screen),
-                FarLandsI18n.t("无法使用此噪声模式", "Noise mode unavailable"),
+                FarLandsI18n.t("FarLands 设置无效", "Invalid FarLands settings"),
                 Component.literal(e.getMessage())));
             ci.cancel();
         }

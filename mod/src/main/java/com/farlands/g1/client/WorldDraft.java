@@ -20,6 +20,7 @@ public final class WorldDraft {
     private static final String[] KEYS = {
         "mode",
         FarConfig.NOISE,
+        "wide_chunk_save",
         "fluid_tick_limit",
         "debug",
         "testgen", "testgen_stop", "testgen_settle", "testspawn"
@@ -68,6 +69,7 @@ public final class WorldDraft {
                     sb.append(key).append('=').append(v).append('\n');
                 }
             }
+            FarConfig.appendGenerationOptions(sb, p);
             Path file = worldDir.resolve("farlands.properties");
             Files.writeString(file, sb.toString());
             System.out.println("[FarLands-G1] wrote world config: " + file

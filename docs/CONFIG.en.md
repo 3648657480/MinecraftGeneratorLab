@@ -44,7 +44,8 @@ no screen and uses the global template directly.
 ### 0.2 Create-world tabs
 
 The FarLands tab on the create-world screen offers `mode`, `noise`,
-`fluid_tick_limit` and `wide_chunk_save`. Choices are written to
+`fluid_tick_limit`, `wide_chunk_save` and the fluid, structure and mob generation
+options. Choices are written to
 `<world>\farlands.properties` before terrain generation.
 
 ### 0.3 World file
@@ -106,6 +107,23 @@ it).
 ---
 
 ## 1. Per-key reference
+
+### World generation options
+
+| World key | Default | Effect |
+|---|---|---|
+| `replaceDefaultFluid` | `false` | Replace sea-level water in newly generated Overworld chunks |
+| `replaceDefaultFluidBlock` | `minecraft:air` | Target block for sea-level water |
+| `replaceUndergroundLava` | `false` | Replace lava below sea level in newly generated Overworld chunks |
+| `replaceUndergroundLavaBlock` | `minecraft:air` | Target block for underground lava |
+| `disabledStructureSpawn` | `false` | Stop creating new vanilla structure starts |
+| `disabledEntitySpawn` | `false` | Disable chunk-generation animals, regular natural spawning and world-ticked custom spawners |
+
+In each column, sea-level water is the continuous run of water blocks going down from absolute Y = sea level minus one. Underground lava is any lava block below the Overworld sea level. Waterlogged blocks and frozen surfaces are preserved. The pass places the target's default block state after aquifers, surface rules, carving and the chunk's own features, before lighting initialization. CWG currently fills noise cavities with air, so dry chunks have zero replacements. Loading already generated chunks preserves their blocks.
+
+The structure switch uses vanilla structure-start semantics. The pre118 Overworld already skips vanilla structure starts and continues to place legacy feature dungeons. The mob switch also suppresses legacy pre118 animal placement. Existing entities, players, commands, block spawners and breeding use their existing paths.
+
+These are world keys in `<world>/farlands.properties`. Missing keys in old worlds use the defaults shown above. Block IDs must exist in the block registry, including while the corresponding switch is off. Use `-Dfarlands.<key>=<value>` for a temporary override.
 
 ### `terrain.mode`
 

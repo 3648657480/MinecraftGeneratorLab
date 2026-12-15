@@ -29,16 +29,12 @@ public class FarLandsWorldTab extends GridLayoutTab {
         super(FarLandsI18n.t("FarLands", "FarLands"));
         Font font = Minecraft.getInstance().font;
         Properties d = WorldDraft.get();
-        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(6).createRowHelper(4);
+        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(4).createRowHelper(4);
         List<AbstractWidget> inputs = new ArrayList<>();
 
         h.addChild(warn(font,
             "\u26a0 \u8bf7\u5148\u9605\u8bfb\u624b\u518c docs/CONFIG.md\uff1b\u8fd9\u4e9b\u662f\u4e16\u754c\u7ea7\u8bbe\u7f6e\u3002",
             "\u26a0 Read docs/CONFIG.md first; these are per-world settings."), 4);
-        h.addChild(warn(font,
-            "\u9519\u8bef\u7684\u503c\u4f1a\u8ba9\u6e38\u620f\u7acb\u5373\u4e2d\u65ad\u3002",
-            "a wrong value aborts the game."), 4);
-
         Checkbox ack = Checkbox.builder(
                 FarLandsI18n.t("\u6211\u5df2\u9605\u8bfb\u624b\u518c\uff0c\u5e76\u7167\u624b\u518c\u586b\u5199",
                     "I have read the manual and filled per it"),
@@ -56,7 +52,7 @@ public class FarLandsWorldTab extends GridLayoutTab {
         CycleButton<String> farMode = CycleButton.builder(s -> Component.literal(s),
                 d.getProperty("mode", "aligned"))
             .withValues("vanilla", "native", "aligned")
-            .create(Component.literal("mode"),
+            .create(0, 0, 116, 20, Component.literal("mode"),
                 (btn, val) -> WorldDraft.put("mode", val));
         inputs.add(farMode);
         pair(h, font, "\u6a21\u5f0f", "Mode",
@@ -67,7 +63,7 @@ public class FarLandsWorldTab extends GridLayoutTab {
         CycleButton<String> noise = CycleButton.builder(Component::literal,
                 d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
             .withValues("pre118", "post118", "mc263", "mc263_debug", "cwg")
-            .create(FarLandsI18n.t("噪声", "Noise"),
+            .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
                 (btn, val) -> WorldDraft.put(FarConfig.NOISE, val));
         inputs.add(noise);
         pair(h, font, "噪声", "Noise",
@@ -94,12 +90,55 @@ public class FarLandsWorldTab extends GridLayoutTab {
         inputs.add(wideSave);
         h.addChild(wideSave, 4);
 
+        Properties defaults = FarConfig.worldDefaults();
+        fluid(h, font, d, defaults, inputs, FarConfig.REPLACE_DEFAULT_FLUID,
+                FarConfig.DEFAULT_FLUID_BLOCK, "替换海平面水", "Replace sea-level water");
+        fluid(h, font, d, defaults, inputs, FarConfig.REPLACE_UNDERGROUND_LAVA,
+                FarConfig.UNDERGROUND_LAVA_BLOCK, "替换地底熔岩", "Replace underground lava");
+        h.addChild(toggle(font, d, inputs, FarConfig.DISABLED_STRUCTURE_SPAWN,
+                "禁用结构生成", "Disable structure generation"), 2);
+        h.addChild(toggle(font, d, inputs, FarConfig.DISABLED_ENTITY_SPAWN,
+                "禁用自然生物生成", "Disable natural mob spawning"), 2);
+
         for (AbstractWidget w : inputs) {
             w.active = false;
             if (w instanceof EditBox e) {
                 e.setEditable(false);
             }
         }
+    }
+
+    private static void fluid(GridLayout.RowHelper h, Font font, Properties draft, Properties defaults,
+            List<AbstractWidget> inputs, String toggleKey, String blockKey, String cn, String en) {
+        h.addChild(toggle(font, draft, inputs, toggleKey, cn, en), 2);
+        EditBox box = new EditBox(font, 125, 20, FarLandsI18n.t(cn + "的方块 ID", en + " block ID"));
+        box.setMaxLength(256);
+        box.setValue(draft.getProperty(blockKey, defaults.getProperty(blockKey)));
+        box.setResponder(value -> {
+            WorldDraft.put(blockKey, value.trim());
+            validateBlockInput(box, value);
+        });
+        validateBlockInput(box, box.getValue());
+        inputs.add(box);
+        h.addChild(box, 2);
+    }
+
+    private static void validateBlockInput(EditBox box, String value) {
+        boolean valid = FarConfig.validBlockId(value);
+        box.setTextColor(valid ? 0xFFFFFFFF : 0xFFFF5555);
+        box.setTooltip(Tooltip.create(valid
+                ? FarLandsI18n.t("替换方块 ID", "Replacement block ID")
+                : FarLandsI18n.t("请输入已注册的方块 ID", "Enter a registered block ID")));
+    }
+
+    private static Checkbox toggle(Font font, Properties draft, List<AbstractWidget> inputs,
+            String key, String cn, String en) {
+        Checkbox checkbox = Checkbox.builder(FarLandsI18n.t(cn, en), font)
+                .selected(Boolean.parseBoolean(draft.getProperty(key, "false")))
+                .onValueChange((button, selected) -> WorldDraft.put(key, Boolean.toString(selected)))
+                .build();
+        inputs.add(checkbox);
+        return checkbox;
     }
 
     private static void pair(GridLayout.RowHelper h, Font font, String lcn, String len,

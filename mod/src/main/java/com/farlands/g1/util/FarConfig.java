@@ -4,7 +4,10 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 
 /**
@@ -28,6 +31,24 @@ public final class FarConfig {
 
     public static final String NOISE = "noise";
     public static final String DEFAULT_NOISE = "mc263";
+
+    public static final String REPLACE_DEFAULT_FLUID = "replaceDefaultFluid";
+    public static final String DEFAULT_FLUID_BLOCK = "replaceDefaultFluidBlock";
+    public static final String REPLACE_UNDERGROUND_LAVA = "replaceUndergroundLava";
+    public static final String UNDERGROUND_LAVA_BLOCK = "replaceUndergroundLavaBlock";
+    public static final String DISABLED_STRUCTURE_SPAWN = "disabledStructureSpawn";
+    public static final String DISABLED_ENTITY_SPAWN = "disabledEntitySpawn";
+    private static final String AIR_ID = "minecraft:air";
+    private static final String[] GENERATION_KEYS = {
+        REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN
+    };
+
+    public record GenerationOptions(BlockState waterReplacement, BlockState lavaReplacement,
+            boolean disabledStructureSpawn, boolean disabledEntitySpawn) {}
+
+    private static volatile GenerationOptions generation = new GenerationOptions(null, null, false, false);
+    private static Properties configuredWorld = worldDefaults();
 
     private record NoiseSettings(String mode, String fold, String sampling) {}
 
@@ -78,7 +99,9 @@ public final class FarConfig {
         TERRAIN_MODE,
         TERRAIN_CACHE_KEYS,
         "fluid_tick_limit",
-        "wide_chunk_save"
+        "wide_chunk_save",
+        REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN
     };
 
     /** Global keys: written to the global template only. */
@@ -174,6 +197,7 @@ public final class FarConfig {
 
         override(world, "farlands.mode", "mode");
         NoiseSettings selectedNoise = readNoise(world);
+        GenerationOptions selectedGeneration = readGenerationOptions(world);
         override(world, "farlands.fluid_tick_limit", "fluid_tick_limit");
         override(world, "farlands.wide_chunk_save", "wide_chunk_save");
         configuredTerrainMode = world.getProperty(TERRAIN_MODE);
@@ -258,6 +282,9 @@ public final class FarConfig {
         wideTerrainCacheKeys = wideCacheKeys;
         configuredNoise = world.getProperty(NOISE);
         noise = selectedNoise;
+        generation = selectedGeneration;
+        configuredWorld = world;
+        System.out.println("[FarLands] world-generation-options-v1 " + generation);
         if (fresh) {
             writeWorldConfig(world);
             draft = null;
@@ -273,9 +300,63 @@ public final class FarConfig {
         System.out.flush();
     }
 
-    /** Uses the same noise validation for the create-world draft and the world loader. */
-    public static void checkNoiseConfig(Properties world) {
+    /** Validates the create-world draft with the same rules used at world load. */
+    public static void checkWorldDraft(Properties world) {
         readNoise(world);
+        readGenerationOptions(world);
+    }
+
+    public static GenerationOptions generationOptions() {
+        return generation;
+    }
+
+    private static GenerationOptions readGenerationOptions(Properties world) {
+        BlockState water = readBlock(world, DEFAULT_FLUID_BLOCK);
+        BlockState lava = readBlock(world, UNDERGROUND_LAVA_BLOCK);
+        return new GenerationOptions(readSwitch(world, REPLACE_DEFAULT_FLUID) ? water : null,
+                readSwitch(world, REPLACE_UNDERGROUND_LAVA) ? lava : null,
+                readSwitch(world, DISABLED_STRUCTURE_SPAWN), readSwitch(world, DISABLED_ENTITY_SPAWN));
+    }
+
+    private static boolean readSwitch(Properties world, String key) {
+        String value = System.getProperty("farlands." + key, world.getProperty(key, "false")).trim();
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw configViolation(key + " must be true/false, got '" + value + "'");
+        };
+    }
+
+    private static BlockState readBlock(Properties world, String key) {
+        String value = System.getProperty("farlands." + key, world.getProperty(key, AIR_ID)).trim();
+        BlockState state = blockState(value);
+        if (state == null) {
+            throw configViolation(key + " must name a registered block, got '" + value + "'");
+        }
+        return state;
+    }
+
+    public static boolean validBlockId(String value) {
+        return blockState(value.trim()) != null;
+    }
+
+    private static BlockState blockState(String value) {
+        if (value.isEmpty()) {
+            return null;
+        }
+        Identifier id = Identifier.tryParse(value);
+        if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
+            return null;
+        }
+        return BuiltInRegistries.BLOCK.getValue(id).defaultBlockState();
+    }
+
+    /** Copies persisted generation values, including defaults for untouched controls. */
+    public static void appendGenerationOptions(StringBuilder output, Properties values) {
+        Properties defaults = worldDefaults();
+        for (String key : GENERATION_KEYS) {
+            output.append(key).append('=').append(values.getProperty(key, defaults.getProperty(key))).append('\n');
+        }
     }
 
     private static NoiseSettings readNoise(Properties world) {
@@ -422,6 +503,12 @@ public final class FarConfig {
         p.setProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN);
         p.setProperty("fluid_tick_limit", "2000");
         p.setProperty("wide_chunk_save", "false");
+        p.setProperty(REPLACE_DEFAULT_FLUID, "false");
+        p.setProperty(DEFAULT_FLUID_BLOCK, AIR_ID);
+        p.setProperty(REPLACE_UNDERGROUND_LAVA, "false");
+        p.setProperty(UNDERGROUND_LAVA_BLOCK, AIR_ID);
+        p.setProperty(DISABLED_STRUCTURE_SPAWN, "false");
+        p.setProperty(DISABLED_ENTITY_SPAWN, "false");
         return p;
     }
 
@@ -678,6 +765,7 @@ public final class FarConfig {
             for (PerformanceOption option : PerformanceOption.values()) {
                 sb.append(option.key()).append('=').append(p.getProperty(option.key(), option.defaultValue())).append('\n');
             }
+            appendGenerationOptions(sb, configuredWorld);
             Files.writeString(f, sb.toString());
             Properties saved = new Properties();
             saved.putAll(p);
@@ -747,6 +835,7 @@ public final class FarConfig {
             sb.append("fluid_tick_limit=").append(fluidTickLimit).append('\n');
             sb.append("# auto-save far chunk sidecars when they reach FULL\n");
             sb.append("wide_chunk_save=").append(wideChunkSave).append('\n');
+            appendGenerationOptions(sb, configuredWorld);
             Files.writeString(f, sb.toString());
         } catch (Exception e) {
             System.out.println("[FarLands-G1] config write FAILED: " + e);

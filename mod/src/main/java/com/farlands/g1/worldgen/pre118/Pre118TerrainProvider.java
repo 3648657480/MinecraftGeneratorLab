@@ -56,6 +56,10 @@ public final class Pre118TerrainProvider {
 
     private Pre118TerrainProvider() {}
 
+    public static int seaLevel() {
+        return Release112Terrain.SEA_LEVEL;
+    }
+
     public static boolean applies(ServerLevel level, ChunkGenerator generator, ChunkAccess chunk) {
         return FarConfig.pre118Noise() && level.dimension().equals(Level.OVERWORLD)
                 && generator instanceof NoiseBasedChunkGenerator && !chunk.isUpgrading();
@@ -166,6 +170,9 @@ public final class Pre118TerrainProvider {
 
             @Override
             public void spawn(Release112Spawns.Mob mob, int x, int y, int z, float yaw, int woolColor) {
+                if (FarConfig.generationOptions().disabledEntitySpawn()) {
+                    return;
+                }
                 if (!withinBuildHeight(y)) return;
                 EntityType<?> type = switch (mob) {
                     case SHEEP -> EntityTypes.SHEEP;

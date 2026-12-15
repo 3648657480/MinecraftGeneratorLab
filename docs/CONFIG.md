@@ -41,7 +41,7 @@ JVM 覆盖    -Dfarlands.<key>=<value>              进程启动时
 
 ### 0.2 创建世界标签页
 
-创建世界界面的 FarLands 页签提供 `mode`、`noise`、`fluid_tick_limit` 和 `wide_chunk_save`。
+创建世界界面的 FarLands 页签提供 `mode`、`noise`、`fluid_tick_limit`、`wide_chunk_save`，以及流体替换、结构生成和自然生物生成选项。
 
 **执行**：世界创建时，这些值在**地形生成之前**写入 `<世界>\farlands.properties`。
 若页签从未改动，世界使用默认值，包括 `mode=aligned`、`noise=mc263` 和 `fluid_tick_limit=2000`。
@@ -100,6 +100,23 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 ---
 
 ## 1. 逐项详解
+
+### 世界生成选项
+
+| 世界键 | 默认值 | 效果 |
+|---|---|---|
+| `replaceDefaultFluid` | `false` | 替换主世界新生成区块中的海平面水 |
+| `replaceDefaultFluidBlock` | `minecraft:air` | 海平面水的目标方块 |
+| `replaceUndergroundLava` | `false` | 替换主世界新生成区块中海平面以下的熔岩 |
+| `replaceUndergroundLavaBlock` | `minecraft:air` | 地底熔岩的目标方块 |
+| `disabledStructureSpawn` | `false` | 停止创建新的原版结构起点 |
+| `disabledEntitySpawn` | `false` | 禁用区块生成动物、常规自然刷怪与按世界 tick 的特殊自然生成 |
+
+海平面水按柱定义。从绝对高度 `seaLevel - 1` 向下，只替换连续的水方块。熔岩按绝对高度判断，取主世界中 `Y < seaLevel` 的熔岩方块。含水方块和结冰表层保留。替换使用目标方块的默认状态，在含水层、地表、雕刻及本区块地物完成后、初始化照明前执行。CWG 当前使用空气填充噪声空腔，因此干区块的替换量为零。已生成区块的加载路径保留原有方块。
+
+结构开关使用原版结构起点语义。pre118 主世界原本就跳过原版结构起点，旧版地牢等地物沿用现有生成路径。生物开关也拦截 pre118 旧版动物放置。既有实体、玩家、命令、生怪笼与繁殖沿用各自路径。
+
+上述键保存在 `<世界>/farlands.properties`，旧存档缺键时使用表中默认值。方块 ID 必须在方块注册表中存在，开关关闭时也校验 ID。可通过 `-Dfarlands.<键>=<值>` 临时覆盖。
 
 ### `terrain.mode`
 

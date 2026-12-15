@@ -5,6 +5,25 @@
 
 更新：2026-12-15
 
+## 创建世界页生成选项
+
+- **closed（WG.01–06）**。起点 `444dcfc`，分支 `integration/2026-12-10`，原工作树干净。参考库只读，采用其原版结构起点语义。探针仅用于验收，未进入产品 JAR 或提交。 [清单](TASK.md) · [共享状态](../build/world-options/shared-state.txt)
+
+WG.01–03 固定种子 1729、主世界、零原点、并行生成关闭。每轮新建世界并只切换一项功能；专服日志记录运行 JAR 哈希和噪声模式，存盘后读取 NBT。默认样本为绝对区块 (3,−2)，比较 Y=−64…319。水测试的 pre118 样本为 (2,−4)，其余用 (3,−2)；熔岩测试的 pre118 样本为 (3,−2)，其余用 (4,−3)。结构样本为 (0,7)，对照组的有效起点为 `minecraft:village_savanna`。自然生物测试的 pre118 样本为 (3,−1)，其他模式使用以 (0,7) 为中心的 9×9 区块，且两组都通过专服属性关闭结构。
+
+| 模式 | 默认格差异 | 水 → 玻璃 | 熔岩 → 金块 | 有效结构起点 | 区块生成自然生物 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| mc263 | 0 / 98,304 | 3,673 | 78 | 1 → 0 | 8 → 0 |
+| post118 | 0 / 98,304 | 3,673 | 78 | 1 → 0 | 8 → 0 |
+| pre118 | 0 / 98,304 | 2,844 | 13 | 0 → 0 | 1 → 0 |
+| cwg | 0 / 98,304 | 0 | 0 | 1 → 0 | 7 → 0 |
+
+mc263 和 post118 的替换样本各有 105 格其他差异，涉及水、海草及高海草。海平面水按绝对高度从 `seaLevel - 1` 向下逐柱识别连续水方块。地底熔岩取主世界海平面以下的熔岩方块。替换在本区块地物阶段结束时、照明初始化前执行。CWG 自然样本无待替换流体。单独探针在 (56,62,−24) 放置水、在 (57,−10,−24) 放置熔岩，两个独立启用轮次分别得到玻璃和金块。pre118 原本跳过现代结构起点。对已有 FULL 区块重新加载并启用替换后，98,304 格完全相同。禁用自然生成时专服仍接受 `summon`。 [逐格及实体数据](../build/world-options/acceptance.json) · [已生成区块读回](../build/world-options/reload.log) · [命令生成](../build/world-options/summon.log)
+
+WG.04–05 JDK 25 离线 `:mod:build frameCoordinateCheck` 通过。854×480 图形客户端验证 FarLands 页签、非法 ID 拒绝、输入和保存、退出再打开后的六项读回。专服在开关为 false 时仍拒绝无效方块 ID。最终 JAR 与启用样本的候选 JAR 解压后仅有客户端页签布局类不同，默认四模式和图形验收使用最终 JAR。 [构建](../build/world-options/build-final.log) · [JAR 内容比较](../build/world-options/artifact-diff.log) · [非法 ID](../build/world-options/invalid.log) · [客户端](../build/world-options/gui-compact.log) · [截图](../build/world-options/farlands-world-options-compact.png)
+
+WG.06 已覆盖安装到 `26.3-A FarLands`，构建件与安装件的 mod SHA-256 均为 `110e8883b3bb11f74388988e96cddf4425e16e946a555b30de7441e4f4a5d259`。wide + continuity identity fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。旧 mod 备份后缀为 `.jar.before-world-options-444dcfc`。 [安装核验](../build/world-options/install.json)
+
 ## 全局性能设置
 
 - **closed（PF.01–06）**。起点 `b1c63cb`，分支 `integration/2026-12-10`。原本地清单备份为用户目录下的 `farlands-task-b1c63cb.md`。独立验收探针与数据位于 `build/performance-settings`。 [清单](TASK.md) · [共享状态](../build/performance-settings/shared-state.txt)
