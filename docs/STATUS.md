@@ -17,7 +17,9 @@ REL.03 构建：JDK 25 下 `.\gradlew.bat :patcher-cli:build :mod:build` → `BU
 
 REL.04 打包：`FarLands-G1-1.1.0-beta.1.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）SHA-256 `31e14feddc52be0944e6c51521b4b666cb8613ab39841d3bfebf9df68ce0db2f`。
 
-REL.05 发布：标签 `v1.1.0-beta.1` 指向本提交；GitHub Release 标记为 pre-release，附 zip。未跑 96/96 以外的额外实机回归；既有各战线验收记录保持原状。
+REL.05 发布：标签 `v1.1.0-beta.1`（提交 `a541e89`），GitHub pre-release，附 zip：
+https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases/tag/v1.1.0-beta.1
+未跑 96/96 以外的额外实机回归；既有各战线验收记录保持原状。
 
 ## 解锁模式（`-Dfarlands.unlock`）
 
