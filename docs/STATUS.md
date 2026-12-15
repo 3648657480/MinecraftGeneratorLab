@@ -17,6 +17,8 @@ CE.03 `:mod:build` 与 `frameCoordinateCheck` 通过；覆盖安装至 `26.3-A F
 
 CE.04 与上游精确实现交叉对照：把 infs-noise 的 `ExPrecisionCwgNoise`（`Int1024`/`Binary1280`）与我们的 `CwgExactNoise`（`BigDecimal`）在同一种子（`Random(1729)` 四次 `nextLong` 后折叠）与同一坐标（近域、X/Y 阈值两侧、1e15、1e18、1e100、±1e307）下比较四路噪声的归一化值。40/40 符号一致；double 路径在 1e100 以上已经返回 NaN。`ExPrecisionCwgSimulationNoiseSystem` 本体属于 infs-farlands 的 `int1024` 仿真层（常量 height/volatility、无样条、需其仿真 API 与 Minecraft 26.1.2 才能编译运行），本轮没有运行它；对照的是它共用的精确噪声内核，以及 `CwgNoiseSystem` 的 terrain 路径。噪声部分拆出为 `CwgExactNoise` 以便独立对照；拆分前后 X=1e307 单区块状态哈希不变（`f3b2da02…`）。新的构建与安装件 SHA-256 为 `ef67e0b111c41bfa7060652617052053832dbc1120c3dec10f0c486d3965a6fc`（备份 `.before-cwgexact-refactor`）。
 
+CE.05 按上游提示（clone 最新 `fabric-26.1.2`，`e971590`）用 Gradle 9.5.0 + JDK 25 构建 infs-farlands 0.0.7-alpha 开发件，再以它为依赖编译 infs-noise 主源码（`Long2 0.2.2`、Minecraft 26.1.2）。`seed=1729`、默认参数下直接构造 `CwgSimulationNoiseSystem` 与 `ExPrecisionCwgSimulationNoiseSystem`，对同一批 `Int1024` 点（0、近域、X/Y 阈值两侧、1e15、1e18、1e100、±1e307）比较最终密度：有限值的 8 个点符号全部一致、相对差约 1e-16；`1e100`、`1e307`、`-1e307` 三点 double 版为 `NaN`、精确版有符号（-1）。这说明精确 simulation 系统与 double simulation 系统在 double 有定义处同号，并只在 double 失效的远处给出符号。对照脚本/构建产物位于忽略目录 `build/cwg-reference`。
+
 ## pre118 精确地形采样
 
 - **closed（P12E.01–05）**。起点 `5d09786`，分支 `integration/2026-12-10`，工作树起初干净。种子 1729，主世界 `mode=vanilla`，生成并行关闭，各生成组使用新世界。独立密度探针位于忽略目录 `build/pre118-exact`，不随构件交付。[清单](TASK.md) · [共享状态](../build/pre118-exact/shared-state.json)
