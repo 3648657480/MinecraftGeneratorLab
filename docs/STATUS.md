@@ -13,7 +13,9 @@ CE.01 `exact_terrain` 现对 `cwg` 生效：按四路噪声各自最高阶的缩
 
 CE.02 默认关闭（与旧安装件对比）：近域 (3,−2) 与 X=1e15 各 **0／98,304**（状态哈希分别相同）；开启后近域仍 **0／98,304**；换帧（X 原点 +3）近域 **0／98,304**。X=1e15 开启/关闭本样本也相同；换帧 **0／98,304**。X=1e18 开启/关闭本样本也相同（非空气 50,232）。X=1e307 开启：**49,222／98,304** 非空气（水 1、熔岩 1）；关闭仅 **130／98,304**。开启后 X=1e307 换帧 **0／98,304**。`[CwgExact] first exact sample` 日志确认精确路径被调用。
 
-CE.03 `:mod:build` 与 `frameCoordinateCheck` 通过；覆盖安装至 `26.3-A FarLands`。构建与安装 mod SHA-256 均为 `94242133585d508a5ff679483c753c5b5e061fdef2ee1f03826b420c025f7cef`，旧件备份 `.before-cwgexact`。identity fork SHA-256 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。
+CE.03 `:mod:build` 与 `frameCoordinateCheck` 通过；覆盖安装至 `26.3-A FarLands`。此阶段构建与安装 mod SHA-256 为 `94242133585d508a5ff679483c753c5b5e061fdef2ee1f03826b420c025f7cef`（拆分前的中间构建，最终件见 CE.04），旧件备份 `.before-cwgexact`。identity fork SHA-256 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。
+
+CE.04 与上游精确实现交叉对照：把 infs-noise 的 `ExPrecisionCwgNoise`（`Int1024`/`Binary1280`）与我们的 `CwgExactNoise`（`BigDecimal`）在同一种子（`Random(1729)` 四次 `nextLong` 后折叠）与同一坐标（近域、X/Y 阈值两侧、1e15、1e18、1e100、±1e307）下比较四路噪声的归一化值。40/40 符号一致；double 路径在 1e100 以上已经返回 NaN。`ExPrecisionCwgSimulationNoiseSystem` 本体属于 infs-farlands 的 `int1024` 仿真层（常量 height/volatility、无样条、需其仿真 API 与 Minecraft 26.1.2 才能编译运行），本轮没有运行它；对照的是它共用的精确噪声内核，以及 `CwgNoiseSystem` 的 terrain 路径。噪声部分拆出为 `CwgExactNoise` 以便独立对照；拆分前后 X=1e307 单区块状态哈希不变（`f3b2da02…`）。新的构建与安装件 SHA-256 为 `ef67e0b111c41bfa7060652617052053832dbc1120c3dec10f0c486d3965a6fc`（备份 `.before-cwgexact-refactor`）。
 
 ## pre118 精确地形采样
 
