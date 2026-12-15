@@ -1,5 +1,6 @@
 package com.farlands.g1.worldgen.pre118;
 
+import com.farlands.g1.util.FarConfig;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -29,7 +30,7 @@ final class Release112Population implements Release112Flora.Terrain, Release112D
     private final Target target;
 
     private Release112Population(long seed, BigInteger chunkX, BigInteger chunkZ, Target target) {
-        terrain = new Release112Terrain(seed, false);
+        terrain = new Release112Terrain(seed, false, FarConfig.exactPre118Terrain());
         biomes = new Release112Biomes(seed);
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;

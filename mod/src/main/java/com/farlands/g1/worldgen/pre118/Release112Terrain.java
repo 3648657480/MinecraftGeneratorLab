@@ -1,13 +1,18 @@
 package com.farlands.g1.worldgen.pre118;
 
-import java.util.Random;
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Random;
 
 /** Default 1.12.2 overworld density and surface, with pre118 carvers. */
 final class Release112Terrain {
     static final int HEIGHT = 256, SEA_LEVEL = 63, AIR = 0, STONE = 1, WATER = 9;
     private static final int LEVELS = 33;
     private static final float COORDINATE_SCALE = 684.412f;
+    // The first lower/upper octave has the largest horizontal scale.
+    private static final long LAST_DOUBLE_SAMPLE = (long) (Release112Octaves.EXACT_THRESHOLD / (double) COORDINATE_SCALE);
+    private static final BigInteger FIRST_EXACT_CHUNK = BigInteger.valueOf(LAST_DOUBLE_SAMPLE >> 2);
+    private static final BigDecimal MAX_DOUBLE_DENSITY = BigDecimal.ONE.scaleByPowerOfTen(250);
     private static final float[] BIOME_WEIGHTS = new float[25];
 
     static {
@@ -19,13 +24,19 @@ final class Release112Terrain {
     }
 
     private final boolean folded;
+    private final boolean exact;
     private final Release112Biomes biomes;
     private final Release112Octaves lower, upper, main, depth;
     private final Release112Surface surface;
     private final Release112Carvers carvers;
 
     Release112Terrain(long seed, boolean folded) {
+        this(seed, folded, false);
+    }
+
+    Release112Terrain(long seed, boolean folded, boolean exact) {
         this.folded = folded;
+        this.exact = exact && !folded;
         carvers = new Release112Carvers(seed);
         biomes = new Release112Biomes(seed);
         Random random = new Random(seed);
@@ -51,14 +62,7 @@ final class Release112Terrain {
     Chunk fill(BigInteger chunkX, BigInteger chunkZ) {
         // GenLayer uses legacy signed 32-bit block coordinates.
         int blockX = chunkX.intValue() << 4, blockZ = chunkZ.intValue() << 4;
-        double sampleX = latticeOrigin(chunkX), sampleZ = latticeOrigin(chunkZ);
-        biomes.startChunk();
-        double[][][] density = new double[5][5][];
-        for (int x = 0; x < 5; x++) {
-            for (int z = 0; z < 5; z++) {
-                density[x][z] = density(sampleX, sampleZ, blockX >> 2, blockZ >> 2, x, z);
-            }
-        }
+        double[][][] density = densityGrid(chunkX, chunkZ);
         int[][] blocks = new int[256][];
         int[] surfaceBiomes = new int[256];
         for (int z = 0; z < 16; z++) {
@@ -69,6 +73,59 @@ final class Release112Terrain {
             }
         }
         return new Chunk(blocks, surfaceBiomes);
+    }
+
+    double[][][] densityGrid(BigInteger chunkX, BigInteger chunkZ) {
+        biomes.startChunk();
+        int biomeX = (chunkX.intValue() << 4) >> 2, biomeZ = (chunkZ.intValue() << 4) >> 2;
+        if (exact && (mayNeedExact(chunkX) || mayNeedExact(chunkZ))) {
+            return exactGrid(new BigDecimal(chunkX.shiftLeft(2)), new BigDecimal(chunkZ.shiftLeft(2)),
+                    biomeX, biomeZ);
+        }
+        double sampleX = latticeOrigin(chunkX), sampleZ = latticeOrigin(chunkZ);
+        double[][][] result = new double[5][5][];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                result[x][z] = density(sampleX, sampleZ, biomeX, biomeZ, x, z);
+            }
+        }
+        return result;
+    }
+
+    private static boolean mayNeedExact(BigInteger chunk) {
+        return chunk.bitLength() >= FIRST_EXACT_CHUNK.bitLength()
+                && (chunk.compareTo(FIRST_EXACT_CHUNK) >= 0 || chunk.compareTo(FIRST_EXACT_CHUNK.negate()) <= 0);
+    }
+
+    private double[][][] exactGrid(BigDecimal startX, BigDecimal startZ, int biomeX, int biomeZ) {
+        BigDecimal[][][] values = new BigDecimal[5][5][];
+        BigDecimal max = BigDecimal.ZERO;
+        BigDecimal lastDouble = BigDecimal.valueOf(LAST_DOUBLE_SAMPLE);
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                if (startX.add(BigDecimal.valueOf(x)).abs().compareTo(lastDouble) > 0
+                        || startZ.add(BigDecimal.valueOf(z)).abs().compareTo(lastDouble) > 0) {
+                    values[x][z] = exactDensity(startX, startZ, biomeX, biomeZ, x, z);
+                } else {
+                    double[] legacy = density(startX.doubleValue(), startZ.doubleValue(), biomeX, biomeZ, x, z);
+                    values[x][z] = new BigDecimal[LEVELS];
+                    for (int y = 0; y < LEVELS; y++) values[x][z][y] = new BigDecimal(legacy[y]);
+                }
+                for (BigDecimal value : values[x][z]) max = max.max(value.abs());
+            }
+        }
+        // A common positive scale preserves the signs of trilinear interpolation.
+        // Leave headroom for differences between grid corners before narrowing to double.
+        int shift = max.compareTo(MAX_DOUBLE_DENSITY) > 0 ? max.precision() - max.scale() - 250 : 0;
+        double[][][] result = new double[5][5][LEVELS];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < LEVELS; y++) {
+                    result[x][z][y] = values[x][z][y].scaleByPowerOfTen(-shift).doubleValue();
+                }
+            }
+        }
+        return result;
     }
 
     void applySurface(BigInteger chunkX, BigInteger chunkZ, Chunk chunk) {
@@ -92,7 +149,21 @@ final class Release112Terrain {
         return Math.clamp(chunk.shiftLeft(2).doubleValue(), -limit, limit);
     }
 
-    private double[] density(double startX, double startZ, int biomeX, int biomeZ, int x, int z) {
+    private record Shape(double depth, double scale) {
+        double stretch(int y, double middle) {
+            double stretch = (y - middle) * 12 * 128 / 256 / scale;
+            return stretch < 0 ? stretch * 4 : stretch;
+        }
+
+        double middle(double offset) {
+            if (offset < 0) offset = -offset * 0.3;
+            offset = offset * 3 - 2;
+            offset = offset < 0 ? Math.max(-1, offset / 2) / 1.4 / 2 : Math.min(1, offset) / 8;
+            return 8.5 + (depth + offset * 0.2) * 8.5 / 8 * 4;
+        }
+    }
+
+    private Shape shape(int biomeX, int biomeZ, int x, int z) {
         float totalWeight = 0, totalDepth = 0, totalScale = 0;
         int gx = biomeX + x, gz = biomeZ + z;
         float center = generationBiome(gx, gz).depth();
@@ -108,19 +179,18 @@ final class Release112Terrain {
         }
         double biomeDepth = (totalDepth / totalWeight * 4.0f - 1.0f) / 8.0f;
         double biomeScale = totalScale / totalWeight * 0.9f + 0.1f;
-        double depthOffset = depth.release112Column(startX, startZ, x, z, 200, 1, 1, folded)[0] / 8000;
-        if (depthOffset < 0) depthOffset = -depthOffset * 0.3;
-        depthOffset = depthOffset * 3 - 2;
-        depthOffset = depthOffset < 0 ? Math.max(-1, depthOffset / 2) / 1.4 / 2 : Math.min(1, depthOffset) / 8;
-        double middle = 8.5 + (biomeDepth + depthOffset * 0.2) * 8.5 / 8 * 4;
+        return new Shape(biomeDepth, biomeScale);
+    }
 
+    private double[] density(double startX, double startZ, int biomeX, int biomeZ, int x, int z) {
+        Shape shape = shape(biomeX, biomeZ, x, z);
+        double middle = shape.middle(depth.release112Column(startX, startZ, x, z, 200, 1, 1, folded)[0] / 8000);
         double[] lo = lower.release112Column(startX, startZ, x, z, COORDINATE_SCALE, COORDINATE_SCALE, LEVELS, folded);
         double[] hi = upper.release112Column(startX, startZ, x, z, COORDINATE_SCALE, COORDINATE_SCALE, LEVELS, folded);
         double[] mix = main.release112Column(startX, startZ, x, z, COORDINATE_SCALE / 80f,
                 COORDINATE_SCALE / 160f, LEVELS, folded);
         for (int y = 0; y < LEVELS; y++) {
-            double stretch = (y - middle) * 12 * 128 / 256 / biomeScale;
-            if (stretch < 0) stretch *= 4;
+            double stretch = shape.stretch(y, middle);
             double a = lo[y] / 512, b = hi[y] / 512, t = (mix[y] / 10 + 1) / 2;
             double value = (t < 0 ? a : t > 1 ? b : a + (b - a) * t) - stretch;
             if (y > 29) {
@@ -129,6 +199,34 @@ final class Release112Terrain {
             }
             lo[y] = value;
         }
+        return lo;
+    }
+
+    private BigDecimal[] exactDensity(BigDecimal startX, BigDecimal startZ, int biomeX, int biomeZ, int x, int z) {
+        Shape shape = shape(biomeX, biomeZ, x, z);
+        // The depth transfer saturates once its input leaves this interval.
+        BigDecimal depthLimit = BigDecimal.valueOf(32_000);
+        double middle = shape.middle(depth.exactColumn(startX, startZ, x, z, 200, 1, 1)[0]
+                .max(depthLimit.negate()).min(depthLimit).doubleValue() / 8000);
+        BigDecimal[] lo = lower.exactColumn(startX, startZ, x, z, COORDINATE_SCALE, COORDINATE_SCALE, LEVELS);
+        BigDecimal[] hi = upper.exactColumn(startX, startZ, x, z, COORDINATE_SCALE, COORDINATE_SCALE, LEVELS);
+        BigDecimal[] mix = main.exactColumn(startX, startZ, x, z, COORDINATE_SCALE / 80f,
+                COORDINATE_SCALE / 160f, LEVELS);
+        BigDecimal blendLimit = BigDecimal.TEN;
+        BigDecimal blendScale = new BigDecimal("0.05");
+        BigDecimal densityScale = new BigDecimal(1.0 / 512);
+        for (int y = 0; y < LEVELS - 1; y++) {
+            BigDecimal t = mix[y].max(blendLimit.negate()).min(blendLimit)
+                    .add(blendLimit).multiply(blendScale);
+            BigDecimal value = lo[y].add(hi[y].subtract(lo[y]).multiply(t)).multiply(densityScale)
+                    .subtract(new BigDecimal(shape.stretch(y, middle)));
+            if (y > 29) {
+                double slide = (float) (y - 29) / 3.0f;
+                value = value.multiply(new BigDecimal(1 - slide)).subtract(new BigDecimal(10 * slide));
+            }
+            lo[y] = value;
+        }
+        lo[LEVELS - 1] = BigDecimal.TEN.negate();
         return lo;
     }
 

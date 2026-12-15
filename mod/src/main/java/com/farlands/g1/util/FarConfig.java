@@ -416,6 +416,10 @@ public final class FarConfig {
         return generation.exactTerrain() && !pre118Noise() && !cwgNoise();
     }
 
+    public static boolean exactPre118Terrain() {
+        return generation.exactTerrain() && pre118Noise();
+    }
+
     /** Validates terrain settings before either launcher starts a server thread. */
     public static void checkTerrainConfig(Path worldDir) {
         Path config = worldDir.resolve("farlands.properties");

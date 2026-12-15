@@ -5,6 +5,21 @@
 
 更新：2026-12-15
 
+## pre118 精确地形采样
+
+- **closed（P12E.01–05）**。起点 `5d09786`，分支 `integration/2026-12-10`，工作树起初干净。种子 1729，主世界 `mode=vanilla`，生成并行关闭，各生成组使用新世界。独立密度探针位于忽略目录 `build/pre118-exact`，不随构件交付。[清单](TASK.md) · [共享状态](../build/pre118-exact/shared-state.json)
+
+P12E.01–03 默认关闭时，绝对区块 (3,−2)、(784427,0) 与 X=1e15、Z=0 分别对比旧安装件，各 **0／98,304** 格。开启后，近域对比关闭组为 **0／98,304**。Release112 的 lower、upper、main、depth 按八度检查缩放后的 X/Z，严格超过 2^36 才启用 BigDecimal 晶格与噪声运算，保留 int32 饱和与回绕。极大密度以区块共同比例缩放后进入原 double 插值。地物回放使用同一世界开关。[逐格结果](../build/pre118-exact/verification/results.json)
+
+| 绝对 X（Z=0） | 有限密度格点 | FULL 非空气非流体格 | 换帧差异 | 停服重启读回差异 | 串行单区块地形 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1e15 | 825／825 | 37,515 | 0／98,304 | 0／98,304 | 309.285 ms |
+| 1e307 | 825／825 | 37,913 | 0／98,304 | 0／98,304 | 727.574 ms |
+
+换帧将 X 原点向东移 3 个 section，绝对目标不变。首帧保存经 flush 并正常退出，重启使用持久化原点，目标未重新生成。计时为最终构件独立 JVM 各一次串行 `carvedChunk`，包括密度、插值、表层和雕刻。[密度与计时](../build/pre118-exact/density.json) · [1e15 读回](../build/pre118-exact/verification/far-reload/console.log) · [1e307 读回](../build/pre118-exact/verification/extreme-reload/console.log)
+
+P12E.04–05 `exact_terrain=maybe` 在世界就绪前以 `FarConfig.ConfigException` 拒绝。JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。已覆盖安装至 `26.3-A FarLands`。构建与安装 mod SHA-256 均为 `51486dc4ebc3c140fcbc8a84ddcb9e3fcab645e157316cd0ebb2a38ef0b8fe19`，identity fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。逐格生成验收件与最终件的解压内容仅有创建界面提示所在 class 的差异，非法配置、密度和读回均使用最终件。[构建](../build/pre118-exact/final-build.log) · [构件对照](../build/pre118-exact/artifact-diff.json) · [非法配置](../build/pre118-exact/verification/invalid/console.log) · [安装](../build/pre118-exact/install.json)
+
 ## 现代噪声精确采样
 
 - **closed（ET.01–06）**。起点 `1bc1df1`，分支 `integration/2026-12-10`，工作树起初干净。种子 1729，主世界，生成并行关闭。每组用新世界，近域绝对区块 (3,−2)，现代远域绝对区块 (62,500,000,000,000,0)，pre118 用 (784,427,0)，CWG 用 (134,217,728,0)。验收读出每区块 98,304 格。验收探针和临时世界位于 `build/exact-terrain`。[清单](TASK.md) · [共享状态](../build/exact-terrain/shared-state.txt)
