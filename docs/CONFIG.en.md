@@ -112,12 +112,15 @@ it).
 
 | World key | Default | Effect |
 |---|---|---|
+| `exact_terrain` | `false` | Enable exact coordinates and saturated lattice sampling for distant modern noise. Available on the FarLands create-world tab. |
 | `replaceDefaultFluid` | `false` | Replace sea-level water in newly generated Overworld chunks |
 | `replaceDefaultFluidBlock` | `minecraft:air` | Target block for sea-level water |
 | `replaceUndergroundLava` | `false` | Replace lava below sea level in newly generated Overworld chunks |
 | `replaceUndergroundLavaBlock` | `minecraft:air` | Target block for underground lava |
 | `disabledStructureSpawn` | `false` | Stop creating new vanilla structure starts |
 | `disabledEntitySpawn` | `false` | Disable chunk-generation animals, regular natural spawning and world-ticked custom spawners |
+
+`exact_terrain` accepts `true` or `false`. In `post118`, `mc263`, and its debug mode, the precise path applies when the absolute value of any scaled sample axis strictly exceeds 2^36. The default horizontal scale for blended noise is 171.103. The precise path preserves the mode's folding and int32 lattice saturation. It caps very large magnitudes at the float graph boundary while preserving their signs. Pre118 and CWG use their own noise implementations.
 
 In each column, sea-level water is the continuous run of water blocks going down from absolute Y = sea level minus one. Underground lava is any lava block below the Overworld sea level. Waterlogged blocks and frozen surfaces are preserved. The pass places the target's default block state after aquifers, surface rules, carving and the chunk's own features, before lighting initialization. CWG currently fills noise cavities with air, so dry chunks have zero replacements. Loading already generated chunks preserves their blocks.
 

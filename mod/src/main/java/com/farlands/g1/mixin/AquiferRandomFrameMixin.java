@@ -27,7 +27,7 @@ abstract class AquiferRandomFrameMixin {
     @Inject(method = "computeSubstance", at = @At("RETURN"))
     private void farlands$traceFinalDensity(int x, int y, int z, double density,
             CallbackInfoReturnable<BlockState> cir) {
-        if (GenerationCoordinateProbe.ENABLED && !Double.isFinite(density)) {
+        if (GenerationCoordinateProbe.ENABLED) {
             GenerationCoordinateProbe.aquiferDensity(x, y, z, density, cir.getReturnValue());
         }
     }

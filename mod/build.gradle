@@ -24,6 +24,7 @@ dependencies {
 }
 
 loom {
+    accessWidenerPath = file('src/main/resources/farlands.accesswidener')
     runtimeOnlyLog4j = true
     // F0 bisection: -Dfarlands.patch=false runs the mod on an unpatched jar.
     if (System.getProperty('farlands.patch') != 'false') {

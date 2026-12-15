@@ -105,12 +105,15 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 
 | 世界键 | 默认值 | 效果 |
 |---|---|---|
+| `exact_terrain` | `false` | 为现代噪声启用远域精确坐标与饱和晶格采样，可在创建世界的 FarLands 页签选择 |
 | `replaceDefaultFluid` | `false` | 替换主世界新生成区块中的海平面水 |
 | `replaceDefaultFluidBlock` | `minecraft:air` | 海平面水的目标方块 |
 | `replaceUndergroundLava` | `false` | 替换主世界新生成区块中海平面以下的熔岩 |
 | `replaceUndergroundLavaBlock` | `minecraft:air` | 地底熔岩的目标方块 |
 | `disabledStructureSpawn` | `false` | 停止创建新的原版结构起点 |
 | `disabledEntitySpawn` | `false` | 禁用区块生成动物、常规自然刷怪与按世界 tick 的特殊自然生成 |
+
+`exact_terrain` 接受 `true` 或 `false`。在 `post118`、`mc263` 及其调试模式中，任一缩放后采样轴绝对值严格超过 2^36 时启用。混合噪声的默认水平比例为 171.103。精确路径沿用该模式的折叠及 int32 晶格饱和规则，极大的结果进入 float 密度图前保留符号并限制幅值。pre118 和 CWG 沿用各自的噪声实现。
 
 海平面水按柱定义。从绝对高度 `seaLevel - 1` 向下，只替换连续的水方块。熔岩按绝对高度判断，取主世界中 `Y < seaLevel` 的熔岩方块。含水方块和结冰表层保留。替换使用目标方块的默认状态，在含水层、地表、雕刻及本区块地物完成后、初始化照明前执行。CWG 当前使用空气填充噪声空腔，因此干区块的替换量为零。已生成区块的加载路径保留原有方块。
 

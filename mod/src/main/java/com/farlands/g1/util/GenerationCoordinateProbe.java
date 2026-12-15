@@ -1,5 +1,6 @@
 package com.farlands.g1.util;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.HashSet;
 import java.util.Locale;
@@ -21,6 +22,11 @@ public final class GenerationCoordinateProbe {
         final Set<Long> folds = new HashSet<>();
         final Set<String> stages = new HashSet<>();
         boolean originLogged;
+        int densitySamples;
+        int nonfiniteDensity;
+        int positiveDensity;
+        double minimumDensity = Double.POSITIVE_INFINITY;
+        double maximumDensity = Double.NEGATIVE_INFINITY;
     }
 
     private GenerationCoordinateProbe() {}
@@ -38,12 +44,19 @@ public final class GenerationCoordinateProbe {
                 || !TARGET.compareAndSet(target, null)) {
             return task.get();
         }
-        ACTIVE.set(new Trace());
+        Trace trace = new Trace();
+        ACTIVE.set(trace);
+        long start = System.nanoTime();
         try {
             log("FrameCoordinates chunk BigInteger=(%s,%s) block BigInteger=(%s,%s) local block int=(%d,%d)",
                     chunkX, chunkZ, blockX, blockZ, localX, localZ);
             return task.get();
         } finally {
+            if (trace.densitySamples > 0) {
+                log("terrain density count=%d nonfinite=%d positive=%d min=%a max=%a timeMs=%.3f",
+                        trace.densitySamples, trace.nonfiniteDensity, trace.positiveDensity,
+                        trace.minimumDensity, trace.maximumDensity, (System.nanoTime() - start) / 1e6);
+            }
             ACTIVE.remove();
         }
     }
@@ -86,7 +99,18 @@ public final class GenerationCoordinateProbe {
     }
 
     public static void aquiferDensity(int x, int y, int z, double density, Object block) {
-        if (first("aquiferDensity")) {
+        Trace trace = ACTIVE.get();
+        if (trace == null) {
+            return;
+        }
+        trace.densitySamples++;
+        if (Double.isFinite(density)) {
+            trace.minimumDensity = Math.min(trace.minimumDensity, density);
+            trace.maximumDensity = Math.max(trace.maximumDensity, density);
+            if (density > 0.0) {
+                trace.positiveDensity++;
+            }
+        } else if (++trace.nonfiniteDensity == 1) {
             log("aquifer computeSubstance local int=(%d,%d,%d) final density %s -> %s",
                     x, y, z, describe(density), block);
         }
@@ -123,9 +147,20 @@ public final class GenerationCoordinateProbe {
         }
     }
 
+    public static void exactBlend(int x, int y, int z, BigDecimal scaledX, float density) {
+        Trace trace = ACTIVE.get();
+        if (trace != null && trace.stages.size() < 64 && trace.stages.add("exact-blend/" + x)) {
+            log("exact terrain local=(%d,%d,%d) scaledX=%s blend=%a", x, y, z, scaledX, density);
+        }
+    }
+
     public static void legacyPerlin(double x, double y, double z, double density, float stored) {
         if (first(Double.isFinite(density) ? "legacyPerlin" : "legacyPerlinNonFinite")) {
             log("26.2 Perlin x=%a y=%a z=%a density=%a buffer=%a", x, y, z, density, stored);
+            if (!Double.isFinite(density)) {
+                var callers = StackWalker.getInstance().walk(stack -> stack.skip(2).limit(8).toList());
+                log("26.2 Perlin callers %s", callers);
+            }
         }
     }
 

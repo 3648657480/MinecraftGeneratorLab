@@ -4,6 +4,7 @@ import com.farlands.g1.mixin.GradientNoiseSamplingAccessor;
 import com.farlands.g1.util.FarConfig;
 import com.farlands.g1.util.FarProjection;
 import com.farlands.g1.util.GenerationCoordinateProbe;
+import java.math.BigDecimal;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
@@ -20,27 +21,44 @@ public final class LegacyBlendedSampler implements DensitySampler {
     private final DensitySampler original;
     private final double xzMultiplier, yMultiplier, xzFactor, yFactor, smear;
     private final Octave[] min, max, main;
+    private final boolean exact, legacy;
+    private final BlendedNoise.FbmSet stacks;
 
     private LegacyBlendedSampler(DensitySampler original, BlendedNoise noise, BlendedNoise.FbmSet octaves) {
         this.original = original;
+        exact = FarConfig.exactTerrain();
+        legacy = enabled();
+        stacks = octaves;
         xzMultiplier = 684.412 * noise.xzScale();
         yMultiplier = 684.412 * noise.yScale();
         xzFactor = noise.xzFactor();
         yFactor = noise.yFactor();
         smear = yMultiplier * noise.smearScaleMultiplier();
-        min = octaves(octaves.minLimitNoise(), 16);
-        max = octaves(octaves.maxLimitNoise(), 16);
-        main = octaves(octaves.mainNoise(), 8);
+        min = legacy ? octaves(octaves.minLimitNoise(), 16) : null;
+        max = legacy ? octaves(octaves.maxLimitNoise(), 16) : null;
+        main = legacy ? octaves(octaves.mainNoise(), 8) : null;
     }
 
     public static DensitySampler wrap(DensitySampler original, BlendedNoise noise, BlendedNoise.FbmSet octaves) {
-        return enabled() ? new LegacyBlendedSampler(original, noise, octaves) : original;
+        return enabled() || FarConfig.exactTerrain() ? new LegacyBlendedSampler(original, noise, octaves) : original;
     }
 
     @Override
     public float sampleValue(SamplerContext context, int x, int y, int z) {
         double worldX = FarProjection.samplerX(x);
         double worldZ = FarProjection.samplerZ(z);
+        if (exact && ExactTerrainNoise.mayNeed(worldX * xzMultiplier, y * yMultiplier, worldZ * xzMultiplier)) {
+            var scaled = ExactTerrainNoise.Position.scaled(x, y, z, xzMultiplier, yMultiplier);
+            if (scaled.exceedsThreshold()) {
+                var selector = ExactTerrainNoise.Position.scaled(x, y, z, xzMultiplier / xzFactor,
+                        yMultiplier / yFactor);
+                float result = needsLegacy(worldX, worldZ) ? exactBlend(scaled, selector) : exactCompiled(scaled, selector);
+                if (GenerationCoordinateProbe.ENABLED) {
+                    GenerationCoordinateProbe.exactBlend(x, y, z, scaled.x(), result);
+                }
+                return result;
+            }
+        }
         if (needsLegacy(worldX, worldZ)) {
             double density = sampleDouble(worldX, y, worldZ);
             float result = narrow(density);
@@ -50,9 +68,22 @@ public final class LegacyBlendedSampler implements DensitySampler {
         return original.sampleValue(context, x, y, z);
     }
 
+    private float exactCompiled(ExactTerrainNoise.Position scaled, ExactTerrainNoise.Position selector) {
+        float choice = Mth.clamp(ExactTerrainNoise.sample(stacks.mainNoise(), selector) + 0.5f, 0.0f, 1.0f);
+        if (choice == 0.0f) {
+            return ExactTerrainNoise.sample(stacks.minLimitNoise(), scaled);
+        }
+        if (choice == 1.0f) {
+            return ExactTerrainNoise.sample(stacks.maxLimitNoise(), scaled);
+        }
+        return Mth.lerp(choice, ExactTerrainNoise.sample(stacks.minLimitNoise(), scaled),
+                ExactTerrainNoise.sample(stacks.maxLimitNoise(), scaled));
+    }
+
     @Override
     public void sampleVolume(SamplerContext context, DensityBuffer buffer, DensityVolume volume) {
-        if (needsLegacy(FarProjection.samplerX(volume.minBlockX()), FarProjection.samplerZ(volume.minBlockZ()))
+        if ((exact && ExactTerrainNoise.mayNeed(volume, xzMultiplier, yMultiplier))
+                || needsLegacy(FarProjection.samplerX(volume.minBlockX()), FarProjection.samplerZ(volume.minBlockZ()))
                 || needsLegacy(FarProjection.samplerX(volume.maxBlockX()), FarProjection.samplerZ(volume.maxBlockZ()))) {
             DensitySampler.sampleVolumeNaive(context, buffer, volume, this);
         } else {
@@ -63,7 +94,27 @@ public final class LegacyBlendedSampler implements DensitySampler {
     private boolean needsLegacy(double x, double z) {
         // The fold is bounded before its long quotient saturates. At the onset,
         // only the highest-frequency limit octave can cross the int lattice.
-        return usesLegacyLattice(x * xzMultiplier, 0.0, z * xzMultiplier);
+        return legacy && usesLegacyLattice(x * xzMultiplier, 0.0, z * xzMultiplier);
+    }
+
+    private float exactBlend(ExactTerrainNoise.Position scaled, ExactTerrainNoise.Position selector) {
+        double choice = Mth.clamp((sumExact(main, selector, smear / yFactor).doubleValue() / 10.0 + 1.0) / 2.0,
+                0.0, 1.0);
+        BigDecimal low = choice >= 1.0 ? BigDecimal.ZERO : sumExact(min, scaled, smear);
+        BigDecimal high = choice <= 0.0 ? BigDecimal.ZERO : sumExact(max, scaled, smear);
+        return ExactTerrainNoise.narrow(ExactTerrainNoise.lerp(new BigDecimal(choice), low, high)
+                .divide(BigDecimal.valueOf(65536)));
+    }
+
+    private static BigDecimal sumExact(Octave[] octaves, ExactTerrainNoise.Position position, double smear) {
+        BigDecimal result = BigDecimal.ZERO;
+        for (int i = 0; i < octaves.length; i++) {
+            double frequency = Math.scalb(1.0, -i);
+            BigDecimal value = ExactTerrainNoise.octave(octaves[i], position.multiply(frequency),
+                    new BigDecimal(smear * frequency), true, true);
+            result = result.add(value.multiply(BigDecimal.valueOf(1L << i)));
+        }
+        return result;
     }
 
     public static boolean usesLegacyLattice(double x, double y, double z) {
@@ -150,6 +201,10 @@ public final class LegacyBlendedSampler implements DensitySampler {
                 double limit = yFudge >= 0.0 && yFudge < dy ? yFudge : dy;
                 gradientY -= (int) Math.floor(limit / yScale + 1.0E-7F) * yScale;
             }
+            return interpolate(ix, iy, iz, dx, dy, dz, gradientY);
+        }
+
+        double interpolate(int ix, int iy, int iz, double dx, double dy, double dz, double gradientY) {
             int px = permute(ix);
             int qx = permute(ix + 1);
             int pxy = permute(px + iy);
@@ -165,6 +220,42 @@ public final class LegacyBlendedSampler implements DensitySampler {
                     dot(qxy + iz + 1, dx - 1.0, gradientY, dz - 1.0),
                     dot(pyy + iz + 1, dx, gradientY - 1.0, dz - 1.0),
                     dot(qyy + iz + 1, dx - 1.0, gradientY - 1.0, dz - 1.0));
+        }
+
+        BigDecimal interpolateExact(int ix, int iy, int iz, BigDecimal dx, BigDecimal dy, BigDecimal dz,
+                BigDecimal gradientY) {
+            BigDecimal weightX = ExactTerrainNoise.fade(dx);
+            BigDecimal weightY = ExactTerrainNoise.fade(dy);
+            BigDecimal weightZ = ExactTerrainNoise.fade(dz);
+            BigDecimal first = plane(ix, iy, iz, dx, gradientY, dz, weightX, weightY);
+            BigDecimal second = plane(ix, iy, iz + 1, dx, gradientY, dz.subtract(BigDecimal.ONE), weightX, weightY);
+            return ExactTerrainNoise.lerp(weightZ, first, second);
+        }
+
+        private BigDecimal plane(int ix, int iy, int iz, BigDecimal x, BigDecimal y, BigDecimal z,
+                BigDecimal weightX, BigDecimal weightY) {
+            int px = permute(ix);
+            int qx = permute(ix + 1);
+            BigDecimal x1 = x.subtract(BigDecimal.ONE);
+            BigDecimal y1 = y.subtract(BigDecimal.ONE);
+            BigDecimal first = ExactTerrainNoise.lerp(weightX, dotExact(permute(px + iy) + iz, x, y, z),
+                    dotExact(permute(qx + iy) + iz, x1, y, z));
+            BigDecimal second = ExactTerrainNoise.lerp(weightX, dotExact(permute(px + iy + 1) + iz, x, y1, z),
+                    dotExact(permute(qx + iy + 1) + iz, x1, y1, z));
+            return ExactTerrainNoise.lerp(weightY, first, second);
+        }
+
+        private BigDecimal dotExact(int coordinate, BigDecimal x, BigDecimal y, BigDecimal z) {
+            int[] gradient = GRADIENTS[permute(coordinate) & 15];
+            return signed(x, gradient[0]).add(signed(y, gradient[1])).add(signed(z, gradient[2]));
+        }
+
+        private static BigDecimal signed(BigDecimal value, int sign) {
+            return switch (sign) {
+                case -1 -> value.negate();
+                case 1 -> value;
+                default -> BigDecimal.ZERO;
+            };
         }
 
         private int permute(int coordinate) {

@@ -1215,6 +1215,9 @@ public abstract class MinecraftServerTestGenMixin {
         boolean featuresOnly = Boolean.getBoolean("farlands.testgen.seam.featuresOnly");
         if (featuresOnly || Boolean.getBoolean("farlands.testgen.seam.terrainOnly")) {
             ChunkStatus targetStatus = featuresOnly ? ChunkStatus.FEATURES : ChunkStatus.TERRAIN;
+            if (GenerationCoordinateProbe.ENABLED && radius == 0) {
+                GenerationCoordinateProbe.request(frame.absoluteChunkX(centerX), absoluteZ);
+            }
             System.out.println("[Terrain] start version=testgen-staged-fingerprint-v2 stage=" + targetStatus);
             for (int index = 0; index < width; index++) {
                 int x = minX + index;

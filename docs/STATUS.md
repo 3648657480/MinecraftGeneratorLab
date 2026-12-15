@@ -5,6 +5,31 @@
 
 更新：2026-12-15
 
+## 现代噪声精确采样
+
+- **closed（ET.01–06）**。起点 `1bc1df1`，分支 `integration/2026-12-10`，工作树起初干净。种子 1729，主世界，生成并行关闭。每组用新世界，近域绝对区块 (3,−2)，现代远域绝对区块 (62,500,000,000,000,0)，pre118 用 (784,427,0)，CWG 用 (134,217,728,0)。验收读出每区块 98,304 格。验收探针和临时世界位于 `build/exact-terrain`。[清单](TASK.md) · [共享状态](../build/exact-terrain/shared-state.txt)
+
+参考端只读。它在 `BlendedNoise` 的主噪声 8 个八度及 min/max 各 16 个八度、`DensityFunctions.Noise` 的 NormalNoise 两路 Perlin 八度接入精确坐标。先用重定位后的坐标乘取样比例，默认混合水平比例为 171.103。X/Z 严格超过 2^36 或 Y 严格超过 2^37 时，从整数方块重算位移、比例、折叠、种子偏移和 Y smear。晶格取饱和的 `(int)Math.floor`，残差减去饱和坐标，`x1` 仍用 Java int 加一。其插值回到 double。本项目三轴统一使用 2^36，默认比例下 X/Z 的首个触发整数方块坐标绝对值为 401,626,370。
+
+ET.02 从滑动帧恢复 BigInteger 坐标，使用实际二进制比例的精确十进制展开。接入混合噪声、普通及带偏移的密度噪声点/体采样、ShiftB 和地表噪声。mc263 沿用常规有界折叠及对应的无折叠模式，post118 沿用 long 饱和折叠及过界后的 legacy 混合。有界格内用精确晶格与残差，再用 double 插值。超出 int32 晶格后，以 BigDecimal 计算外推及八度加权，进入 float 密度图时限制为 ±2^16。近处没有高精度运算，仍有开关和门限判断。pre118 使用独立地形生成器。CWG 使用独立三维梯度链，既有高精预研在 1e307 的密度采样外推是 8.44 s/区块，这两条链留待独立移植和验收。
+
+ET.03 在 `mode=vanilla`、默认缓存键、种子 1729 的新世界中，pre118、post118、mc263、CWG 默认关闭的近域和远域八个样本与旧安装件均为 **0／98,304** 格差异。post118 与 mc263 开启时，近域均为 **0／98,304**。绝对 X=1e15 的 FULL 区块各比关闭组改变 33 格。X 原点从 section 62,500,000,000,000 改到 62,500,000,000,003 时，两模式均为 **0／98,304**。两模式保存退出后用持久化的帧重新加载，均为 **0／98,304** 且 `pathInterp=0`。[逐格及地形数据](../build/exact-terrain/acceptance.json) · [post118 读回](../build/exact-terrain/reload-install.log) · [mc263 读回](../build/exact-terrain/reload-mc263.log)
+
+ET.04 固定正 X 和 Z=0，在同一台机器用单生成线程测量一个新 TERRAIN 区块的工作线程耗时，包含含水层和地表，排除启动、排队和持久化。每项是一次测量。近域来自验收批次，两种模式均未进入高精路径。远域用安装件串行测量。验收实例并发时 post118 极远曾测得 26.52 s。[串行计时](../build/exact-terrain/installed-perf) · [post118 极远计时](../build/exact-terrain/installed-smoke/post118-extreme-on/console.log)
+
+| 噪声 | 近域关闭／开启 | X=1e15 开启 | X=1e307 开启 | 1e307 最终密度范围 | 1e307 非有限样本 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| post118 | 545／464 ms | 1,438 ms | 8,181 ms | −0.45833…0.45833 | 0／101,628 |
+| mc263 | 410／404 ms | 1,670 ms | 3,111 ms | −0.45833…0.32374 | 0／101,628 |
+
+1e15 两模式的最终密度范围均为 −0.45833…0.37921，非有限样本均为 0／103,215。1e307 的地形验收到 TERRAIN，存档与帧比较使用 1e15 的 FULL 区块。1e307 post118 的 256 柱中，112 柱最高固体 Y=223、112 柱 Y=231，沿 X 的 14/16 行各自等高。独立验收探针使用种子 1729 的置换，正饱和格点和下一格为 (2147483647,−2147483648)，负饱和为 (−2147483648,−2147483647)。在 1e307 的 post118 折叠规则下，探针的相邻 X 原始八度密度差约 −1.388×10^1549，double 缩放已经无法区分该相邻输入。独立探针保存在构建目录，现有坐标日志只在诊断开关开启时采集。[八度探针输出](../build/exact-terrain/kernel-install.log) · [post118 极远档](../build/exact-terrain/terrain-install/post118-extreme-on/console.log)
+
+极远调试按变量编号。ET.04a 原采样覆盖范围复现 1e307 post118 的最终密度 NaN。ET.04b 统一普通噪声点和体的门限后，用单 TERRAIN 测得 81,920 个非有限最终密度，另定位到独立的地表深度采样。ET.04c 只将精确路径转换边界从 2^120 改为 2^16，非有限最终密度降为 0。ET.04d 只补地表采样入口，最终密度统计相同且同一样本的地表 Perlin NaN 日志消失。[限幅前](../build/exact-terrain/terrain-overflow-control/post118-extreme-on/console.log) · [限幅后](../build/exact-terrain/terrain-cap/post118-extreme-on/console.log)
+
+ET.05 JDK 25 离线 `:mod:build frameCoordinateCheck` 通过。首次最终构建遇到 Windows 临时目录清理异常，原命令重跑通过后才安装。专服在世界就绪前以配置策略拒绝 `exact_terrain=maybe`。854×480 图形客户端验证默认关闭、勾选、落盘、退出与重开。实装件与无界面验收件的行为差异为 FarLands 页签布局和全局模板停止写出世界生成键。最终包复验了 1e307 post118 地形指纹及 101,628 个有限密度，并核对世界键只由世界文件保存。[构建](../build/exact-terrain/build-final-config-retry.log) · [非法配置](../build/exact-terrain/validation-install/invalid/console.log) · [界面](../build/exact-terrain/gui/instance-final-config/screenshots/2026-12-15_18.50.30.png) · [JAR 内容比较](../build/exact-terrain/artifact-final-diff.log) · [最终包极远复验](../build/exact-terrain/final-config-smoke/post118-extreme-on/console.log)
+
+ET.06 已覆盖安装 `26.3-A FarLands`。构建件与安装件 mod SHA-256 均为 `d2ae3d089a44911b38270aed6f573dd6cb896cfcf0d53c0fc8fc693c45b6ee56`。实装与验收使用同一 wide + continuity identity fork，SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。旧 mod 已备份，后缀为 `.jar.before-exact-terrain-1bc1df1`。[安装核验](../build/exact-terrain/install.json)
+
 ## 创建世界页生成选项
 
 - **closed（WG.01–06）**。起点 `444dcfc`，分支 `integration/2026-12-10`，原工作树干净。参考库只读，采用其原版结构起点语义。探针仅用于验收，未进入产品 JAR 或提交。 [清单](TASK.md) · [共享状态](../build/world-options/shared-state.txt)

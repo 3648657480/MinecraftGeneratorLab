@@ -88,6 +88,12 @@ public class FarLandsWorldTab extends GridLayoutTab {
                 "wide_chunk_save: write the sidecar once a chunk reaches FULL.")))
             .build();
         inputs.add(wideSave);
+        Checkbox exactTerrain = toggle(font, d, inputs, FarConfig.EXACT_TERRAIN,
+                "精确地形噪声", "Exact terrain noise");
+        exactTerrain.setTooltip(Tooltip.create(FarLandsI18n.t(
+                "仅用于现代噪声。缩放后坐标超过 2^36 时启用高精度采样。",
+                "Modern noise only. Use exact sampling when a scaled coordinate exceeds 2^36.")));
+        h.addChild(exactTerrain, 2);
         h.addChild(wideSave, 4);
 
         Properties defaults = FarConfig.worldDefaults();

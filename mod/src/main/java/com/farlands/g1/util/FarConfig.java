@@ -38,16 +38,17 @@ public final class FarConfig {
     public static final String UNDERGROUND_LAVA_BLOCK = "replaceUndergroundLavaBlock";
     public static final String DISABLED_STRUCTURE_SPAWN = "disabledStructureSpawn";
     public static final String DISABLED_ENTITY_SPAWN = "disabledEntitySpawn";
+    public static final String EXACT_TERRAIN = "exact_terrain";
     private static final String AIR_ID = "minecraft:air";
     private static final String[] GENERATION_KEYS = {
         REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
-        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN, EXACT_TERRAIN
     };
 
     public record GenerationOptions(BlockState waterReplacement, BlockState lavaReplacement,
-            boolean disabledStructureSpawn, boolean disabledEntitySpawn) {}
+            boolean disabledStructureSpawn, boolean disabledEntitySpawn, boolean exactTerrain) {}
 
-    private static volatile GenerationOptions generation = new GenerationOptions(null, null, false, false);
+    private static volatile GenerationOptions generation = new GenerationOptions(null, null, false, false, false);
     private static Properties configuredWorld = worldDefaults();
 
     private record NoiseSettings(String mode, String fold, String sampling) {}
@@ -101,7 +102,7 @@ public final class FarConfig {
         "fluid_tick_limit",
         "wide_chunk_save",
         REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
-        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN, EXACT_TERRAIN
     };
 
     /** Global keys: written to the global template only. */
@@ -297,6 +298,7 @@ public final class FarConfig {
         System.out.println("[FarLands] world-noise-v1 noise=" + noise.mode()
                 + " fold=" + noise.fold() + " sampling=" + noise.sampling());
         System.out.println("[FarLands] blended-noise-sampling-v1 mode=" + noise.sampling());
+        System.out.println("[FarLands] exact-terrain-v1 enabled=" + exactTerrain());
         System.out.flush();
     }
 
@@ -315,7 +317,8 @@ public final class FarConfig {
         BlockState lava = readBlock(world, UNDERGROUND_LAVA_BLOCK);
         return new GenerationOptions(readSwitch(world, REPLACE_DEFAULT_FLUID) ? water : null,
                 readSwitch(world, REPLACE_UNDERGROUND_LAVA) ? lava : null,
-                readSwitch(world, DISABLED_STRUCTURE_SPAWN), readSwitch(world, DISABLED_ENTITY_SPAWN));
+                readSwitch(world, DISABLED_STRUCTURE_SPAWN), readSwitch(world, DISABLED_ENTITY_SPAWN),
+                readSwitch(world, EXACT_TERRAIN));
     }
 
     private static boolean readSwitch(Properties world, String key) {
@@ -407,6 +410,10 @@ public final class FarConfig {
 
     public static boolean legacyNoiseSampling() {
         return "mc262".equals(noise.sampling());
+    }
+
+    public static boolean exactTerrain() {
+        return generation.exactTerrain() && !pre118Noise() && !cwgNoise();
     }
 
     /** Validates terrain settings before either launcher starts a server thread. */
@@ -509,6 +516,7 @@ public final class FarConfig {
         p.setProperty(UNDERGROUND_LAVA_BLOCK, AIR_ID);
         p.setProperty(DISABLED_STRUCTURE_SPAWN, "false");
         p.setProperty(DISABLED_ENTITY_SPAWN, "false");
+        p.setProperty(EXACT_TERRAIN, "false");
         return p;
     }
 
@@ -765,7 +773,6 @@ public final class FarConfig {
             for (PerformanceOption option : PerformanceOption.values()) {
                 sb.append(option.key()).append('=').append(p.getProperty(option.key(), option.defaultValue())).append('\n');
             }
-            appendGenerationOptions(sb, configuredWorld);
             Files.writeString(f, sb.toString());
             Properties saved = new Properties();
             saved.putAll(p);

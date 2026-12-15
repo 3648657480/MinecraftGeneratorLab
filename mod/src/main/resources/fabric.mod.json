@@ -1,5 +1,6 @@
 {
     "schemaVersion": 1,
+    "accessWidener": "farlands.accesswidener",
     "id": "farlands-g1",
     "version": "${version}",
     "name": "FarLands G1 Mod",
