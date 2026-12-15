@@ -2,7 +2,55 @@
 
 > Current version: see repo-root `VERSION` (the single authority).
 
-## Unreleased
+## 1.1.0-beta.1 — 2026-12-15 (first beta, pre-release)
+
+### Added
+
+- **Noise modes** selectable in the create-world FarLands tab:
+  `pre118` (1.12.2 classic terrain), `post118` (26.2), `mc263` (26.3),
+  `mc263_debug` (26.3 + official far-lands debug flags) and `cwg`
+  (CubicWorldGen overworld noise).
+- **CWG worldgen**: selector/low/high/depth noises, official density chain,
+  playable double path and an optional exact path. CWG far lands begin at
+  X/Z 12,550,824 and Y 25,101,648.
+- **Exact terrain sampling** (`exact_terrain`, default off): high-precision
+  sampling once a scaled coordinate exceeds 2^36, for `pre118`, `post118`,
+  `mc263` and `cwg`. Tested at 1e15/1e18 with no block changes, and at 1e307
+  with the exact path actually active.
+- **Infinite Y window**: the 384-height window can move vertically; positive
+  and negative million-block teleports, placement, mining and restart of the
+  same world were verified.
+- **Wide teleport**: `/tp` parses wide target coordinates (BigInteger) and
+  moves the frame; `/farlands wide load|read|unload` sidecar commands.
+- **Create-world options**: replace sea-level water / underground lava with a 
+  chosen block, disable vanilla structure starts, disable natural entity
+  spawning.
+- **Global performance page** with seven settings (all require restart):
+  `worldgen_parallel`, `worldgen_threads`, `worldgen_max_tasks_per_tick`,
+  `load_columns`, `load_budget_ms`, `section_precompile`, and the experimental
+  `ten_stack` (not validated).
+- **Unlock mode** (`-Dfarlands.unlock=true`, off by default): render and
+  simulation distance sliders up to 96, server view-distance clamp raised to
+  96, new worlds default to `fluid_tick_limit=0`, and the existing vertex-cap
+  lift; warns when the graphics backend is not Vulkan.
+
+### Fixed
+
+- Elytra destinations inside CWG mountains were lifted to the surface.
+- Waiting for a chunk after a far teleport could keep the old frame's entity
+  sections for 28–46 s; the old frame now unloads through the vanilla queue.
+
+### Known limitations
+
+- `pre118` legacy structures (dungeons etc.) are not implemented; modern
+  structure starts are skipped in `pre118`.
+- `post118` still has a near-world difference of up to 24/20 blocks against
+  the 26.2 reference in some real saves (not fixed).
+- Exact terrain generation is slow (seconds per chunk at 1e307); the CWG
+  exact path has no in-mod timing yet.
+- `unlock` at 96/96 is experimental: no 96/96 world was generated in the
+  automated verification; a user run at 96/96 stayed around 1,000–2,000
+  loaded chunks with 60+ FPS because chunk loading is rate-limited.
 
 ### Changed (breaking) — epoch retired
 
@@ -210,7 +258,7 @@ pushes the playable world to ±2^31 (2.1 billion blocks) at real coordinates.
 
 #### How to use
 
-See `docs/ROADMAP.md` for build and deployment steps.
+See `temp/ROADMAP.md` (archived) for build and deployment steps.
 
 #### Status
 

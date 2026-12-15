@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> Version 1.0.0 (authority: repo-root VERSION)
+> Version 1.1.0-beta.1 (authority: repo-root VERSION)
 
 Working rules for any agent or contributor on this project.
 These are binding. Violations waste time and produce wrong experimental results.
@@ -54,13 +54,21 @@ the half-built pieces stacked into a mess. This is binding:
 - Write the definition of done and the acceptance evidence before starting.
   "Mostly works", "looks plausible", or "code exists" do not close a stream.
 
-## R12 — No external model calls without explicit per-call approval
+## R13 — 自动化任务执行协议（agent-driven work）
 
-The user's proxy and node are not guaranteed to be up, and each call spends
-their quota. Never call an external model (OpenAI API, Codex CLI, any relay)
-on your own initiative. Ask first, for that specific call, and state which
-model and what content leaves the machine. Silence is not approval.
-Approval for one call does not extend to the next.
+当人类明确要求“执行/做完/修掉”（而不是“给方案/评估”）时，采用本协议。
+本协议与 R8/R9/R11 不冲突：证据要求照旧，但**不允许把“记录与汇报”当成收工点**。
+
+1. **先建清单**：把任务拆成可勾选的步骤写进 `docs/TASK.md`（新建或覆盖本轮内容），
+   每步附带判据（构建通过 / 测试数据 / 日志样例）。
+2. **持续执行**：一轮调用内尽可能完成全部步骤；**禁止**每完成一步就返回等待确认。
+   只有下列情况允许停：① 需要人类决策（例如两个方案互斥且影响产品行为）；
+   ② 被外部阻塞（额度、缺少凭据、无法复现）；③ 清单全部勾完。
+3. **阻塞时的最小动作**：先尝试替代路径并记录尝试；仍不行则在 `docs/TASK.md` 里标注
+   `BLOCKED: <具体原因>`，然后**继续做清单里不依赖它的下一步**。
+4. **收工标准**：清单全勾 + 构建通过 + 关键证据留在 `docs/STATUS.md`；
+   最后才写总结，总结里给出清单的勾选状态。
+5. **一次只改一个变量仍然有效**（R8），但“一个变量”指实验变量，不是“一次只能做一步”。
 
 ## The five iron rules (project history)
 
@@ -73,9 +81,18 @@ Approval for one call does not extend to the next.
 
 ## Key facts
 
-- The epoch / local-domain architecture is retired: no real origin, no archive
-  relocation. Terrain sampling is double-domain; wide identity is opt-in
-  (`-Dfarlands.wide2560` / `-Dfarlands.y.window`, default off).
+- **本分支（`migration/moving-origin-int`）的现行架构是滑动原点 + 局部帧**：
+  绝对地址用 `Address(BigInteger x,y,z)`（section 单位）；vanilla 只见
+  `local = absolute − origin*16`，安全域 ±30,000,000 方块；切帧事务迁移所有以
+  坐标为键的容器（ChunkMap 三表、DistanceManager、票据、光照、BE、POI、计划 tick、
+  结构键、实体）；存档写绝对坐标，零帧走原版路径。
+- 远域生成使用**插值 + 绝对坐标传播**，逐点 raw 采样已删除（2026-12-02）。
+- 噪声模式 `pre118` / `post118` / `mc263` / `mc263_debug` / `cwg`、`exact_terrain`
+  精确采样（默认关）、可移动的 384 高度 Y 窗口与解锁模式（`-Dfarlands.unlock=true`）
+  已实现，验收与限制见 `docs/STATUS.md` 与 `docs/CONFIG.md`。
+- 2048/2560 宽键方案与“epoch / 归档搬迁”均已放弃；C2ME 式并行 worldgen 已移植但
+  **默认关闭**（`-Dfarlands.worldgen.parallel=true` 可开）。
+- 上述事实优先于本文件旧版本里的表述。
 - Fork jar must be identity-patched (wide + continuity) and
   kept in sync with the mod's patch set. Mismatch = double conversion.
 - Config sources: the global template `config/farlands-g1.properties`
@@ -96,5 +113,5 @@ Approval for one call does not extend to the next.
 - Canonical home of R7-R12 and the five iron rules: this file
 - Workstream ledger (single source of status): `docs/STATUS.md`
 - Config reference + presets: `docs/CONFIG.md` / `docs/CONFIG.en.md`
-- Roadmap and lessons: `docs/ROADMAP.md`
-- Review: `docs/REVIEW.md`
+- Roadmap and lessons: `temp/ROADMAP.md` (archived)
+- Review: `temp/REVIEW.md` (archived)

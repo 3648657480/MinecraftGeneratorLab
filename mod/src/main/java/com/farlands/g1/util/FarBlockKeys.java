@@ -30,21 +30,13 @@ public final class FarBlockKeys {
     private FarBlockKeys() {
     }
 
-    public static boolean far(long x, long y, long z) {
-        return Math.abs(x) > HORIZONTAL_LIMIT
-            || Math.abs(z) > HORIZONTAL_LIMIT
+    public static boolean far(int x, int y, int z) {
+        return Math.abs((long) x) > HORIZONTAL_LIMIT
+            || Math.abs((long) z) > HORIZONTAL_LIMIT
             || y < -VERTICAL_LIMIT || y > VERTICAL_LIMIT;
     }
 
-    public static boolean far(int x, int y, int z) {
-        return far((long) x, (long) y, (long) z);
-    }
-
     public static long keyFor(int x, int y, int z) {
-        return keyFor((long) x, (long) y, (long) z);
-    }
-
-    public static long keyFor(long x, long y, long z) {
         String pos = x + "," + y + "," + z;
         Long known = BY_POS.get(pos);
         if (known != null) {
@@ -52,18 +44,9 @@ public final class FarBlockKeys {
         }
         return BY_POS.computeIfAbsent(pos, ignored -> {
             long key = allocate();
-            BY_KEY.put(key, newLongBlockPos(x, y, z));
+            BY_KEY.put(key, new BlockPos(x, y, z));
             return key;
         });
-    }
-
-    private static BlockPos newLongBlockPos(long x, long y, long z) {
-        try {
-            var ctor = BlockPos.class.getConstructor(long.class, long.class, long.class);
-            return ctor.newInstance(x, y, z);
-        } catch (ReflectiveOperationException e) {
-            return new BlockPos((int) x, (int) y, (int) z);
-        }
     }
 
     public static BlockPos posFor(long key) {

@@ -27,7 +27,7 @@ import org.objectweb.asm.tree.MethodNode;
 public final class WorldBoundsPatch implements ClassPatch {
 
     private static final String TARGET = "net/minecraft/world/level/chunk/status/ChunkPyramid";
-    private static final int NEW_MAX_CHUNK = 134_217_720; // headroom below 2^31 to avoid int overflow in aquifer/grid math
+    private static final int NEW_MAX_CHUNK = 134_217_727; // (2^27 - 1) chunks = 2^31-1 blocks
 
     @Override
     public boolean matches(String internalName) {

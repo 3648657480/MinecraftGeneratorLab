@@ -48,7 +48,6 @@ G1-26.3-port/
 
 # external reference clones (read-only sources we port from; never committed)
 external/
-widesrc/out/
 
-# vendored reference source (never committed)
-third_party/mixinta/
+# local probe scratch
+frame-check-*/

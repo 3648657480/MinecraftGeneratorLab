@@ -1,19 +1,31 @@
 package com.farlands.g1.util;
 
+import com.farlands.g1.window.FrameCoordinates;
 import java.math.BigInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 
 /**
- * Coordinate shim for the retired epoch architecture.
+ * Coordinate helpers for the bytecode-patched call sites.
  *
- * <p>The epoch (local domain + real origin + relocation) was removed: the
- * engine no longer maintains a separate local domain, so every accessor here is
- * the identity. The class is kept as a single seam for the bytecode-patched
- * call sites and for the mixins that will be re-pointed at the wide-coordinate
- * sampling channel (identity + 2560 keys) instead of an epoch.</p>
- *
- * <p>Nothing in this class may carry state.</p>
+ * <p>Ordinary engine coordinates use the identity projection. A terrain worker
+ * can publish the local and absolute block origins of its chunk for sampling.</p>
  */
 public final class FarProjection {
+
+    private static final AtomicLong TESTGEN_INTERPOLATIONS = new AtomicLong();
+
+    public static void countTestgenInterpolation() {
+        if (FarConfig.testgen() != null) {
+            TESTGEN_INTERPOLATIONS.incrementAndGet();
+        }
+    }
+
+    public static long testgenInterpolationCount() {
+        return TESTGEN_INTERPOLATIONS.get();
+    }
 
     private FarProjection() {
     }
@@ -28,17 +40,81 @@ public final class FarProjection {
         return (double) v;
     }
 
-    /**
-     * Per-generation-chunk real origin, published by the generator mixin for the
-     * duration of {@code buildTerrain}. {@code [0]} = real block X, {@code [1]} =
-     * real block Z of the chunk's minimum corner. Thread-local because chunk
-     * generation is one task per thread.
-     */
-    private static final ThreadLocal<long[]> GENERATION_ORIGIN = new ThreadLocal<>();
+    private record GenerationOrigin(int localBlockX, int localBlockZ, BigInteger blockX, BigInteger blockZ,
+            boolean shiftBAxes) {}
 
-    /** Publishes the real block origin of the chunk being generated. */
+    private static final ThreadLocal<GenerationOrigin> GENERATION_ORIGIN = new ThreadLocal<>();
+    private static final ThreadLocal<GenerationOrigin> POINT_VOLUME_ORIGIN = new ThreadLocal<>();
+
+    /** Publishes a wide block origin whose local coordinates are its wrapped ints. */
     public static void setGenerationOrigin(long blockX, long blockZ) {
-        GENERATION_ORIGIN.set(new long[]{blockX, blockZ});
+        GENERATION_ORIGIN.set(new GenerationOrigin((int) blockX, (int) blockZ,
+                BigInteger.valueOf(blockX), BigInteger.valueOf(blockZ), false));
+    }
+
+    /** Sets the sampler input for one terrain worker while its writes use local coordinates. */
+    public static <T> T withGenerationOrigin(int localBlockX, int localBlockZ, long blockX, long blockZ,
+            Supplier<T> task) {
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.origin("long", localBlockX, localBlockZ, blockX, blockZ);
+        }
+        return withGenerationOrigin(localBlockX, localBlockZ, BigInteger.valueOf(blockX), BigInteger.valueOf(blockZ), task);
+    }
+
+    public static <T> T withGenerationOrigin(int localBlockX, int localBlockZ, BigInteger blockX, BigInteger blockZ,
+            Supplier<T> task) {
+        if (GenerationCoordinateProbe.ENABLED) {
+            GenerationCoordinateProbe.origin("BigInteger", localBlockX, localBlockZ, blockX, blockZ);
+        }
+        GenerationOrigin previous = GENERATION_ORIGIN.get();
+        GENERATION_ORIGIN.set(new GenerationOrigin(localBlockX, localBlockZ, blockX, blockZ, false));
+        try {
+            return task.get();
+        } finally {
+            if (previous == null) {
+                clearGenerationOrigin();
+            } else {
+                GENERATION_ORIGIN.set(previous);
+            }
+        }
+    }
+
+    public static <T> T withGenerationFrame(FrameCoordinates frame, ChunkPos local, Supplier<T> task) {
+        return withGenerationFrame(frame, local, task, false);
+    }
+
+    public static <T> T withGenerationFrame(FrameCoordinates frame, ChunkPos local, Supplier<T> task,
+            boolean probeTerrain) {
+        if (frame.sectionOrigin().x().signum() == 0 && frame.sectionOrigin().z().signum() == 0) {
+            return task.get();
+        }
+        BigInteger chunkX = frame.absoluteChunkX(local.x());
+        BigInteger chunkZ = frame.absoluteChunkZ(local.z());
+        BigInteger x = chunkX.shiftLeft(SectionPos.SECTION_BITS);
+        BigInteger z = chunkZ.shiftLeft(SectionPos.SECTION_BITS);
+        int localX = local.getMinBlockX();
+        int localZ = local.getMinBlockZ();
+        if (probeTerrain) {
+            return GenerationCoordinateProbe.terrain(chunkX, chunkZ, localX, localZ, x, z,
+                    () -> withGenerationOrigin(localX, localZ, x, z, task));
+        }
+        return withGenerationOrigin(localX, localZ, x, z, task);
+    }
+
+    /** Scope for ShiftB, whose noise coordinates are (world Z, world X, 0). */
+    public static void withShiftBVolume(Runnable task) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        if (origin == null || origin.shiftBAxes()) {
+            task.run();
+            return;
+        }
+        GENERATION_ORIGIN.set(new GenerationOrigin(origin.localBlockX(), origin.localBlockZ(),
+                origin.blockX(), origin.blockZ(), true));
+        try {
+            task.run();
+        } finally {
+            GENERATION_ORIGIN.set(origin);
+        }
     }
 
     /** Clears the generation origin (end of {@code buildTerrain}). */
@@ -52,22 +128,142 @@ public final class FarProjection {
      * P2 patch not active), so default generation stays bit-identical.
      */
     public static double samplerX(int v) {
-        long[] origin = GENERATION_ORIGIN.get();
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
         if (origin == null) {
             return (double) v;
         }
-        // v and (int) origin are congruent modulo 2^32 (the int domain wrapped);
-        // the difference is the small in-chunk offset, added to the real origin.
-        return (double) (origin[0] + (v - (int) origin[0]));
+        // Keep the relative offset in the density stack's wrapped int domain.
+        BigInteger base = origin.shiftBAxes() ? origin.blockZ() : origin.blockX();
+        int offset = v - (origin.shiftBAxes() ? origin.localBlockZ() : origin.localBlockX());
+        double value = samplerCoordinate(base, offset);
+        return GenerationCoordinateProbe.ENABLED
+                ? GenerationCoordinateProbe.projection(origin.shiftBAxes() ? "X(ShiftB/world Z)" : "X",
+                        v, base, offset, value)
+                : value;
+    }
+
+    /** Y is a horizontal coordinate only inside the permuted ShiftB volume. */
+    public static double samplerY(int v) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin != null && origin.shiftBAxes() ? samplerCoordinate(origin.blockX(), v - origin.localBlockX()) : v;
+    }
+
+    private static final ThreadLocal<BigInteger> CWG_BLOCK_Y = new ThreadLocal<>();
+
+    public static <T> T withCwgSectionY(BigInteger sectionY, Supplier<T> task) {
+        BigInteger previous = CWG_BLOCK_Y.get();
+        CWG_BLOCK_Y.set(sectionY.shiftLeft(SectionPos.SECTION_BITS));
+        try {
+            return task.get();
+        } finally {
+            if (previous == null) {
+                CWG_BLOCK_Y.remove();
+            } else {
+                CWG_BLOCK_Y.set(previous);
+            }
+        }
+    }
+
+    public static double cwgSamplerY(int localY) {
+        BigInteger origin = CWG_BLOCK_Y.get();
+        return origin == null ? localY : samplerCoordinate(origin, localY);
+    }
+
+    /** Exact CWG absolute Y; same source as {@link #cwgSamplerY(int)} without the double round trip. */
+    public static BigInteger exactCwgY(int localY) {
+        BigInteger origin = CWG_BLOCK_Y.get();
+        return origin == null ? BigInteger.valueOf(localY) : origin.add(BigInteger.valueOf(localY));
     }
 
     /** Noise sampler Z; see {@link #samplerX(int)}. */
     public static double samplerZ(int v) {
-        long[] origin = GENERATION_ORIGIN.get();
-        if (origin == null) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        if (origin == null || origin.shiftBAxes()) {
             return (double) v;
         }
-        return (double) (origin[1] + (v - (int) origin[1]));
+        int offset = v - origin.localBlockZ();
+        double value = samplerCoordinate(origin.blockZ(), offset);
+        return GenerationCoordinateProbe.ENABLED
+                ? GenerationCoordinateProbe.projection("Z", v, origin.blockZ(), offset, value) : value;
+    }
+
+    /** Absolute low words for vanilla's packed point-sample cache. */
+    public static int samplerIntX(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin == null ? local : origin.blockX().intValue() + (local - origin.localBlockX());
+    }
+
+    public static int samplerIntZ(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin == null ? local : origin.blockZ().intValue() + (local - origin.localBlockZ());
+    }
+
+    public static BigInteger samplerBlockX(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin == null ? BigInteger.valueOf(local)
+                : origin.blockX().add(BigInteger.valueOf((long) local - origin.localBlockX()));
+    }
+
+    public static BigInteger samplerBlockZ(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin == null ? BigInteger.valueOf(local)
+                : origin.blockZ().add(BigInteger.valueOf((long) local - origin.localBlockZ()));
+    }
+
+    public static BigInteger exactSamplerX(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        if (origin == null) {
+            return BigInteger.valueOf(local);
+        }
+        return origin.shiftBAxes()
+                ? origin.blockZ().add(BigInteger.valueOf(local - origin.localBlockZ()))
+                : origin.blockX().add(BigInteger.valueOf(local - origin.localBlockX()));
+    }
+
+    public static BigInteger exactSamplerY(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin != null && origin.shiftBAxes()
+                ? origin.blockX().add(BigInteger.valueOf(local - origin.localBlockX())) : BigInteger.valueOf(local);
+    }
+
+    public static BigInteger exactSamplerZ(int local) {
+        GenerationOrigin origin = GENERATION_ORIGIN.get();
+        return origin == null || origin.shiftBAxes() ? BigInteger.valueOf(local)
+                : origin.blockZ().add(BigInteger.valueOf(local - origin.localBlockZ()));
+    }
+
+    /** Samples a decoded absolute point while existing density volumes still use the chunk frame. */
+    public static <T> T withAbsolutePointSampling(Supplier<T> task) {
+        GenerationOrigin previous = POINT_VOLUME_ORIGIN.get();
+        POINT_VOLUME_ORIGIN.set(GENERATION_ORIGIN.get());
+        try {
+            return withGenerationOrigin(0, 0, 0, 0, task);
+        } finally {
+            if (previous == null) {
+                POINT_VOLUME_ORIGIN.remove();
+            } else {
+                POINT_VOLUME_ORIGIN.set(previous);
+            }
+        }
+    }
+
+    public static int pointToVolumeX(int x) {
+        GenerationOrigin origin = POINT_VOLUME_ORIGIN.get();
+        return origin == null ? x : origin.localBlockX() + (x - origin.blockX().intValue());
+    }
+
+    public static int pointToVolumeZ(int z) {
+        GenerationOrigin origin = POINT_VOLUME_ORIGIN.get();
+        return origin == null ? z : origin.localBlockZ() + (z - origin.blockZ().intValue());
+    }
+
+    private static double samplerCoordinate(BigInteger block, int offset) {
+        // Convert the exact absolute coordinate once, rounding to nearest with ties to even.
+        if (block.bitLength() <= 62) {
+            // A signed 63-bit origin plus an int fits in a long without allocation.
+            return (double) (block.longValueExact() + offset);
+        }
+        return block.add(BigInteger.valueOf(offset)).doubleValue();
     }
 
     /** Collision-domain X: identity. */
@@ -113,11 +309,6 @@ public final class FarProjection {
     /** Exact real block Z: identity. */
     public static BigInteger realBlockBigZ(long local) {
         return BigInteger.valueOf(local);
-    }
-
-    /** Seed offset for integer-domain features: 0 (no epoch). */
-    public static long epochSeedOffset() {
-        return 0L;
     }
 
     /** The epoch was retired; kept so legacy call sites stay inert. */

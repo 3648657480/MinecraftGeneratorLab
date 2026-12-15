@@ -10,10 +10,13 @@ apply plugin: 'fabric-loom'
 base { archivesName = 'farlands-g1-mod' }
 
 repositories {
+    mavenLocal()
     maven { url 'https://maven.aliyun.com/repository/public' }
 }
 
 dependencies {
+    implementation "com.scalarwide:scalarwide:1.0.5"
+    include "com.scalarwide:scalarwide:1.0.5"
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.layered { mappings file(rootProject.file('mappings.tiny')) }
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -21,6 +24,7 @@ dependencies {
 }
 
 loom {
+    accessWidenerPath = file('src/main/resources/farlands.accesswidener')
     runtimeOnlyLog4j = true
     // F0 bisection: -Dfarlands.patch=false runs the mod on an unpatched jar.
     if (System.getProperty('farlands.patch') != 'false') {
@@ -107,3 +111,16 @@ tasks.register('translateSave', JavaExec) {
     if (project.hasProperty('dz')) args project.property('dz')
     workingDir = rootProject.projectDir
 }
+
+sourceSets {
+    frameCoordinateCheck {
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+tasks.register('frameCoordinateCheck', JavaExec) {
+    classpath = sourceSets.frameCoordinateCheck.runtimeClasspath
+    mainClass = 'com.farlands.g1.window.storage.FrameCoordinateCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn frameCoordinateCheck }

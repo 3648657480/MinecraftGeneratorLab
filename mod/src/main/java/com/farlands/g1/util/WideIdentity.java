@@ -20,6 +20,9 @@ public final class WideIdentity {
     private static final MethodHandle WIDE_POS = lookup();
     private static final MethodHandle CHUNK_POS_LONGS = lookupCtor();
 
+    private static final MethodHandle CHUNK_X_LONG = lookupLong("xLong");
+    private static final MethodHandle CHUNK_Z_LONG = lookupLong("zLong");
+
     private WideIdentity() {
     }
 
@@ -38,6 +41,36 @@ public final class WideIdentity {
                 MethodType.methodType(void.class, long.class, long.class));
         } catch (ReflectiveOperationException e) {
             return null;
+        }
+    }
+
+    private static MethodHandle lookupLong(String name) {
+        try {
+            return MethodHandles.lookup().findVirtual(ChunkPos.class, name, MethodType.methodType(long.class));
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    /** Exact long identity on either fork, with the vanilla int view as fallback. */
+    public static long chunkX(ChunkPos pos) {
+        return available() ? widePos(pos).x().toBigInteger().longValueExact()
+                : chunkCoordinate(CHUNK_X_LONG, pos, pos.x());
+    }
+
+    public static long chunkZ(ChunkPos pos) {
+        return available() ? widePos(pos).z().toBigInteger().longValueExact()
+                : chunkCoordinate(CHUNK_Z_LONG, pos, pos.z());
+    }
+
+    private static long chunkCoordinate(MethodHandle accessor, ChunkPos pos, int vanilla) {
+        if (accessor == null) {
+            return vanilla;
+        }
+        try {
+            return (long) accessor.invokeExact(pos);
+        } catch (Throwable e) {
+            throw new IllegalStateException("Cannot read ChunkPos long coordinate", e);
         }
     }
 

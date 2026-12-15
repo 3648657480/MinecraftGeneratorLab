@@ -43,6 +43,33 @@ public abstract class ChunkMapFarChunkLoadMixin implements com.farlands.g1.y.Wid
     }
 
     @Inject(method = "applyStep", at = @At("RETURN"), cancellable = true)
+    private void farlands$fingerprintGenerationStage(GenerationChunkHolder holder, ChunkStep step,
+            StaticCache2D<GenerationChunkHolder> cache,
+            CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
+        if (!Boolean.getBoolean("farlands.testgen.stageFingerprints")) return;
+        ChunkPos pos = holder.getPos();
+        int x = pos.x();
+        int z = pos.z();
+        if (!((x == 5 && z == 1) || (x == 6 && z == 0) || (x == 7 && z == -2))) return;
+        cir.setReturnValue(cir.getReturnValue().thenApply(chunk -> {
+            long hash = 0xcbf29ce484222325L;
+            var block = new net.minecraft.core.BlockPos.MutableBlockPos();
+            for (int y = chunk.getMinY(); y <= chunk.getMaxY(); y++) {
+                for (int lz = 0; lz < 16; lz++) {
+                    for (int lx = 0; lx < 16; lx++) {
+                        int id = net.minecraft.world.level.block.Block.getId(
+                                chunk.getBlockState(block.set(lx, y, lz)));
+                        hash = (hash ^ id) * 0x100000001b3L;
+                    }
+                }
+            }
+            System.out.printf(java.util.Locale.ROOT, "[StageFingerprint] x=%d z=%d stage=%s blocks=%016x%n",
+                    x, z, step.targetStatus(), hash);
+            return chunk;
+        }));
+    }
+
+    @Inject(method = "applyStep", at = @At("RETURN"), cancellable = true)
     private void farlands$applySidecarAtFull(GenerationChunkHolder holder, ChunkStep step,
             StaticCache2D<GenerationChunkHolder> cache,
             CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {

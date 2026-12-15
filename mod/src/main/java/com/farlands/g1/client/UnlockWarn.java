@@ -1,5 +1,6 @@
 package com.farlands.g1.client;
 
+import com.farlands.g1.util.Unlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.PreferredGraphicsApi;
 
@@ -8,8 +9,9 @@ import net.minecraft.client.PreferredGraphicsApi;
  * gate warning at client startup. Silent unless BOTH unlock flags are set
  * ({@code -Dfarlands.unlock} and {@code -Dfarlands.unlock.i_know_what_im_doing}).
  *
- * <p>Vertex-count limits are only truly lifted by the Vulkan backend; under
- * OpenGL the driver still caps indices. See docs/UNLOCK-DESIGN.md.</p>
+ * <p>Enabled by {@code -Dfarlands.unlock=true}. Vertex-count limits are only
+ * truly lifted by the Vulkan backend; under OpenGL the driver still caps
+ * indices.</p>
  */
 public final class UnlockWarn {
 
@@ -23,12 +25,13 @@ public final class UnlockWarn {
             return;
         }
         done = true;
-        if (!(Boolean.getBoolean("farlands.unlock")
-                && Boolean.getBoolean("farlands.unlock.i_know_what_im_doing"))) {
+        if (!Unlock.enabled()) {
             return;
         }
         System.out.println("[FarLands-G1] UNLOCK ENABLED \u2014 \u6211\u77e5\u9053\u6211\u5728\u505a\u4ec0\u4e48"
             + "\uff08\u6781\u9650\u6d4b\u8bd5\u6a21\u5f0f\uff1b\u540e\u679c\u81ea\u62c5\uff09");
+        System.out.println("[FarLands-G1] UNLOCK: render/simulation distance max = " + Unlock.MAX_DISTANCE
+            + "; new worlds default fluid_tick_limit=0");
         try {
             PreferredGraphicsApi api = mc.options.preferredGraphicsBackend().get();
             if (api == PreferredGraphicsApi.VULKAN) {

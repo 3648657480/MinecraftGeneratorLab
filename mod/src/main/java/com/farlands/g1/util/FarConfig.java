@@ -4,6 +4,11 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.Level;
 
 /**
  * Configuration model, split into two disjoint scopes:
@@ -22,6 +27,41 @@ import java.util.Properties;
  */
 public final class FarConfig {
 
+    public enum TerrainMode { VANILLA, CWG }
+
+    public static final String NOISE = "noise";
+    public static final String DEFAULT_NOISE = "mc263";
+
+    public static final String REPLACE_DEFAULT_FLUID = "replaceDefaultFluid";
+    public static final String DEFAULT_FLUID_BLOCK = "replaceDefaultFluidBlock";
+    public static final String REPLACE_UNDERGROUND_LAVA = "replaceUndergroundLava";
+    public static final String UNDERGROUND_LAVA_BLOCK = "replaceUndergroundLavaBlock";
+    public static final String DISABLED_STRUCTURE_SPAWN = "disabledStructureSpawn";
+    public static final String DISABLED_ENTITY_SPAWN = "disabledEntitySpawn";
+    public static final String EXACT_TERRAIN = "exact_terrain";
+    private static final String AIR_ID = "minecraft:air";
+    private static final String[] GENERATION_KEYS = {
+        REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN, EXACT_TERRAIN
+    };
+
+    public record GenerationOptions(BlockState waterReplacement, BlockState lavaReplacement,
+            boolean disabledStructureSpawn, boolean disabledEntitySpawn, boolean exactTerrain) {}
+
+    private static volatile GenerationOptions generation = new GenerationOptions(null, null, false, false, false);
+    private static Properties configuredWorld = worldDefaults();
+
+    private record NoiseSettings(String mode, String fold, String sampling) {}
+
+    private static volatile NoiseSettings noise = new NoiseSettings(DEFAULT_NOISE, DEFAULT_NOISE, DEFAULT_NOISE);
+    private static String configuredNoise = DEFAULT_NOISE;
+
+    private static final String TERRAIN_MODE = "terrain.mode";
+    private static final String TERRAIN_CACHE_KEYS = "terrain.cacheKeys";
+    private static final String VANILLA_TERRAIN = "vanilla";
+    private static volatile String configuredTerrainMode = VANILLA_TERRAIN;
+    private static String configuredCacheKeys = VANILLA_TERRAIN;
+    private static volatile boolean wideTerrainCacheKeys;
     private static volatile String mode = "aligned";
     private static volatile int fluidTickLimit = 2000;
     private static volatile int debug = 0;
@@ -56,8 +96,13 @@ public final class FarConfig {
     /** Per-world keys: written to the world file only. */
     private static final String[] WORLD_KEYS = {
         "mode",
+        NOISE,
+        TERRAIN_MODE,
+        TERRAIN_CACHE_KEYS,
         "fluid_tick_limit",
-        "wide_chunk_save"
+        "wide_chunk_save",
+        REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
+        DISABLED_STRUCTURE_SPAWN, DISABLED_ENTITY_SPAWN, EXACT_TERRAIN
     };
 
     /** Global keys: written to the global template only. */
@@ -66,7 +111,7 @@ public final class FarConfig {
         "f3_sidecar", "f3_bookmarks", "f3_copy", "f3_generator",
         "f3_group_environment", "f3_group_options", "f3_farlands", "f3_exact_coords",
         "far_block_forward", "far_attack_fallback", "far_item_pickup", "far_border_fix",
-        "testgen", "testgen_stop", "testgen_settle", "testgen_spawn"
+        "testgen", "testgen_stop", "testgen_settle", "testgen_spawn", "worldgen_max_batches"
     };
 
     private static final String[] RETIRED_KEYS = {
@@ -124,8 +169,7 @@ public final class FarConfig {
             }
         } else {
             try (InputStream in = Files.newInputStream(file)) {
-                Properties loaded = new Properties();
-                loaded.load(in);
+                Properties loaded = readProperties(in);
                 for (String k : WORLD_KEYS) {
                     String v = loaded.getProperty(k);
                     if (v != null) {
@@ -139,7 +183,7 @@ public final class FarConfig {
                             + file + " (old worlds are not migrated).");
                     }
                 }
-                for (String k : GLOBAL_KEYS) {
+                for (String k : globalDefaults().stringPropertyNames()) {
                     if (loaded.containsKey(k)) {
                         staleGlobalKeys = true;
                         System.out.println("[FarLands-G1] ignoring global-only key '" + k
@@ -153,8 +197,13 @@ public final class FarConfig {
         }
 
         override(world, "farlands.mode", "mode");
+        NoiseSettings selectedNoise = readNoise(world);
+        GenerationOptions selectedGeneration = readGenerationOptions(world);
         override(world, "farlands.fluid_tick_limit", "fluid_tick_limit");
         override(world, "farlands.wide_chunk_save", "wide_chunk_save");
+        configuredTerrainMode = world.getProperty(TERRAIN_MODE);
+        requireSupportedTerrainMode(world);
+        boolean wideCacheKeys = parseTerrainCacheKeys(world);
 
         Properties global = globalDefaults();
         if (globalTemplate != null) {
@@ -193,16 +242,8 @@ public final class FarConfig {
             if (!"vanilla".equals(mode) && !"native".equals(mode) && !"aligned".equals(mode)) {
                 policyViolation("mode must be vanilla/native/aligned, got '" + mode + "'");
             }
-            if (net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS && !"native".equals(mode)) {
-                policyViolation("official JVM flags are ON (MC_DEBUG_ENABLED + "
-                    + "MC_DEBUG_ENABLE_FARLANDS) but this world's mode='" + mode + "'. The official "
-                    + "flags and the mod mode must not be mixed: either remove the -DMC_DEBUG_* "
-                    + "flags, or set mode=native in farlands.properties.");
-            }
-            if (net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS && "native".equals(mode)) {
-                log(1, "official far-lands JVM flags are ON; mode=native agrees (no halt)");
-            }
-            fluidTickLimit = Integer.parseInt(world.getProperty("fluid_tick_limit", "2000"));
+            fluidTickLimit = Integer.parseInt(world.getProperty("fluid_tick_limit",
+                    Unlock.enabled() ? "0" : "2000"));
             debug = Integer.parseInt(global.getProperty("debug", "0"));
             testgen = trimOrNull(global.getProperty("testgen"));
             testgenStop = Boolean.parseBoolean(global.getProperty("testgen_stop", "false"));
@@ -239,11 +280,203 @@ public final class FarConfig {
             policyViolation("config parse failed: " + e.getMessage());
         }
 
+        configuredCacheKeys = world.getProperty(TERRAIN_CACHE_KEYS);
+        wideTerrainCacheKeys = wideCacheKeys;
+        configuredNoise = world.getProperty(NOISE);
+        noise = selectedNoise;
+        generation = selectedGeneration;
+        configuredWorld = world;
+        System.out.println("[FarLands] world-generation-options-v1 " + generation);
+        if (Unlock.enabled()) {
+            System.out.println("[FarLands] unlock-v1 fluid_tick_limit=" + fluidTickLimit);
+        }
         if (fresh) {
             writeWorldConfig(world);
             draft = null;
         } else if (staleGlobalKeys) {
             save();
+        }
+        System.out.println("[TerrainMode] terrain-mode-v1 mode=vanilla");
+        System.out.println("[TerrainCacheKeys] generation-cache-keys-v1 mode="
+                + (wideTerrainCacheKeys ? "wide" : VANILLA_TERRAIN));
+        System.out.println("[FarLands] world-noise-v1 noise=" + noise.mode()
+                + " fold=" + noise.fold() + " sampling=" + noise.sampling());
+        System.out.println("[FarLands] blended-noise-sampling-v1 mode=" + noise.sampling());
+        System.out.println("[FarLands] exact-terrain-v1 enabled=" + generation.exactTerrain()
+                + " pre118=" + exactPre118Terrain() + " cwg=" + exactCwgTerrain());
+        System.out.flush();
+    }
+
+    /** Validates the create-world draft with the same rules used at world load. */
+    public static void checkWorldDraft(Properties world) {
+        readNoise(world);
+        readGenerationOptions(world);
+    }
+
+    public static GenerationOptions generationOptions() {
+        return generation;
+    }
+
+    private static GenerationOptions readGenerationOptions(Properties world) {
+        BlockState water = readBlock(world, DEFAULT_FLUID_BLOCK);
+        BlockState lava = readBlock(world, UNDERGROUND_LAVA_BLOCK);
+        return new GenerationOptions(readSwitch(world, REPLACE_DEFAULT_FLUID) ? water : null,
+                readSwitch(world, REPLACE_UNDERGROUND_LAVA) ? lava : null,
+                readSwitch(world, DISABLED_STRUCTURE_SPAWN), readSwitch(world, DISABLED_ENTITY_SPAWN),
+                readSwitch(world, EXACT_TERRAIN));
+    }
+
+    private static boolean readSwitch(Properties world, String key) {
+        String value = System.getProperty("farlands." + key, world.getProperty(key, "false")).trim();
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw configViolation(key + " must be true/false, got '" + value + "'");
+        };
+    }
+
+    private static BlockState readBlock(Properties world, String key) {
+        String value = System.getProperty("farlands." + key, world.getProperty(key, AIR_ID)).trim();
+        BlockState state = blockState(value);
+        if (state == null) {
+            throw configViolation(key + " must name a registered block, got '" + value + "'");
+        }
+        return state;
+    }
+
+    public static boolean validBlockId(String value) {
+        return blockState(value.trim()) != null;
+    }
+
+    private static BlockState blockState(String value) {
+        if (value.isEmpty()) {
+            return null;
+        }
+        Identifier id = Identifier.tryParse(value);
+        if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
+            return null;
+        }
+        return BuiltInRegistries.BLOCK.getValue(id).defaultBlockState();
+    }
+
+    /** Copies persisted generation values, including defaults for untouched controls. */
+    public static void appendGenerationOptions(StringBuilder output, Properties values) {
+        Properties defaults = worldDefaults();
+        for (String key : GENERATION_KEYS) {
+            output.append(key).append('=').append(values.getProperty(key, defaults.getProperty(key))).append('\n');
+        }
+    }
+
+    private static NoiseSettings readNoise(Properties world) {
+        String selection = System.getProperty("farlands.noise", world.getProperty(NOISE, DEFAULT_NOISE)).trim();
+        String base = switch (selection) {
+            case "post118" -> "mc262";
+            case DEFAULT_NOISE, "mc263_debug", "pre118", "cwg" -> DEFAULT_NOISE;
+            default -> throw configViolation("invalid noise mode '" + selection
+                    + "'. Choose pre118, post118, mc263, mc263_debug or cwg.");
+        };
+        boolean official = net.minecraft.SharedConstants.DEBUG_ENABLED
+                && net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS;
+        if ("mc263_debug".equals(selection) && !official) {
+            throw configViolation("noise=mc263_debug requires -DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true");
+        }
+        String fold = readNoiseBackend("farlands.noise.fold", base);
+        String sampling = readNoiseBackend("farlands.noise.sampling", base);
+        if ("mc262".equals(sampling) && !"mc262".equals(fold)) {
+            throw configViolation("farlands.noise.sampling=mc262 requires farlands.noise.fold=mc262");
+        }
+        if (official && ("mc262".equals(fold)
+                || (!"mc263_debug".equals(selection)
+                    && !"native".equals(System.getProperty("farlands.mode", world.getProperty("mode", "aligned")).trim())))) {
+            throw configViolation("official Far Lands flags require noise=mc263_debug or mode=native, with mc263 folding");
+        }
+        return new NoiseSettings(selection, fold, sampling);
+    }
+
+    private static String readNoiseBackend(String property, String fallback) {
+        String value = System.getProperty(property, fallback);
+        if (!DEFAULT_NOISE.equals(value) && !"mc262".equals(value)) {
+            throw configViolation(property + " must be mc263 or mc262");
+        }
+        return value;
+    }
+
+    public static boolean legacyNoiseFold() {
+        return "mc262".equals(noise.fold());
+    }
+
+    public static boolean pre118Noise() {
+        return "pre118".equals(noise.mode());
+    }
+
+    public static boolean cwgNoise() {
+        return "cwg".equals(noise.mode());
+    }
+
+    public static boolean legacyNoiseSampling() {
+        return "mc262".equals(noise.sampling());
+    }
+
+    public static boolean exactTerrain() {
+        return generation.exactTerrain() && !pre118Noise() && !cwgNoise();
+    }
+
+    public static boolean exactPre118Terrain() {
+        return generation.exactTerrain() && pre118Noise();
+    }
+
+    public static boolean exactCwgTerrain() {
+        return generation.exactTerrain() && cwgNoise();
+    }
+
+    /** Validates terrain settings before either launcher starts a server thread. */
+    public static void checkTerrainConfig(Path worldDir) {
+        Path config = worldDir.resolve("farlands.properties");
+        Properties world = draft == null ? worldDefaults() : draft;
+        if (Files.isRegularFile(config)) {
+            try (InputStream in = Files.newInputStream(config)) {
+                world = readProperties(in);
+            } catch (Exception e) {
+                policyViolation("world config exists but cannot be read: " + config + " (" + e + ")");
+            }
+        }
+        requireSupportedTerrainMode(world);
+        parseTerrainCacheKeys(world);
+    }
+
+    private static boolean parseTerrainCacheKeys(Properties world) {
+        String value = System.getProperty("farlands." + TERRAIN_CACHE_KEYS,
+                world.getProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN));
+        return switch (value.trim()) {
+            case VANILLA_TERRAIN -> false;
+            case "wide" -> true;
+            default -> throw configViolation(TERRAIN_CACHE_KEYS + " must be vanilla/wide, got '" + value + "'");
+        };
+    }
+
+    public static boolean wideTerrainCacheKeys() {
+        return wideTerrainCacheKeys;
+    }
+
+    private static Properties readProperties(InputStream in) throws java.io.IOException {
+        Properties properties = new Properties();
+        properties.load(in);
+        return properties;
+    }
+
+    private static void requireSupportedTerrainMode(Properties world) {
+        String value = world.getProperty(TERRAIN_MODE, VANILLA_TERRAIN);
+        String override = System.getProperty("farlands.terrain.mode");
+        if (override != null && !override.isEmpty()) {
+            value = override;
+        }
+        TerrainMode selected = switch (value.trim()) {
+            case VANILLA_TERRAIN -> TerrainMode.VANILLA;
+            case "cwg" -> TerrainMode.CWG;
+            default -> throw configViolation("terrain.mode must be vanilla/cwg, got '" + value + "'");
+        };
+        if (selected == TerrainMode.CWG) {
+            throw new UnsupportedOperationException("farlands.terrain.mode=cwg is not implemented. Set terrain.mode=vanilla to load this world.");
         }
     }
 
@@ -285,8 +518,18 @@ public final class FarConfig {
     public static Properties worldDefaults() {
         Properties p = new Properties();
         p.setProperty("mode", "aligned");
-        p.setProperty("fluid_tick_limit", "2000");
+        p.setProperty(NOISE, DEFAULT_NOISE);
+        p.setProperty(TERRAIN_MODE, VANILLA_TERRAIN);
+        p.setProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN);
+        p.setProperty("fluid_tick_limit", Unlock.enabled() ? "0" : "2000");
         p.setProperty("wide_chunk_save", "false");
+        p.setProperty(REPLACE_DEFAULT_FLUID, "false");
+        p.setProperty(DEFAULT_FLUID_BLOCK, AIR_ID);
+        p.setProperty(REPLACE_UNDERGROUND_LAVA, "false");
+        p.setProperty(UNDERGROUND_LAVA_BLOCK, AIR_ID);
+        p.setProperty(DISABLED_STRUCTURE_SPAWN, "false");
+        p.setProperty(DISABLED_ENTITY_SPAWN, "false");
+        p.setProperty(EXACT_TERRAIN, "false");
         return p;
     }
 
@@ -315,60 +558,161 @@ public final class FarConfig {
         p.setProperty("testgen_stop", "false");
         p.setProperty("testgen_settle", "200");
         p.setProperty("testgen_spawn", "false");
+        for (PerformanceOption option : PerformanceOption.values()) {
+            p.setProperty(option.key(), option.defaultValue());
+        }
+        p.setProperty("worldgen_max_batches", "0");
         return p;
     }
 
-    public static void loadGlobalTemplate(Path configDir) {
-        try {
-            Files.createDirectories(configDir);
-            globalFile = configDir.resolve("farlands-g1.properties");
-            Properties p = globalDefaults();
-            boolean created = false;
-            if (Files.isRegularFile(globalFile)) {
-                Properties loaded = new Properties();
-                try (InputStream in = Files.newInputStream(globalFile)) {
-                    loaded.load(in);
-                } catch (Exception e) {
-                    System.out.println("[FarLands-G1] global template read FAILED: " + e);
+    private static volatile Properties performanceAtStartup;
+
+    private static String globalOverride(String jvmKey, String key, String fallback) {
+        ensureGlobalTemplate();
+        Properties template = globalTemplate;
+        return System.getProperty(jvmKey, template == null ? fallback : template.getProperty(key, fallback)).trim();
+    }
+
+    public enum PerformanceOption {
+        WORLDGEN_PARALLEL("worldgen_parallel", "false", "farlands.worldgen.parallel"),
+        WORLDGEN_THREADS("worldgen_threads", "0", null, 0, 64),
+        WORLDGEN_MAX_TASKS("worldgen_max_tasks_per_tick", "2000", null, 1, Integer.MAX_VALUE),
+        LOAD_COLUMNS("load_columns", "96", "farlands.load.columns", 0, Integer.MAX_VALUE),
+        LOAD_BUDGET_MS("load_budget_ms", "12", "farlands.load.budgetMs", 0, Integer.MAX_VALUE),
+        SECTION_PRECOMPILE("section_precompile", "true", "farlands.perf.sectionPrecompile"),
+        TEN_STACK("ten_stack", "false", null);
+
+        private final String key;
+        private final String defaultValue;
+        private final String legacyJvmKey;
+        private final int min;
+        private final int max;
+
+        PerformanceOption(String key, String defaultValue, String legacyJvmKey) {
+            this(key, defaultValue, legacyJvmKey, 0, 0);
+        }
+
+        PerformanceOption(String key, String defaultValue, String legacyJvmKey, int min, int max) {
+            this.key = key;
+            this.defaultValue = defaultValue;
+            this.legacyJvmKey = legacyJvmKey;
+            this.min = min;
+            this.max = max;
+        }
+
+        public String key() { return key; }
+        public String defaultValue() { return defaultValue; }
+        public boolean isBoolean() { return max == 0; }
+
+        public String jvmOverride() {
+            String canonical = System.getProperty("farlands." + key);
+            return legacyJvmKey == null ? canonical : System.getProperty(legacyJvmKey, canonical);
+        }
+
+        public void validate(String raw) {
+            String value = raw.trim();
+            if (isBoolean()) {
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                    policyViolation(key + " must be true or false");
                 }
-                for (String k : GLOBAL_KEYS) {
-                    String v = loaded.getProperty(k);
-                    if (v != null) {
-                        p.setProperty(k, v);
-                    }
-                }
-                for (String k : WORLD_KEYS) {
-                    if (loaded.containsKey(k)) {
-                        System.out.println("[FarLands-G1] ignoring world-only key '" + k
-                            + "' in global template (set it per world)");
-                    }
-                }
-            } else {
-                saveGlobalTemplate(p);
-                created = true;
+                return;
             }
-            if (!created) {
-                boolean missing = false;
-                for (String k : GLOBAL_KEYS) {
-                    if (!p.containsKey(k)) {
-                        missing = true;
-                        break;
-                    }
-                }
-                if (missing) {
-                    saveGlobalTemplate(p);
-                }
+            try {
+                int number = Integer.parseInt(value);
+                if (number >= min && number <= max) return;
+            } catch (NumberFormatException ignored) {
+                // Report invalid integers through the same policy as out-of-range values.
             }
-            globalTemplate = p;
-            System.out.println("[FarLands-G1] global template loaded: " + globalFile);
-        } catch (Exception e) {
-            globalTemplate = globalDefaults();
-            System.out.println("[FarLands-G1] global template FAILED: " + e);
+            policyViolation(key + " must be an integer in " + min + ".." + max);
+        }
+
+        private String effectiveValue(Properties template) {
+            String override = jvmOverride();
+            return override == null ? template.getProperty(key, defaultValue) : override;
+        }
+
+        private String startupValue() {
+            ensureGlobalTemplate();
+            return performanceAtStartup.getProperty(key);
+        }
+
+        public boolean enabled() { return Boolean.parseBoolean(startupValue()); }
+        public int intValue() { return Integer.parseInt(startupValue()); }
+    }
+
+    public static boolean worldgenParallel() {
+        return PerformanceOption.WORLDGEN_PARALLEL.enabled();
+    }
+
+    public static int worldgenThreads() {
+        int configured = PerformanceOption.WORLDGEN_THREADS.intValue();
+        return configured == 0 ? Math.max(2, Runtime.getRuntime().availableProcessors() / 2) : configured;
+    }
+
+    // A mixin's static fields can be initialized before Fabric calls the mod entry point.
+    public static synchronized void ensureGlobalTemplate() {
+        if (globalTemplate == null) {
+            loadGlobalTemplate(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
         }
     }
 
+    public static int worldgenMaxBatches(int automatic) {
+        String value = globalOverride("farlands.worldgen.maxBatches", "worldgen_max_batches", "0");
+        try {
+            int configured = Integer.parseInt(value);
+            if (configured >= 0) {
+                return configured == 0 ? automatic : configured;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report both invalid numbers and negative values through the config policy.
+        }
+        policyViolation("worldgen_max_batches must be a nonnegative integer (0 = automatic)");
+        return automatic;
+    }
+
+    public static synchronized void loadGlobalTemplate(Path configDir) {
+        Path file = configDir.resolve("farlands-g1.properties");
+        Properties p = globalDefaults();
+        boolean existing = Files.exists(file);
+        try {
+            Files.createDirectories(configDir);
+            if (existing) {
+                Properties loaded = new Properties();
+                try (InputStream in = Files.newInputStream(file)) {
+                    loaded.load(in);
+                }
+                for (String key : p.stringPropertyNames()) {
+                    String value = loaded.getProperty(key);
+                    if (value != null) p.setProperty(key, value);
+                }
+                for (String key : WORLD_KEYS) {
+                    if (loaded.containsKey(key)) {
+                        System.out.println("[FarLands-G1] ignoring world-only key '" + key
+                            + "' in global template (set it per world)");
+                    }
+                }
+            }
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            throw configViolation("cannot read global template " + file + ": " + e);
+        }
+        Properties startup = new Properties();
+        for (PerformanceOption option : PerformanceOption.values()) {
+            String value = option.effectiveValue(p);
+            option.validate(value);
+            startup.setProperty(option.key(), value.trim());
+        }
+        performanceAtStartup = startup;
+        globalFile = file;
+        if (!existing) saveGlobalTemplate(p);
+        globalTemplate = p;
+        System.out.println("[FarLands-G1] global template loaded: " + file);
+    }
+
     public static Properties globalTemplate() {
-        return globalTemplate;
+        ensureGlobalTemplate();
+        Properties copy = new Properties();
+        copy.putAll(globalTemplate);
+        return copy;
     }
 
     public static Properties draft() {
@@ -434,7 +778,18 @@ public final class FarConfig {
             sb.append("testgen_stop=").append(p.getProperty("testgen_stop", "false")).append('\n');
             sb.append("testgen_settle=").append(p.getProperty("testgen_settle", "200")).append('\n');
             sb.append("testgen_spawn=").append(p.getProperty("testgen_spawn", "false")).append('\n');
+            sb.append("worldgen_max_batches=").append(p.getProperty("worldgen_max_batches", "0")).append('\n');
+            sb.append("\n# ---- performance (restart Minecraft or the dedicated server after editing) ----\n");
+            sb.append("# worldgen_threads: 0 = automatic, or 1..64\n");
+            sb.append("# load_columns / load_budget_ms: 0 disables window prefetch\n");
+            sb.append("# ten_stack: experimental, not accepted\n");
+            for (PerformanceOption option : PerformanceOption.values()) {
+                sb.append(option.key()).append('=').append(p.getProperty(option.key(), option.defaultValue())).append('\n');
+            }
             Files.writeString(f, sb.toString());
+            Properties saved = new Properties();
+            saved.putAll(p);
+            globalTemplate = saved;
         } catch (Exception e) {
             System.out.println("[FarLands-G1] global template write FAILED: " + e);
         }
@@ -458,10 +813,14 @@ public final class FarConfig {
     }
 
     private static void policyViolation(String message) {
+        throw configViolation(message);
+    }
+
+    private static ConfigException configViolation(String message) {
         System.out.println("[FarLands-G1] POLICY VIOLATION: " + message);
         System.out.println("[FarLands-G1] configuration rejected; world load aborted.");
         System.out.flush();
-        throw new ConfigException("FarLands-G1 policy violation: " + message);
+        return new ConfigException("FarLands-G1 policy violation: " + message);
     }
 
     public static void log(int level, String message) {
@@ -488,11 +847,15 @@ public final class FarConfig {
             sb.append('\n');
             sb.append("# ---- mode: vanilla | native | aligned ----\n");
             sb.append("mode=").append(mode).append('\n');
+            sb.append(NOISE).append('=').append(configuredNoise).append('\n');
+            sb.append(TERRAIN_MODE).append('=').append(configuredTerrainMode).append('\n');
+            sb.append(TERRAIN_CACHE_KEYS).append('=').append(configuredCacheKeys).append('\n');
             sb.append('\n');
             sb.append("# ---- performance: max fluid ticks per game tick ----\n");
             sb.append("fluid_tick_limit=").append(fluidTickLimit).append('\n');
             sb.append("# auto-save far chunk sidecars when they reach FULL\n");
             sb.append("wide_chunk_save=").append(wideChunkSave).append('\n');
+            appendGenerationOptions(sb, configuredWorld);
             Files.writeString(f, sb.toString());
         } catch (Exception e) {
             System.out.println("[FarLands-G1] config write FAILED: " + e);
@@ -521,6 +884,14 @@ public final class FarConfig {
 
     public static String testgen() {
         return testgen;
+    }
+
+    public static ResourceKey<Level> testgenDimension() {
+        return switch (System.getProperty("farlands.testgen.dim", "overworld")) {
+            case "the_end", "end", "ender" -> Level.END;
+            case "the_nether", "nether" -> Level.NETHER;
+            default -> Level.OVERWORLD;
+        };
     }
 
     public static boolean testgenStop() {

@@ -16,7 +16,7 @@ import net.minecraft.core.SectionPos;
 public final class FarSectionKeys {
 
     /** Same limit as the patched 27-bit section packing. */
-    public static final long SECTION_LIMIT = 134_217_727L;
+    public static final long SECTION_LIMIT = 67_108_863L;
     public static final int VERTICAL_LIMIT = 512;
 
     private static final ConcurrentHashMap<Long, SectionPos> BY_KEY = new ConcurrentHashMap<>();

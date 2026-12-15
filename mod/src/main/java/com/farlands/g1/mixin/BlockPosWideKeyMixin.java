@@ -14,11 +14,8 @@ public class BlockPosWideKeyMixin {
     @Inject(method = "asLong()J", at = @At("HEAD"), cancellable = true)
     private void farlands$asLong(CallbackInfoReturnable<Long> cir) {
         BlockPos self = (BlockPos) (Object) this;
-        long lx = ((Vec3iLongAccessor) self).farlands$getLongX();
-        long ly = ((Vec3iLongAccessor) self).farlands$getLongY();
-        long lz = ((Vec3iLongAccessor) self).farlands$getLongZ();
-        if (FarBlockKeys.far(lx, ly, lz)) {
-            cir.setReturnValue(FarBlockKeys.keyFor(lx, ly, lz));
+        if (FarBlockKeys.far(self.getX(), self.getY(), self.getZ())) {
+            cir.setReturnValue(FarBlockKeys.keyFor(self.getX(), self.getY(), self.getZ()));
         }
     }
 
@@ -34,30 +31,6 @@ public class BlockPosWideKeyMixin {
         BlockPos pos = FarBlockKeys.posFor(key);
         if (pos != null) {
             cir.setReturnValue(pos);
-        }
-    }
-
-    @Inject(method = "getX(J)I", at = @At("HEAD"), cancellable = true)
-    private static void farlands$getX(long key, CallbackInfoReturnable<Integer> cir) {
-        BlockPos pos = FarBlockKeys.posFor(key);
-        if (pos != null) {
-            cir.setReturnValue(pos.getX());
-        }
-    }
-
-    @Inject(method = "getY(J)I", at = @At("HEAD"), cancellable = true)
-    private static void farlands$getY(long key, CallbackInfoReturnable<Integer> cir) {
-        BlockPos pos = FarBlockKeys.posFor(key);
-        if (pos != null) {
-            cir.setReturnValue(pos.getY());
-        }
-    }
-
-    @Inject(method = "getZ(J)I", at = @At("HEAD"), cancellable = true)
-    private static void farlands$getZ(long key, CallbackInfoReturnable<Integer> cir) {
-        BlockPos pos = FarBlockKeys.posFor(key);
-        if (pos != null) {
-            cir.setReturnValue(pos.getZ());
         }
     }
 }

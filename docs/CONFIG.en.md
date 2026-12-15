@@ -1,4 +1,4 @@
-﻿# FarLands G1 Configuration Guide
+# FarLands G1 Configuration Guide
 
 > Version: see repo-root `VERSION` (the single authority)
 > Style: Strict Respect Style. The single configuration reference: global
@@ -8,7 +8,7 @@
 > [USAGE.en.md](USAGE.en.md).
 >
 > **Current stage**: the epoch architecture (local domain / real origin /
-> archive relocation) is fully retired. Configuration has only seven keys;
+> archive relocation) is fully retired.
 > **any retired epoch key in a world file -> `POLICY VIOLATION` -> the world
 > load is aborted** (fail-fast, never silently ignored). Old worlds are not
 > migrated.
@@ -43,19 +43,10 @@ no screen and uses the global template directly.
 
 ### 0.2 Create-world tabs
 
-The create-world screen has three FarLands tabs (injected via a
-CreateWorldScreen mixin):
-
-| Tab | Fields |
-|---|---|
-| **FarLands** | `debug`, `fluid_tick_limit`; plus the **"Save as global default"** button |
-| **Terrain** | `mode` |
-| **Test** | `testgen`, `testgen_stop`, `testgen_settle`, `testspawn` |
-
-**Execute**: on world creation these values are written to
-`<world>\farlands.properties` **before terrain generation**. If the tabs were
-never touched, the world file is seeded from the global template at **world
-load**.
+The FarLands tab on the create-world screen offers `mode`, `noise`,
+`fluid_tick_limit`, `wide_chunk_save` and the fluid, structure and mob generation
+options. Choices are written to
+`<world>\farlands.properties` before terrain generation.
 
 ### 0.3 World file
 
@@ -117,14 +108,61 @@ it).
 
 ## 1. Per-key reference
 
+### World generation options
+
+| World key | Default | Effect |
+|---|---|---|
+| `exact_terrain` | `false` | Enable exact coordinates and saturated lattice sampling for distant pre118, cwg and modern noise. Available on the FarLands create-world tab. |
+| `replaceDefaultFluid` | `false` | Replace sea-level water in newly generated Overworld chunks |
+| `replaceDefaultFluidBlock` | `minecraft:air` | Target block for sea-level water |
+| `replaceUndergroundLava` | `false` | Replace lava below sea level in newly generated Overworld chunks |
+| `replaceUndergroundLavaBlock` | `minecraft:air` | Target block for underground lava |
+| `disabledStructureSpawn` | `false` | Stop creating new vanilla structure starts |
+| `disabledEntitySpawn` | `false` | Disable chunk-generation animals, regular natural spawning and world-ticked custom spawners |
+
+`exact_terrain` accepts `true` or `false`. In `pre118`, `post118`, `mc263`, its debug mode and `cwg`, the precise path applies when the absolute value of any scaled sample axis strictly exceeds 2^36. Pre118 checks X/Z per octave, retains int32 lattice saturation and wraparound, and uses one scale per chunk to bring extreme densities into range for double interpolation. The default horizontal scale for modern blended noise is 171.103. Modern sampling preserves the mode's folding and int32 lattice saturation and caps very large magnitudes at the float graph boundary while preserving their signs. CWG checks all three axes at the top octave of each of its four noise families (first triggering block coordinate about 401,626,370 on X/Z and 803,252,740 on Y). It keeps the same gradient table, hash, octave order and int32 saturation, and evaluates the complete density chain exactly before narrowing to float.
+
+In each column, sea-level water is the continuous run of water blocks going down from absolute Y = sea level minus one. Underground lava is any lava block below the Overworld sea level. Waterlogged blocks and frozen surfaces are preserved. The pass places the target's default block state after aquifers, surface rules, carving and the chunk's own features, before lighting initialization. CWG currently fills noise cavities with air, so dry chunks have zero replacements. Loading already generated chunks preserves their blocks.
+
+The structure switch uses vanilla structure-start semantics. The pre118 Overworld already skips vanilla structure starts and continues to place legacy feature dungeons. The mob switch also suppresses legacy pre118 animal placement. Existing entities, players, commands, block spawners and breeding use their existing paths.
+
+These are world keys in `<world>/farlands.properties`. Missing keys in old worlds use the defaults shown above. Block IDs must exist in the block registry, including while the corresponding switch is off. Use `-Dfarlands.<key>=<value>` for a temporary override.
+
+### `terrain.mode`
+
+Defaults to `vanilla`, which runs the vanilla interpolated density chain and
+feeds absolute X/Z to the terrain samplers in a shifted frame. At extreme
+distances, converting to double can collapse neighboring sampling coordinates.
+The existing `mode` setting still controls Far Lands folding independently.
+Update the companion fork alongside the mod. Build it from a clean game JAR
+with the matching patcher.
+
+Set `terrain.mode=vanilla` in the world's `farlands.properties`, or override it
+with `-Dfarlands.terrain.mode=vanilla`. The reserved value `cwg` rejects world
+loading and logs an `UnsupportedOperationException`. The client shows an
+error message, and dedicated startup exits before starting the world.
+
+### `terrain.cacheKeys`
+
+Set `terrain.cacheKeys=vanilla` or `terrain.cacheKeys=wide` in the world's
+`farlands.properties`. The JVM option `-Dfarlands.terrain.cacheKeys=wide`
+takes precedence over the world file. An invalid value rejects world loading.
+
+- `vanilla` is the default. Generation caches use vanilla's absolute-coordinate
+  encoding, including 26/12/26-bit truncation for block positions and the
+  respective vanilla encodings for sections and surface samples.
+- `wide` retains full position identity in generation caches. Far aquifers
+  sample their actual centers, which can change the generated terrain. Cache
+  semantics at a given absolute position are independent of the local frame.
+
 ### 1.1 `mode` (three-state switch)
 
 | Item | Value |
 |---|---|
-| Meaning | Terrain-generator behavior state (the three-state switch; see `docs/THREE-STATES.md`) |
+| Meaning | Terrain-generator behavior state (the three-state switch) |
 | Type | `vanilla` / `native` / `aligned` |
 | Default | `aligned` |
-| Verification | Invalid value -> ConfigException: **implemented**; A/B/C equivalence: **historically headless-reviewed** (see `THREE-STATES.md`) |
+| Verification | Invalid value -> ConfigException: **implemented**; A/B/C equivalence: **historically headless-reviewed** (see `STATUS.md`) |
 
 | Value | Behavior | For |
 |---|---|---|
@@ -140,16 +178,30 @@ override globally with `-Dfarlands.mode=<value>`.
 domain; `aligned` follows the wide-identity direction, not the old "local
 domain + origin" path. `mode` only switches the **terrain generator**.
 
-**Relation to the real flags**: `native` is equivalent to 26.3's `-DMC_DEBUG_ENABLED
+**Relation to the real flags**: with the default fold, `native` corresponds to 26.3's `-DMC_DEBUG_ENABLED
 -DMC_DEBUG_ENABLE_FARLANDS -DMC_DEBUG_DISABLE_LIQUID_SPREADING
--DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; the full flag names in
-`THREE-STATES.md` are authoritative).
+-DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; only `noise=mc263_debug`
+requires the official flags; see `STATUS.md`).
 
-**Mixing (fail-fast)**: if the JVM carries the official flags (`MC_DEBUG_ENABLED` +
-`MC_DEBUG_ENABLE_FARLANDS`) and a world's `mode!=native`, entering that world triggers
-**`POLICY VIOLATION` -> world-load abort** (no silent override; keeps attribution clean).
-Fix: remove the JVM flags, or set the world to `mode=native`; `mode=native` + flags
-together is consistent and allowed.
+With the official Far Lands flags enabled, select `noise=mc263_debug` or use
+`mode=native` with the mc263 fold. Other combinations trigger `POLICY VIOLATION`.
+
+#### World noise mode
+
+Select Noise on the FarLands tab when creating a world, or edit the save's `farlands.properties`. Existing saves without the key use `mc263`. Reopen the world to apply the setting to newly generated chunks.
+
+Selecting `pre118` during creation writes `noise=pre118` to the save's `farlands.properties`. Saves that already contain this setting can be opened directly.
+
+| `noise` | Folding and sampling |
+| --- | --- |
+| `mc263` | Default 26.3 path. |
+| `post118` | Selects `mc262` for folding and sampling. Sampling converts the exact absolute block coordinate once to the nearest double, with ties rounded to even. |
+| `mc263_debug` | Official 26.3 debug path. Launch with both `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`. |
+| `cwg` | CubicWorldGen double terrain density in the Overworld, with 4/8/4 interpolation and air-only aquifers. Biomes, surface rules, carvers and features use the 26.3 generator. |
+| `pre118` | Uses the 1.12.2 default Overworld pipeline with horizontal octave wrapping disabled. Applies to noise-based Overworld generation. After terrain and carvers, it replays water lakes, lava lakes, dungeons, biome-specific pre-decoration, standard mineral deposits, underwater sand, clay and gravel patches, trees, huge mushrooms, flowers, grasses, dead bushes, lily pads, small mushrooms, sugar cane, pumpkins, cacti, water and lava springs, and biome-specific post-decoration using absolute chunk coordinates. Post-decoration includes mountain emeralds and infested stone, jungle melons and vine coordinate draws, desert wells, and desert and swamp fossils. Passive mobs then spawn from legacy biome lists. Ice and snow follow per-column precipitation height, temperature, and block light. Legacy biome IDs map to current biomes on the four-block storage grid. The [status ledger](STATUS.md) records the comparison conditions and remaining structure work. |
+| `cwg` | Unimplemented. World creation and loading reject this value. |
+
+`-Dfarlands.noise=<value>` overrides the world selection. The diagnostic properties `-Dfarlands.noise.fold=mc263|mc262` and `-Dfarlands.noise.sampling=mc263|mc262` override their respective backends. The mc262 sampler requires mc262 folding. When folded inputs exceed the int lattice, compatible sampling uses the 26.2 saturating floor and double interpolation, with density capped at a magnitude of 2^120 before entering the float graph. The official debug flags are incompatible with mc262 folding.
 
 ---
 
@@ -235,6 +287,25 @@ world load aborted**. The `testgen` **format** is currently **not validated at
 load**: a bad format fails at the testgen stage and prints `gen FAILED` (the JVM
 is not aborted); non-boolean `testgen_stop` / `testspawn` text parses as `false`
 via `Boolean.parseBoolean` (no abort).
+
+### 1.5 Global performance settings (title screen -> Global settings -> Performance)
+
+Stored in the global template and **effective after a restart**; an invalid value
+triggers `POLICY VIOLATION` at startup. Override temporarily with
+`-Dfarlands.<key>=<value>` (legacy keys such as `-Dfarlands.worldgen.parallel`
+still work).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `worldgen_parallel` | `false` | Parallel world generation (experimental) |
+| `worldgen_threads` | `0` | Generation threads; 0 = auto (cores/2, at least 2); manual 1-64 |
+| `worldgen_max_tasks_per_tick` | `2000` | Generation tasks per tick |
+| `load_columns` | `96` | Moving-origin prefetch column budget |
+| `load_budget_ms` | `12` | Prefetch time budget per tick (ms) |
+| `section_precompile` | `true` | Section precompile |
+| `ten_stack` | `false` | Six experimental optimizations; **not accepted**, marked red in the UI |
+
+The screen offers Conservative / Default / Aggressive presets; the defaults match this table.
 
 ---
 
@@ -323,6 +394,13 @@ Rules:
 - Retired epoch JVM keys are no longer read (setting them has no effect); a
   world file containing an old key aborts the load (section 0.6).
 
+### Unlock mode (`-Dfarlands.unlock=true`)
+
+- This is the only JVM flag; it is off by default, and all paths are unchanged when absent.
+- When enabled: the client `Options` render/simulation distance maxima are raised from 32/16 to **96** (so the sliders reach 96); `ChunkMap.setServerViewDistance`'s [2, 32] clamp is raised to 96; new worlds without a `fluid_tick_limit` key default to **0 (unlimited)**.
+- Use at your own risk: 96/96 is about 37,000 chunk columns; extrapolating from the 20 setting that is roughly 16–32 GB of heap and about 22x the random ticks, so OOM or long stalls are possible. Lifting the vertex cap only works with Vulkan (under OGL the raised Java constant in `BufferBuilderGrowMixin` does not bypass the driver).
+- Logs: client `[FarLands] unlock-v1 distance option max 32 -> 96`, `[FarLands] unlock-v1 loaded options renderDistance=... simulationDistance=...`, `UNLOCK ENABLED`; server `[FarLands] unlock-v1 fluid_tick_limit=...`, `[FarLands] unlock-v1 server view distance clamp 32 -> 96`.
+
 ---
 
 ## 4. Error handling
@@ -363,10 +441,9 @@ A: There is no "auto relocation while walking" any more - relocation was
 retired with the epoch. You walk exactly as far as the coordinates allow.
 
 **Q: I want to visit the far domain to see the phenomena.**
-A: This build has no teleport command (`/realtp` was removed together with
-archive relocation); players cannot go beyond the int range. Wide-coordinate
-teleport belongs to the later P2 / wide-identity work; until it lands, this
-guide and `USAGE.md` are authoritative.
+A: Use `/tp <x> <y> <z>` (wide coordinates are supported; the origin frame moves
+when the target leaves the local window) or `/farlands wide load|read|unload <x> <z>`.
+`/realtp` was removed together with archive relocation.
 
 **Q: My machine stutters.**
 A: P3 + lower render distance. Phenomenon zones stay heavy (R6).
@@ -381,15 +458,8 @@ as a red line** (R3).
 
 ### 6.1 Tabs
 
-The create-world screen has three FarLands tabs; the choices are written to the
-world file before generation.
-
-- **FarLands**: `debug`, `fluid_tick_limit`
-- **Terrain**: `mode`
-- **Test**: `testgen`, `testgen_stop`, `testgen_settle`, `testspawn`
-
-**"Save as global default"** writes the current tab values back to the global
-template.
+The FarLands tab writes to the world file before generation. The title screen's
+global settings manage `debug`, F3 display, the test harness and performance settings.
 
 **Screen behavior**:
 
@@ -401,7 +471,7 @@ template.
 
 - Path: `config\farlands-g1.properties` (Fabric config dir)
 - Auto-created at mod init (before any world), with documented defaults
-- New worlds (with or without the screen) inherit it
+- New worlds (with or without the screen) inherit it; performance keys (section 1.5) are machine-level and take effect after a restart
 - A dedicated server has no screen and uses the global template directly
 
 ### 6.3 Changing an existing world

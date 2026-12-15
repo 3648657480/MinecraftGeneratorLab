@@ -11,22 +11,7 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.Set;
 
-/**
- * P2: feed the real (per-chunk origin) coordinate into 26.3's compiled noise
- * samplers.
- *
- * <p>26.3 computes sample coordinates as {@code int block coord -> i2d -> *scale}
- * ({@code NoiseFunction$Sampler.sampleValue}) and iterates
- * {@code DensityVolume.blockX/blockZ(int)} inside {@code PerlinNoise.addToVolume}
- * (the bulk fill path), with no real-coordinate injection point. This patch
- * replaces those int-to-double conversions with
- * {@code FarProjection.samplerX/samplerZ(int):double}, which add the current
- * chunk's real origin when one is published (P2), and are the identity
- * otherwise - so normal generation stays bit-identical.</p>
- *
- * <p>Opt-in: registered only with {@code -Dfarlands.sample_wide=true}. Fault
- * tolerance: targets without matching sites are left untouched.</p>
- */
+/** Feeds absolute coordinates into 26.3 point and volume samplers. */
 public final class WideSamplerPatch implements ClassPatch {
 
     private static final String HELPER = "com/farlands/g1/util/FarProjection";
@@ -36,10 +21,13 @@ public final class WideSamplerPatch implements ClassPatch {
     private static final String VOLUME =
         "net/minecraft/world/level/levelgen/densityfunction/DensityVolume";
 
+    private static final String BASIC_SAMPLER =
+        "net/minecraft/world/level/levelgen/densityfunction/generator/NoiseFunction$Sampler";
     private static final Set<String> TARGETS = Set.of(
-        "net/minecraft/world/level/levelgen/densityfunction/generator/NoiseFunction$Sampler",
+        BASIC_SAMPLER,
         "net/minecraft/world/level/levelgen/densityfunction/generator/NoiseFunction$ShiftedXzSampler",
         "net/minecraft/world/level/levelgen/densityfunction/generator/NoiseFunction$ShiftedXyzSampler",
+        "net/minecraft/world/level/levelgen/synth/Noise",
         "net/minecraft/world/level/levelgen/synth/PerlinNoise",
         "net/minecraft/world/level/levelgen/synth/SimplexNoise",
         "net/minecraft/world/level/levelgen/synth/NoiseStack",
@@ -68,32 +56,31 @@ public final class WideSamplerPatch implements ClassPatch {
         return cw.toByteArray();
     }
 
-    /**
-     * {@code sampleValue(SamplerContext;III)F}: the {@code ILOAD x/z; I2D} pairs
-     * (slots 2 = x, 4 = z; slot 3 = y is left as-is) become unwrap calls.
-     */
+    /** Projects horizontal int arguments before a point sampler scales them. */
     private static boolean rewriteSampleValue(MethodNode m) {
         if (!"sampleValue".equals(m.name) || !SAMPLE_VALUE_DESC.equals(m.desc)) {
             return false;
         }
         boolean changed = false;
-        int lastLoad = -1;
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-            if (insn.getOpcode() == Opcodes.ILOAD) {
-                lastLoad = ((VarInsnNode) insn).var;
+        for (AbstractInsnNode insn : m.instructions.toArray()) {
+            if (insn.getOpcode() != Opcodes.I2D || !(insn.getPrevious() instanceof VarInsnNode load)
+                    || load.getOpcode() != Opcodes.ILOAD) {
                 continue;
             }
-            if (insn.getOpcode() == Opcodes.I2D && (lastLoad == 2 || lastLoad == 4)) {
-                m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER,
-                    lastLoad == 2 ? "samplerX" : "samplerZ", "(I)D", false));
+            String unwrap = switch (load.var) {
+                case 2 -> "samplerX";
+                case 4 -> "samplerZ";
+                default -> null;
+            };
+            if (unwrap != null) {
+                m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, unwrap, "(I)D", false));
                 changed = true;
             }
-            lastLoad = -1;
         }
         return changed;
     }
 
-    /** {@code DensityVolume.blockX/blockZ(I)I} followed by {@code I2D} -> unwrap calls. */
+    /** Replace volume-coordinate conversions, including the permuted horizontal axis in ShiftB. */
     private static boolean rewriteVolumeSites(MethodNode m) {
         boolean changed = false;
         for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
@@ -103,6 +90,7 @@ public final class WideSamplerPatch implements ClassPatch {
             }
             String unwrap = switch (mi.name) {
                 case "blockX" -> "samplerX";
+                case "blockY" -> "samplerY";
                 case "blockZ" -> "samplerZ";
                 default -> null;
             };
@@ -123,6 +111,6 @@ public final class WideSamplerPatch implements ClassPatch {
 
     @Override
     public String describe(String internalName) {
-        return "WideSamplerPatch (P2 per-chunk-origin samplers)";
+        return "WideSamplerPatch (P2 point and volume samplers)";
     }
 }

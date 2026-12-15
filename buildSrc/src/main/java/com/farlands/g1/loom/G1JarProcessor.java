@@ -89,12 +89,13 @@ public class G1JarProcessor implements MinecraftJarProcessor<G1JarProcessor.Spec
 
     @Override
     public Spec buildSpec(SpecContext context) {
+        boolean wide = Boolean.getBoolean("farlands.wide");
         return new Spec(
-            Boolean.getBoolean("farlands.wide"),
+            wide,
             Boolean.getBoolean("farlands.continuity"),
             FarLandsPatcher.unlockEnabled(),
             FarLandsPatcher.flag("farlands.wide2560", false),
-            FarLandsPatcher.flag("farlands.sample_wide", false),
+            FarLandsPatcher.flag("farlands.sample_wide", wide),
             FarLandsPatcher.flag("farlands.client_patches", false),
             FarLandsPatcher.PATCH_REVISION);
     }

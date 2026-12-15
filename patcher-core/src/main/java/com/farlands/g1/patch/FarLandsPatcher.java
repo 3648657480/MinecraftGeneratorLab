@@ -41,7 +41,7 @@ public final class FarLandsPatcher {
      * to the patch set (not just the wide/continuity/epoch/unlock flags) must
      * bump it, otherwise dev runs silently reuse a stale patched jar.
      */
-    public static final int PATCH_REVISION = 17;
+    public static final int PATCH_REVISION = 22;
 
     private final List<ClassPatch> patches = new ArrayList<>();
     /** Skip tally (patch -> classes whose patch threw) for version-port mismatch reports. */
@@ -55,12 +55,13 @@ public final class FarLandsPatcher {
     }
 
     public static FarLandsPatcher createDefault() {
+        boolean wide = Boolean.getBoolean("farlands.wide");
         return createDefault(
-            Boolean.getBoolean("farlands.wide"),
+            wide,
             Boolean.getBoolean("farlands.continuity"),
             unlockEnabled(),
             flag("farlands.wide2560", false),
-            flag("farlands.sample_wide", false));
+            flag("farlands.sample_wide", wide));
     }
 
     /**
@@ -85,14 +86,14 @@ public final class FarLandsPatcher {
     /** Explicit-flag variant: lets build tooling key its cache on the flags. */
     public static FarLandsPatcher createDefault(boolean wide, boolean continuity, boolean unlock) {
         return createDefault(wide, continuity, unlock, flag("farlands.wide2560", false),
-            flag("farlands.sample_wide", false));
+            flag("farlands.sample_wide", wide));
     }
 
     /** Explicit variant that includes the 2560-bit identity gate (P3). */
     public static FarLandsPatcher createDefault(boolean wide, boolean continuity, boolean unlock,
             boolean wide2560) {
         return createDefault(wide, continuity, unlock, wide2560,
-            flag("farlands.sample_wide", false));
+            flag("farlands.sample_wide", wide));
     }
 
     /** Explicit variant including the P2 per-chunk-origin sampler gate. */
@@ -113,9 +114,8 @@ public final class FarLandsPatcher {
         if (wide2560 && !wide) {
             throw new IllegalArgumentException("farlands.wide2560 依赖 farlands.wide（B 线容器宽化）");
         }
-        // P2: per-chunk-origin real coordinates in the compiled samplers. Opt-in
-        // (default off); identity when no origin is published, so normal worlds
-        // stay bit-identical.
+        // The moving-origin terrain worker publishes absolute coordinates here.
+        // Samplers in a zero frame still see the original local coordinates.
         if (sampleWide && !wide) {
             throw new IllegalArgumentException("farlands.sample_wide 依赖 farlands.wide（B 线容器宽化）");
         }
@@ -137,7 +137,6 @@ public final class FarLandsPatcher {
             p.register(new WorldBoundsPatch());
             p.register(new BlockPosCodecPatch());
             p.register(new FarStructureSkipPatch());
-            p.register(new LongCoordLookupPatch());
             p.register(new HorizontalLimitPatch());
             if (wide2560) {
                 // Identity layer runs AFTER the container widening: ChunkPosPatch
@@ -153,6 +152,7 @@ public final class FarLandsPatcher {
         if (sampleWide) {
             p.register(new WideSamplerPatch());
         }
+        p.register(new GradientNoiseFoldPatch());
         p.register(new GsuPatch());
         if (!flag("farlands.no_aabb", false)) {
             p.register(new AabbClipPatch());

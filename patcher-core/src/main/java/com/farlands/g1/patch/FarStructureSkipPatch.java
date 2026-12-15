@@ -26,7 +26,7 @@ import org.objectweb.asm.tree.VarInsnNode;
 public final class FarStructureSkipPatch implements ClassPatch {
 
     private static final String TARGET = "net/minecraft/world/level/chunk/ChunkGenerator";
-    private static final int LIMIT = 67_108_863; // sections beyond this use 27-bit-era layout
+    private static final int LIMIT = 67_108_863;
 
     @Override
     public boolean matches(String internalName) {

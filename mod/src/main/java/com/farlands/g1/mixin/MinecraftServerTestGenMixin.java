@@ -1,10 +1,20 @@
 package com.farlands.g1.mixin;
 
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkResult;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.progress.LevelLoadListener;
+import net.minecraft.util.thread.BlockableEventLoop;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.level.storage.ServerLevelData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,14 +22,26 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.farlands.g1.util.FarConfig;
+import com.farlands.g1.util.FarProjection;
+import com.farlands.g1.util.GenerationCoordinateProbe;
+import com.farlands.g1.window.FrameCoordinates;
 
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
  * Headless test hook: when the {@code farlands.testgen} system property is
  * set (format {@code chunkX,chunkZ}), forces a FULL generation of that
- * chunk once the server ticks and prints the result. Lets the E line
- * iterate on the generation domain without a client or a player.
+ * chunk once the server ticks and prints the result. A positive
+ * {@code farlands.testgen.grid} instead times a centered square of FULL requests.
  */
 @Mixin(MinecraftServer.class)
 public abstract class MinecraftServerTestGenMixin {
@@ -31,6 +53,21 @@ public abstract class MinecraftServerTestGenMixin {
     private static net.minecraft.core.BlockPos farlands$pendingNeighborPos;
     @Unique
     private static int farlands$pendingNeighborTicks;
+
+    @Inject(method = "setInitialSpawn", at = @At("HEAD"), cancellable = true)
+    private static void farlands$isolateFrameBenchmark(ServerLevel level, ServerLevelData data,
+            boolean bonusChest, boolean debugWorld, LevelLoadListener listener, CallbackInfo callback) {
+        if (!Boolean.getBoolean("farlands.testgen.isolated")
+                || !level.getServer().isDedicatedServer()
+                || FarConfig.testgen() == null
+                || System.getProperty("farlands.testgen.origin") == null
+                || Integer.getInteger("farlands.testgen.grid", 0) != 1) {
+            return;
+        }
+        data.setSpawn(LevelData.RespawnData.of(level.dimension(), BlockPos.ZERO.above(80), 0.0F, 0.0F));
+        System.out.println("[Bench] isolated frame test: initial spawn search skipped");
+        callback.cancel();
+    }
 
     @Inject(method = "tickServer", at = @At("HEAD"))
     private void farlands$testgen(BooleanSupplier hasTime, CallbackInfo ci) {
@@ -153,18 +190,33 @@ public abstract class MinecraftServerTestGenMixin {
 
     @Unique
     private static ServerLevel farlands$testLevel(MinecraftServer self) {
-        String dim = System.getProperty("farlands.testgen.dim", "overworld");
-        return switch (dim) {
-            case "the_end", "end", "ender" -> self.getLevel(net.minecraft.world.level.Level.END);
-            case "the_nether", "nether" -> self.getLevel(net.minecraft.world.level.Level.NETHER);
-            default -> self.overworld();
-        };
+        return self.getLevel(FarConfig.testgenDimension());
     }
 
     @Unique
     private static void runTestGen(MinecraftServer self) {
         String spec = FarConfig.testgen();
         if (spec == null || spec.isEmpty()) return;
+        if (Integer.getInteger("farlands.testgen.scan", 0) == 1) {
+            farlands$runScan(self, farlands$testLevel(self), spec);
+            return;
+        }
+        String seam = System.getProperty("farlands.testgen.seam");
+        if (seam != null) {
+            farlands$runSeam(self, farlands$testLevel(self), spec, Integer.parseInt(seam));
+            return;
+        }
+        int grid = Integer.getInteger("farlands.testgen.grid", 0);
+        if (grid > 0) {
+            try {
+                farlands$runBenchmark(self, farlands$testLevel(self), spec, grid);
+            } catch (RuntimeException e) {
+                System.out.println("[Bench] FAILED: " + e);
+                e.printStackTrace(System.out);
+                System.out.flush();
+            }
+            return;
+        }
         // P3/S4: 2560-bit section-key round-trip at 2^53 / 2^88 / 2^1016.
         // Opt-in via -Dfarlands.testgen.sectionkey=1; needs the farlands.wide2560 patch set.
         String sectionKeyProbe = System.getProperty("farlands.testgen.sectionkey");
@@ -1031,6 +1083,513 @@ public abstract class MinecraftServerTestGenMixin {
         }
     }
 
+    private record ScanSample(BigInteger x, BigInteger z, int minY, int maxY, double stddev, double varied) {
+        void print(String prefix) {
+            System.out.printf(Locale.ROOT, "[Scan] %schunk=(%d,%d) minY=%d maxY=%d stddev=%.6f varied=%.6f%n",
+                    prefix, x, z, minY, maxY, stddev, varied);
+            System.out.flush();
+        }
+    }
+
+    @Unique
+    private static void farlands$runScan(MinecraftServer server, ServerLevel level, String spec) {
+        String[] center = spec.split(",", -1);
+        if (center.length != 2) {
+            throw new IllegalArgumentException("Scan mode requires farlands.testgen=chunkX,chunkZ");
+        }
+        var frame = FrameCoordinates.of(level);
+        var origin = frame.sectionOrigin();
+        boolean absolute = System.getProperty("farlands.testgen.origin") != null;
+        int centerX = absolute ? frame.localChunkX(new BigInteger(center[0].trim()))
+                : Integer.parseInt(center[0].trim());
+        int centerZ = absolute ? frame.localChunkZ(new BigInteger(center[1].trim()))
+                : Integer.parseInt(center[1].trim());
+        int minX = Math.subtractExact(centerX, 8);
+        int minZ = absolute ? frame.localChunkZ(BigInteger.valueOf(-16)) : -16;
+        int maxZ = absolute ? frame.localChunkZ(BigInteger.valueOf(16)) : 16;
+        System.out.printf(Locale.ROOT,
+                "[Scan] start version=testgen-scan-v2 dimension=%s seed=%d origin=(%s,%s,%s) center=(%d,%d)%n",
+                level.dimension().identifier(), level.getSeed(),
+                origin.x(), origin.y(), origin.z(), frame.absoluteChunkX(centerX), frame.absoluteChunkZ(centerZ));
+        System.out.flush();
+
+        var source = level.getChunkSource();
+        var samples = new ArrayList<ScanSample>(9 * 33);
+        for (int dx = 0; dx <= 8; dx++) {
+            int x = minX + dx;
+            for (int dz = 0; dz <= maxZ - minZ; dz++) {
+                int z = minZ + dz;
+                var chunk = source.getChunk(x, z, ChunkStatus.FULL, true);
+                var counts = new HashMap<Integer, Integer>();
+                int minY = Integer.MAX_VALUE;
+                int maxY = Integer.MIN_VALUE;
+                double sum = 0;
+                double squares = 0;
+                for (int lx = 0; lx < 16; lx++) {
+                    for (int lz = 0; lz < 16; lz++) {
+                        int height = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz);
+                        minY = Math.min(minY, height);
+                        maxY = Math.max(maxY, height);
+                        sum += height;
+                        squares += (double) height * height;
+                        counts.merge(height, 1, Integer::sum);
+                    }
+                }
+                double mean = sum / 256;
+                double stddev = Math.sqrt(Math.max(0, squares / 256 - mean * mean));
+                double varied = 1 - Collections.max(counts.values()) / 256.0;
+                var sample = new ScanSample(frame.absoluteChunkX(x), frame.absoluteChunkZ(z),
+                        minY, maxY, stddev, varied);
+                sample.print("");
+                samples.add(sample);
+            }
+        }
+        samples.sort(Comparator.comparingDouble(ScanSample::stddev).reversed());
+        for (int rank = 0; rank < 3; rank++) {
+            samples.get(rank).print("rank=" + (rank + 1) + " ");
+        }
+        System.out.printf(Locale.ROOT, "[Scan] done chunks=%d%n", samples.size());
+        System.out.flush();
+        server.halt(false);
+    }
+
+    @Unique
+    private static String farlands$terrainFingerprint(ChunkAccess chunk) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var sink = new java.security.DigestOutputStream(java.io.OutputStream.nullOutputStream(), digest);
+            try (var data = new java.io.DataOutputStream(new java.io.BufferedOutputStream(sink))) {
+                var pos = new BlockPos.MutableBlockPos();
+                for (int y = chunk.getMinY(); y <= chunk.getMaxY(); y++) {
+                    for (int z = 0; z < 16; z++) {
+                        for (int x = 0; x < 16; x++) {
+                            data.writeInt(net.minecraft.world.level.block.Block.getId(chunk.getBlockState(pos.set(x, y, z))));
+                        }
+                    }
+                }
+                for (int y = Math.floorDiv(chunk.getMinY(), 4); y <= Math.floorDiv(chunk.getMaxY(), 4); y++) {
+                    for (int z = 0; z < 4; z++) {
+                        for (int x = 0; x < 4; x++) {
+                            data.writeUTF(chunk.getNoiseBiome(x, y, z).unwrapKey().orElseThrow().identifier().toString());
+                        }
+                    }
+                }
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        data.writeInt(chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z));
+                        data.writeInt(chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z));
+                    }
+                }
+            }
+            return hex(digest.digest());
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Cannot fingerprint terrain", e);
+        }
+    }
+
+    @Unique
+    private static void farlands$runSeam(MinecraftServer server, ServerLevel level, String spec, int radius) {
+        String[] center = spec.split(",", -1);
+        if (radius < 0 || center.length != 2) {
+            throw new IllegalArgumentException("Seam mode requires a nonnegative radius and testgen=chunkX,chunkZ");
+        }
+        var frame = FrameCoordinates.of(level);
+        var origin = frame.sectionOrigin();
+        boolean absolute = System.getProperty("farlands.testgen.origin") != null;
+        int centerX = absolute ? frame.localChunkX(new BigInteger(center[0].trim()))
+                : Integer.parseInt(center[0].trim());
+        int z = absolute ? frame.localChunkZ(new BigInteger(center[1].trim()))
+                : Integer.parseInt(center[1].trim());
+        int minX = Math.subtractExact(centerX, radius);
+        int maxX = Math.addExact(centerX, radius);
+        int width = Math.addExact(Math.multiplyExact(radius, 2), 1);
+        BigInteger absoluteZ = frame.absoluteChunkZ(z);
+        System.out.printf(Locale.ROOT,
+                "[Seam] start version=testgen-seam-v3 dimension=%s seed=%d origin=(%s,%s,%s) center=(%d,%d) radius=%d%n",
+                level.dimension().identifier(), level.getSeed(), origin.x(), origin.y(), origin.z(),
+                frame.absoluteChunkX(centerX), absoluteZ, radius);
+        System.out.flush();
+
+        long interpBefore = FarProjection.testgenInterpolationCount();
+        var source = level.getChunkSource();
+        boolean featuresOnly = Boolean.getBoolean("farlands.testgen.seam.featuresOnly");
+        if (featuresOnly || Boolean.getBoolean("farlands.testgen.seam.terrainOnly")) {
+            ChunkStatus targetStatus = featuresOnly ? ChunkStatus.FEATURES : ChunkStatus.TERRAIN;
+            if (GenerationCoordinateProbe.ENABLED && radius == 0) {
+                GenerationCoordinateProbe.request(frame.absoluteChunkX(centerX), absoluteZ);
+            }
+            System.out.println("[Terrain] start version=testgen-staged-fingerprint-v2 stage=" + targetStatus);
+            for (int index = 0; index < width; index++) {
+                int x = minX + index;
+                var chunk = source.getChunk(x, z, targetStatus, true);
+                if (chunk.getPersistedStatus() != targetStatus) {
+                    throw new IllegalStateException("Expected " + targetStatus + " at " + chunk.getPos()
+                            + ", got " + chunk.getPersistedStatus());
+                }
+                System.out.printf(Locale.ROOT, "[Terrain] chunk=(%d,%d) %s%n",
+                        frame.absoluteChunkX(x), absoluteZ, farlands$terrainFingerprint(chunk));
+            }
+            System.out.printf(Locale.ROOT, "[Terrain] done chunks=%d pathInterp=%d%n",
+                    width, FarProjection.testgenInterpolationCount() - interpBefore);
+            System.out.flush();
+            if (!Boolean.getBoolean("farlands.testgen.keep")) {
+                server.halt(false);
+            }
+            return;
+        }
+        int[][] heights = new int[width][];
+        for (int index = 0; index < width; index++) {
+            int x = minX + index;
+            var chunk = source.getChunk(x, z, ChunkStatus.FULL, true);
+            int[] surface = new int[256];
+            heights[index] = surface;
+            int minY = Integer.MAX_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            for (int lx = 0; lx < 16; lx++) {
+                for (int lz = 0; lz < 16; lz++) {
+                    int height = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz);
+                    surface[lx * 16 + lz] = height;
+                    minY = Math.min(minY, height);
+                    maxY = Math.max(maxY, height);
+                }
+            }
+            var pos = new BlockPos.MutableBlockPos();
+            int blocks = 1;
+            for (int lx = 0; lx < 16; lx += 4) {
+                for (int lz = 0; lz < 16; lz += 4) {
+                    for (int y = chunk.getMinY(); y <= chunk.getMaxY(); y += 8) {
+                        var block = chunk.getBlockState(pos.set(lx, y, lz)).getBlock();
+                        blocks = 31 * blocks + BuiltInRegistries.BLOCK.getKey(block).toString().hashCode();
+                    }
+                }
+            }
+            var biome = chunk.getNoiseBiome(2, Math.floorDiv(surface[8 * 16 + 8], 4), 2)
+                    .unwrapKey().orElseThrow().identifier();
+            System.out.printf(Locale.ROOT,
+                    "[Seam] chunk=(%d,%d) heights=%08x blocks=%08x biome=%s minY=%d maxY=%d%n",
+                    frame.absoluteChunkX(x), absoluteZ, Arrays.hashCode(surface), blocks, biome, minY, maxY);
+            System.out.flush();
+        }
+        for (int index = 1; index < width; index++) {
+            int[] left = heights[index - 1];
+            int[] right = heights[index];
+            int sum = 0;
+            int max = 0;
+            boolean mirror = true;
+            for (int lz = 0; lz < 16; lz++) {
+                int delta = Math.abs(left[15 * 16 + lz] - right[lz]);
+                sum += delta;
+                max = Math.max(max, delta);
+            }
+            for (int column = 0; column < 256; column++) {
+                int reversedX = (15 - column / 16) * 16 + column % 16;
+                mirror &= left[column] == right[reversedX];
+            }
+            BigInteger rightX = frame.absoluteChunkX(minX + index);
+            System.out.printf(Locale.ROOT,
+                    "[Seam] boundary=(%d,%d)->(%d,%d) meanAbs=%.4f maxAbs=%d sameHeightsHash=%b sameHeights=%b mirrorX=%b%n",
+                    rightX.subtract(BigInteger.ONE), absoluteZ, rightX, absoluteZ, sum / 16.0, max,
+                    Arrays.hashCode(left) == Arrays.hashCode(right), Arrays.equals(left, right), mirror);
+        }
+        System.out.printf(Locale.ROOT, "[Seam] done chunks=%d pathInterp=%d%n", width,
+                FarProjection.testgenInterpolationCount() - interpBefore);
+        System.out.flush();
+        if (!Boolean.getBoolean("farlands.testgen.keep")) {
+            server.halt(false);
+        }
+    }
+
+    @Unique
+    private static void farlands$runBenchmark(MinecraftServer server, ServerLevel level, String spec, int grid) {
+        String[] center = spec.split(",", -1);
+        if (center.length != 2) {
+            throw new IllegalArgumentException("Grid mode requires farlands.testgen=chunkX,chunkZ");
+        }
+        var frame = FrameCoordinates.of(level);
+        boolean hasBenchmarkOrigin = System.getProperty("farlands.testgen.origin") != null;
+        BigInteger requestedX = hasBenchmarkOrigin ? new BigInteger(center[0].trim()) : null;
+        BigInteger requestedZ = hasBenchmarkOrigin ? new BigInteger(center[1].trim()) : null;
+        int centerX = hasBenchmarkOrigin ? frame.localChunkX(requestedX)
+                : Integer.parseInt(center[0].trim());
+        int centerZ = hasBenchmarkOrigin ? frame.localChunkZ(requestedZ)
+                : Integer.parseInt(center[1].trim());
+        // For even widths, the extra row and column are on the negative sides.
+        int minX = Math.subtractExact(centerX, grid / 2);
+        int minZ = Math.subtractExact(centerZ, grid / 2);
+        Math.addExact(minX, grid - 1);
+        Math.addExact(minZ, grid - 1);
+        int count = Math.multiplyExact(grid, grid);
+        String inflight = System.getProperty("farlands.testgen.inflight");
+        if (inflight != null) {
+            farlands$runInflightBenchmark(server, level, grid, minX, minZ, frame.sectionOrigin().toString(),
+                    Integer.parseInt(inflight));
+            return;
+        }
+        long[] elapsed = new long[count];
+        var source = level.getChunkSource();
+        var origin = frame.sectionOrigin();
+        long seed = level.getSeed();
+        System.out.printf(Locale.ROOT,
+            "[Bench] start version=testgen-grid-v4 dimension=%s center=(%d,%d) min=(%d,%d) grid=%d%n",
+            level.dimension().identifier(), centerX, centerZ, minX, minZ, grid);
+        if (hasBenchmarkOrigin) {
+            BigInteger absoluteMinX = frame.absoluteChunkX(minX).shiftLeft(SectionPos.SECTION_BITS);
+            BigInteger absoluteMinZ = frame.absoluteChunkZ(minZ).shiftLeft(SectionPos.SECTION_BITS);
+            System.out.printf(Locale.ROOT, "[Bench] frame origin=(%s,%s,%s) absoluteMin=(%d,%d)%n",
+                    origin.x(), origin.y(), origin.z(), absoluteMinX, absoluteMinZ);
+        }
+        System.out.flush();
+
+        long interpBefore = FarProjection.testgenInterpolationCount();
+        if (GenerationCoordinateProbe.ENABLED && hasBenchmarkOrigin && grid == 1
+                && (origin.x().signum() != 0 || origin.z().signum() != 0)) {
+            GenerationCoordinateProbe.request(requestedX, requestedZ);
+        }
+        int index = 0;
+        long start = System.nanoTime();
+        if (grid == 1 && Boolean.getBoolean("farlands.testgen.isolated")) {
+            // Each feature pass can write into adjacent chunks. Complete those passes in
+            // absolute X/Z order before requesting FULL so both frames see the same writes.
+            var pyramid = ChunkPyramid.GENERATION_PYRAMID;
+            int radius = Math.max(pyramid.getStepTo(ChunkStatus.FEATURES).blockStateWriteRadius(),
+                    pyramid.getStepTo(ChunkStatus.FULL).getAccumulatedRadiusOf(ChunkStatus.FEATURES));
+            System.out.printf(Locale.ROOT, "[Bench] ordered FEATURES radius=%d%n", radius);
+            for (int x = centerX - radius; x <= centerX + radius; x++) {
+                for (int z = centerZ - radius; z <= centerZ + radius; z++) {
+                    source.getChunk(x, z, ChunkStatus.FEATURES, true);
+                }
+            }
+        }
+        for (int dx = 0; dx < grid; dx++) {
+            for (int dz = 0; dz < grid; dz++) {
+                long scheduled = System.nanoTime();
+                // This blocking call pumps the chunk executor until the FULL request is ready.
+                source.getChunk(minX + dx, minZ + dz, ChunkStatus.FULL, true);
+                elapsed[index++] = System.nanoTime() - scheduled;
+            }
+        }
+        long total = System.nanoTime() - start;
+        long pathInterp = FarProjection.testgenInterpolationCount() - interpBefore;
+        Arrays.sort(elapsed);
+        // Nearest rank: ceil(percentile * count / 100), converted to a zero-based index.
+        long p50 = elapsed[(int) ((50L * count - 1) / 100)];
+        long p95 = elapsed[(int) ((95L * count - 1) / 100)];
+        System.out.printf(Locale.ROOT,
+            "[Bench] grid=%d n=%d totalMs=%.3f p50=%.3f p95=%.3f max=%.3f chunksPerSec=%.3f origin=(%s,%s,%s) seed=%d pathInterp=%d%n",
+            grid, count, total / 1e6, p50 / 1e6, p95 / 1e6, elapsed[count - 1] / 1e6,
+            count * 1e9 / total, origin.x(), origin.y(), origin.z(), seed, pathInterp);
+        if (hasBenchmarkOrigin) {
+            var chunk = source.getChunk(centerX, centerZ, ChunkStatus.FULL, false);
+            System.out.printf(Locale.ROOT, "[Bench] center topY=%d%n",
+                    chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 0, 0));
+        }
+        System.out.flush();
+        if (!Boolean.getBoolean("farlands.testgen.keep")) {
+            server.halt(false);
+        }
+    }
+
+    @Unique
+    private static void farlands$verifyPackedBlockPos() {
+        int edge = (1 << (BlockPos.PACKED_HORIZONTAL_LENGTH - 1)) - 1;
+        for (int[] xyz : new int[][]{{0, 0, 0}, {-1, -64, 1}, {edge, 319, -edge - 1},
+                {-edge - 1, -64, edge}, {Integer.MAX_VALUE, -900, Integer.MIN_VALUE}}) {
+            long key = BlockPos.asLong(xyz[0], xyz[1], xyz[2]);
+            farlands$checkPackedBlockPos(key, xyz);
+        }
+
+        long legacyKey = Long.MIN_VALUE + 0x4040;
+        int[] legacy = {123_456_789, -678, -987_654_321};
+        try {
+            for (var field : BlockPos.class.getDeclaredFields()) {
+                if (!field.getName().endsWith("REAL_COORDS")) continue;
+                field.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                var coordinates = (java.util.Map<Long, int[]>) field.get(null);
+                if (coordinates.putIfAbsent(legacyKey, legacy) != null) {
+                    throw new IllegalStateException("Packed block position probe key already exists");
+                }
+                try {
+                    farlands$checkPackedBlockPos(legacyKey, legacy);
+                } finally {
+                    coordinates.remove(legacyKey, legacy);
+                }
+                System.out.println("[PackedBlockPos] packed-block-pos-v1 cases=6");
+                return;
+            }
+            throw new IllegalStateException("Legacy coordinate map not found");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot verify legacy packed coordinates", e);
+        }
+    }
+
+    @Unique
+    private static void farlands$checkPackedBlockPos(long key, int[] xyz) {
+        if (BlockPos.getX(key) != xyz[0] || BlockPos.getY(key) != xyz[1] || BlockPos.getZ(key) != xyz[2]) {
+            throw new IllegalStateException("Packed block position mismatch: " + Arrays.toString(xyz));
+        }
+    }
+
+    @Unique
+    private static void farlands$verifyTrackerSet(ServerLevel level) {
+        try {
+            var trackerType = Class.forName("net.minecraft.server.level.ChunkMap$TrackedEntity");
+            var constructor = trackerType.getDeclaredConstructor(net.minecraft.server.level.ChunkMap.class,
+                    net.minecraft.world.entity.Entity.class, int.class,
+                    net.minecraft.world.entity.UpdateInterval.class, boolean.class);
+            constructor.setAccessible(true);
+            var pigType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
+                    net.minecraft.resources.Identifier.withDefaultNamespace("pig"));
+            var pig = pigType.create(level,
+                    net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            Object tracker = constructor.newInstance(level.getChunkSource().chunkMap, pig, 5,
+                    net.minecraft.world.entity.UpdateInterval.periodic(3), false);
+            var field = trackerType.getDeclaredField("seenBy");
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var viewers = (java.util.Set<Object>) field.get(tracker);
+            boolean expected = Boolean.getBoolean("farlands.perf.paperTrackerSet");
+            if ((viewers instanceof it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<?>) != expected) {
+                throw new IllegalStateException("Unexpected tracker viewer set: " + viewers.getClass());
+            }
+            var first = new Object();
+            viewers.add(first);
+            for (int index = 0; index < 16; index++) {
+                viewers.add(new String("same"));
+            }
+            if (viewers.size() != 17 || !viewers.remove(first) || viewers.contains(first)) {
+                throw new IllegalStateException("Tracker viewer set lost reference identity");
+            }
+            System.out.printf(Locale.ROOT, "[TrackerSetProbe] identity-and-growth-ok paper=%s%n", expected);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot verify tracked entity viewer set", e);
+        }
+    }
+
+    @Unique
+    private static void farlands$fingerprintLightPackets(ServerLevel level, ChunkAccess[] chunks) {
+        var engine = level.getChunkSource().getLightEngine();
+        for (ChunkAccess chunk : chunks) {
+            var pos = chunk.getPos();
+            var packet = new net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData(
+                    pos, engine, null, null);
+            var buffer = io.netty.buffer.Unpooled.buffer();
+            try {
+                net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData.STREAM_CODEC.encode(buffer, packet);
+                byte[] bytes = new byte[buffer.readableBytes()];
+                buffer.readBytes(bytes);
+                var digest = java.security.MessageDigest.getInstance("SHA-256");
+                System.out.printf(Locale.ROOT, "[LightPacket] x=%d z=%d bytes=%d sha256=%s%n",
+                        pos.x(), pos.z(), bytes.length, hex(digest.digest(bytes)));
+            } catch (java.security.NoSuchAlgorithmException e) {
+                throw new IllegalStateException("Cannot fingerprint light packet", e);
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Unique
+    private static void farlands$runInflightBenchmark(MinecraftServer server, ServerLevel level,
+            int grid, int minX, int minZ, String origin, int inflight) {
+        if (Boolean.getBoolean("farlands.testgen.verifyTrackerSet")) {
+            farlands$verifyTrackerSet(level);
+        }
+        if (Boolean.getBoolean("farlands.testgen.verifyPackedBlockPos")) {
+            farlands$verifyPackedBlockPos();
+        }
+        int count = Math.multiplyExact(grid, grid);
+        if (inflight < 1 || inflight > Math.min(64, count)) {
+            throw new IllegalArgumentException("Invalid testgen in-flight limit: " + inflight);
+        }
+        var source = level.getChunkSource();
+        try {
+            // The public getChunkFuture blocks when called on the server thread.
+            // Use the same submission and event loop as vanilla without waiting per request.
+            var submit = ServerChunkCache.class.getDeclaredMethod(
+                    "getChunkFutureMainThread", int.class, int.class, ChunkStatus.class, boolean.class);
+            var executorField = ServerChunkCache.class.getDeclaredField("mainThreadProcessor");
+            submit.setAccessible(true);
+            executorField.setAccessible(true);
+            var executor = (BlockableEventLoop<?>) executorField.get(source);
+            var chunks = new ChunkAccess[count];
+            var elapsed = new long[count];
+            var completedAt = new long[count];
+            System.out.printf(Locale.ROOT,
+                    "[Inflight] start version=testgen-inflight-v1 grid=%d limit=%d origin=%s seed=%d min=(%d,%d)%n",
+                    grid, inflight, origin, level.getSeed(), minX, minZ);
+            System.out.flush();
+            long interpBefore = FarProjection.testgenInterpolationCount();
+            long start = System.nanoTime();
+            long deadline = start + TimeUnit.SECONDS.toNanos(60);
+            for (int first = 0; first < count; first += inflight) {
+                var batch = new ArrayList<CompletableFuture<ChunkResult<ChunkAccess>>>(inflight);
+                for (int index = first; index < Math.min(first + inflight, count); index++) {
+                    int sample = index;
+                    long requested = System.nanoTime();
+                    @SuppressWarnings("unchecked")
+                    var future = (CompletableFuture<ChunkResult<ChunkAccess>>) submit.invoke(source,
+                            minX + index / grid, minZ + index % grid, ChunkStatus.FULL, true);
+                    batch.add(future.whenComplete((result, failure) -> {
+                        long finished = System.nanoTime();
+                        elapsed[sample] = finished - requested;
+                        completedAt[sample] = finished - start;
+                    }));
+                }
+                var all = CompletableFuture.allOf(batch.toArray(CompletableFuture<?>[]::new));
+                executor.managedBlock(() -> all.isDone() || System.nanoTime() - deadline >= 0);
+                if (!all.isDone()) {
+                    throw new IllegalStateException("Timed out at grid index " + first);
+                }
+                for (int offset = 0; offset < batch.size(); offset++) {
+                    chunks[first + offset] = batch.get(offset).join()
+                            .orElseThrow(() -> new IllegalStateException("FULL request failed"));
+                }
+            }
+            long total = System.nanoTime() - start;
+            long interpolated = FarProjection.testgenInterpolationCount() - interpBefore;
+            Arrays.sort(elapsed);
+            int center = grid / 2 * grid + grid / 2;
+            if (Boolean.getBoolean("farlands.testgen.verifyCompletedChunkWait")) {
+                var pos = chunks[center].getPos();
+                var cached = level.getChunkSource().getChunk(pos.x(), pos.z(), ChunkStatus.FULL, true);
+                if (cached != chunks[center]) {
+                    throw new IllegalStateException("Completed chunk lookup returned a different object");
+                }
+                System.out.println("[ChunkWaitProbe] synchronous lookup matched FULL chunk");
+            }
+
+            if (Boolean.getBoolean("farlands.testgen.lightPacketFingerprints")) {
+                farlands$fingerprintLightPackets(level, chunks);
+            }
+            int fingerprint = 1;
+            boolean logFingerprints = Boolean.getBoolean("farlands.testgen.chunkFingerprints");
+            for (ChunkAccess chunk : chunks) {
+                String hash = wgHash(chunk);
+                fingerprint = 31 * fingerprint + hash.hashCode();
+                if (logFingerprints) {
+                    var pos = chunk.getPos();
+                    System.out.printf(Locale.ROOT, "[InflightChunk] x=%d z=%d %s %s%n", pos.x(), pos.z(), hash,
+                            farlands$scanBlockFingerprint(chunk));
+                }
+            }
+            System.out.printf(Locale.ROOT,
+                    "[Inflight] n=%d limit=%d totalMs=%.3f chunksPerSec=%.3f firstMs=%.3f centerMs=%.3f p95Ms=%.3f maxMs=%.3f pathInterp=%d topY=%d gridHash=%08x centerHash={%s}%n",
+                    count, inflight, total / 1e6, count * 1e9 / total,
+                    Arrays.stream(completedAt).min().orElseThrow() / 1e6, completedAt[center] / 1e6,
+                    elapsed[(int) ((95L * count - 1) / 100)] / 1e6, elapsed[count - 1] / 1e6,
+                    interpolated, chunks[center].getHeight(Heightmap.Types.WORLD_SURFACE, 0, 0),
+                    fingerprint, wgHash(chunks[center]));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot run the in-flight testgen probe", e);
+        } finally {
+            System.out.flush();
+            if (!Boolean.getBoolean("farlands.testgen.keep")) {
+                server.halt(false);
+            }
+        }
+    }
+
     /**
      * Deterministic generation-time fingerprint: WORLD_SURFACE_WG and
      * OCEAN_FLOOR_WG heightmaps (computed before features/post-processing)
@@ -1038,6 +1597,50 @@ public abstract class MinecraftServerTestGenMixin {
      * not depend on ticking, lighting or save timing, so it is a valid
      * cross-run comparison instrument.
      */
+    @Unique
+    private static String farlands$scanBlockFingerprint(ChunkAccess chunk) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var sink = new java.security.DigestOutputStream(java.io.OutputStream.nullOutputStream(), digest);
+            var surface = Heightmap.Types.WORLD_SURFACE_WG.isOpaque();
+            var floor = Heightmap.Types.OCEAN_FLOOR_WG.isOpaque();
+            int[] surfaceHeights = new int[256];
+            int[] floorHeights = new int[256];
+            Arrays.fill(surfaceHeights, chunk.getMinY() - 1);
+            Arrays.fill(floorHeights, chunk.getMinY() - 1);
+            var pos = new BlockPos.MutableBlockPos();
+            var oreBlocks = new java.util.IdentityHashMap<net.minecraft.world.level.block.Block, Boolean>();
+            int oreCount = 0;
+            long oreHash = 0xcbf29ce484222325L;
+            try (var data = new java.io.DataOutputStream(new java.io.BufferedOutputStream(sink))) {
+                for (int y = chunk.getMinY(); y <= chunk.getMaxY(); y++) {
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            var state = chunk.getBlockState(pos.set(x, y, z));
+                            int stateId = net.minecraft.world.level.block.Block.getId(state);
+                            data.writeInt(stateId);
+                            if (oreBlocks.computeIfAbsent(state.getBlock(), block -> {
+                                String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
+                                return path.endsWith("_ore") || path.equals("ancient_debris");
+                            })) {
+                                oreCount++;
+                                oreHash = (oreHash ^ ((long) y << 8 | x << 4 | z)) * 0x100000001b3L;
+                                oreHash = (oreHash ^ stateId) * 0x100000001b3L;
+                            }
+                            int index = x * 16 + z;
+                            if (surface.test(state)) surfaceHeights[index] = y;
+                            if (floor.test(state)) floorHeights[index] = y;
+                        }
+                    }
+                }
+            }
+            return String.format(Locale.ROOT, "blocks=%s rebuiltSurf=%08x rebuiltFloor=%08x oreCount=%d oreHash=%016x",
+                    hex(digest.digest()), Arrays.hashCode(surfaceHeights), Arrays.hashCode(floorHeights), oreCount, oreHash);
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Cannot fingerprint block states", e);
+        }
+    }
+
     @Unique
     private static String wgHash(ChunkAccess chunk) {
         try {

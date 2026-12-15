@@ -71,28 +71,7 @@
 - **G-W1a 已实施**：`WorldBoundsPatch` 的 `MAX_CHUNK_COORDINATE_VALUE` 67,108,863 → **134,217,727**（=2^31−1 方块 / 16）。\n- **G-W1a 实测通过（2026-11-25，真实客户端，1e8）**：地形渲染、碰撞、走动正常。\n- **G-W1b 已实施**：`BlockPos.STREAM_CODEC`/`FriendlyByteBuf.writeBlockPos/readBlockPos` 改 3×int（幽灵方块、门半截、交互错位消失）；`BlockPos.asLong/of` 远坐标合成键（光照斑纹、红石间歇失效消失）。\n- **G-W1c 已实施（2026-11-25）**：`SectionPos.asLong` 由 27+27+10 改为 **28+28+8**（覆盖 2^31−1 方块，不再需要合成键）；超远结构放置短路（`FarStructureSkipPatch`，避免 WorldGenRegion 越界卡死）；1.2e9 实测通过（渲染含低 Y、碰撞、方块、光照、红石）。\n- 已知限制：1.07e9 以外暂无结构/矿脉（结构放置未宽化）。\n- 下一步：存档退出重进一致性（sidecar/NBT 里的远坐标）、2^31−1 边界 seam、默认指纹回归。
   预期：1e8 可生成/渲染/走动；拆放方块与交互**可能仍坏**（BlockPos 打包仍是 27 位），这是 W1b 的范围。
 
-## 6. W2：跨 int（目标 2^53）
-
-**现状（2026-11-25）**：W1 已完成并实测到 2^31−1：1e8、1.2e9、2^31−648 均通过（渲染/碰撞/交互/光照/红石/重载/结构）。SectionPos 28+28+8，BlockPos 打包 27+10+27 + 远坐标合成键。
-
-**容器层已宽**：`Vec3i.x/y/z` 是 long；`ChunkPos` 是 long 记录。卡点全在 int API 与打包路径：
-1. `Vec3i/BlockPos` 构造器与 `getX()` 仍是 int；
-2. `Mth.floor(double)` 返回 int（>2^31 饱和）；
-3. `ChunkPos.isValid` / `MAX_CHUNK_COORDINATE_VALUE` 是 int；
-4. `ChunkPos.pack()` 32+32、`SectionPos.asLong` 28+28+8；
-5. 网络/存档仍是 int 或打包 long；
-6. 渲染相机相对偏移尚未做（W1 靠 int 域内相对量；跨 int 必须切相机相对 long 差值）。
-
-**闸门建议**
-- G-W2a：`Vec3i/BlockPos` 增加 long 构造/访问器，`Mth.floorLong`，编译期把生成器/关卡访问逐个切到 long；先用 `getX()==(int)longX` 兼容旧调用（默认世界逐位不变）。
-- G-W2b：`ChunkPos/SectionPos` long 键 + `isValid` long；区块加载/光照用 long 键（对象键）。
-- G-W2c：网络宽载荷（3×long 或 varint）+ 存档 region 文件名 long。
-- G-W2d：渲染相机相对（shader 里只放相对偏移）。
-- G-W2e：2^31 / 2^32 / 2^40 / 2^53 seam 与默认指纹。
-
-**2^31 边界取证（2026-11-25，jstack）**：在 2,147,484,000（> int 上限 353）传送后卡死。Server thread 阻塞在 `ServerChunkCache.getChunk`（`BlockCollisions.getChunk` → `Level.getChunkForCollisions`），等待一个永远不完成的 chunk future；Render thread 在 `emergencySave` 等 server halt → 双线程死锁。根因：`BlockPos`/`Mth.floor` 的 int 转换在 2^31 处溢出，chunk 坐标落到非法域，ticket 加不上。\n\n**风险**：int API 迁移面极大（BlockPos 引用点 1646），必须用编译错误驱动逐个改，不能半宽半窄混跑。
-
-## 7. 后续（W1b+）
+## 6. 后续（W1b+）
 
 - W1b：方块身份离开 `asLong`——`LevelGetBlockState`/`LevelChunk` 走对象键，`BlockPos.STREAM_CODEC` 改宽载荷；
 - W1c：SectionPos 键 27 位不够（2^31 方块需要 2^27 个 section），改对象键/2560b；
@@ -104,14 +83,3 @@
 1. 用 `ConstantAudit`/引用扫描列出所有 `asLong`/`pack`/`streamCodec` 消费点，产出清单；
 2. 选一条最小切片：先做 **G-W1a（区块域 int 放宽）**，用 1e8 实测渲染；
 3. 再决定方块身份是走合成键表还是改协议为宽载荷。
-
-## W2 实测记录（2026-11-27）
-
-- 机制：构建期离线类型迁移（`tools/typed/TypedJarTransform`，基于 MixinTA，已提上游 PR #1）。
-- 已迁移：`Vec3i.getX/Y/Z`、`ChunkPos.x()/z()` → long；整 jar 11383 类、**2989 个调用点**、
-  残留旧描述符调用 **0**；客户端启动成功（四次迭代）。
-- 语义边界：未迁移调用点自动插 `L2I`，因此**行为仍等价于 int 截断**；这一步证明的是
-  类型迁移机制可用，不是远域可达。
-- 下一步（未开始）：用 typed jar 作为 widesrc 编译基座，源码级迁移消费方
-  （Level/ServerChunkCache/Entity → ChunkMap/距离管理 → 碰撞/渲染），
-  以编译错误为向导，逐类消除 int 截断。

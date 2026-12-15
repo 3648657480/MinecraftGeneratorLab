@@ -1,15 +1,16 @@
 package com.farlands.g1.client.debug;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 import com.farlands.g1.util.FarConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import com.farlands.g1.mixin.Vec3iLongAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.HitResult;
 public final class FarDebugScreen264 {
 
     /** BlockPos packing limit (27-bit horizontal, see BlockPosPackingPatch). */
-    public static final long BLOCK_LIMIT = 67_108_863L;
+
 
     private FarDebugScreen264() {
     }
@@ -97,25 +98,44 @@ public final class FarDebugScreen264 {
     private static DebugGroupContents position(Minecraft mc) {
         var c = new DebugGroupContents(DebugGroups.position());
         var player = mc.player;
-        BlockPos pos = player.blockPosition();
-        Vec3iLongAccessor acc = (Vec3iLongAccessor) pos;
-        long bx = acc.farlands$getLongX();
-        long by = acc.farlands$getLongY();
-        long bz = acc.farlands$getLongZ();
-        long chunkX = Math.floorDiv(bx, 16L);
-        long chunkZ = Math.floorDiv(bz, 16L);
-        long sectionY = Math.floorDiv(by, 16L);
-        if (FarConfig.f3SplitXyz()) {
-            fact(c, "X", String.format(Locale.ROOT, "%.3f", player.getX()));
-            fact(c, "Y", String.format(Locale.ROOT, "%.3f", player.getY()));
-            fact(c, "Z", String.format(Locale.ROOT, "%.3f", player.getZ()));
-        } else {
-            fact(c, "XYZ", String.format(Locale.ROOT, "%.3f / %.3f / %.3f",
-                player.getX(), player.getY(), player.getZ()));
+        // Positions are frame-local; the debug screen shows absolute world coordinates.
+        // Absolute coordinates can exceed long range, so the math stays in BigInteger.
+        BigInteger ox = BigInteger.ZERO;
+        BigInteger oy = BigInteger.ZERO;
+        BigInteger oz = BigInteger.ZERO;
+        if (mc.level instanceof com.farlands.g1.client.ClientFrameLevel framed) {
+            var origin = framed.farlands$frame().origin();
+            ox = origin.x().multiply(BigInteger.valueOf(16L));
+            oy = origin.y().multiply(BigInteger.valueOf(16L));
+            oz = origin.z().multiply(BigInteger.valueOf(16L));
         }
-        fact(c, F3Text.t("方块", "Block"), bx + ", " + by + ", " + bz);
-        fact(c, F3Text.t("区块", "Chunk"), chunkX + ", " + chunkZ);
-        fact(c, F3Text.t("区段", "Section"), chunkX + ", " + sectionY + ", " + chunkZ);
+        BigInteger wx = ox.add(floorToBigInteger(player.getX()));
+        BigInteger wy = oy.add(floorToBigInteger(player.getY()));
+        BigInteger wz = oz.add(floorToBigInteger(player.getZ()));
+        boolean exact = fitsLong(ox) && fitsLong(oy) && fitsLong(oz);
+        if (exact) {
+            double dx = player.getX() + ox.longValueExact();
+            double dy = player.getY() + oy.longValueExact();
+            double dz = player.getZ() + oz.longValueExact();
+            if (FarConfig.f3SplitXyz()) {
+                fact(c, "X", String.format(Locale.ROOT, "%.3f", dx));
+                fact(c, "Y", String.format(Locale.ROOT, "%.3f", dy));
+                fact(c, "Z", String.format(Locale.ROOT, "%.3f", dz));
+            } else {
+                fact(c, "XYZ", String.format(Locale.ROOT, "%.3f / %.3f / %.3f", dx, dy, dz));
+            }
+        } else if (FarConfig.f3SplitXyz()) {
+            fact(c, "X", wx.toString());
+            fact(c, "Y", wy.toString());
+            fact(c, "Z", wz.toString());
+        } else {
+            fact(c, "XYZ", wx + " / " + wy + " / " + wz);
+        }
+        BigInteger sixteen = BigInteger.valueOf(16L);
+        fact(c, F3Text.t("方块", "Block"), wx + ", " + wy + ", " + wz);
+        fact(c, F3Text.t("区块", "Chunk"), wx.divide(sixteen) + ", " + wz.divide(sixteen));
+        fact(c, F3Text.t("区段", "Section"), wx.divide(sixteen) + ", " + wy.divide(sixteen) + ", " + wz.divide(sixteen));
+        fact(c, F3Text.t("帧内", "Local"), String.format(Locale.ROOT, "%.3f / %.3f / %.3f", player.getX(), player.getY(), player.getZ()));
         Direction dir = player.getDirection();
         fact(c, F3Text.t("朝向", "Facing"), dir.getName());
         fact(c, F3Text.t("偏航", "Yaw"), Math.round(player.getYRot()));
@@ -124,28 +144,23 @@ public final class FarDebugScreen264 {
         return c;
     }
 
+    private static boolean fitsLong(BigInteger value) {
+        return value.bitLength() < 63;
+    }
+
+    private static BigInteger floorToBigInteger(double value) {
+        return BigDecimal.valueOf(value).setScale(0, RoundingMode.FLOOR).toBigInteger();
+    }
+
     private static DebugGroupContents farLands(Minecraft mc) {
         var c = new DebugGroupContents(DebugGroups.farLands());
         BlockPos pos = mc.player.blockPosition();
         SectionPos section = SectionPos.of(pos);
         fact(c, F3Text.t("模式", "Mode"), FarConfig.mode());
-        fact(c, "Wide", Boolean.getBoolean("farlands.wide"));
-        fact(c, "Wide2560", Boolean.getBoolean("farlands.wide2560"));
+        fact(c, F3Text.t("原点段", "Origin"), com.farlands.g1.window.MovingOriginState.describe());
         fact(c, "BlockKey", String.format("0x%016X", pos.asLong()));
         fact(c, "SectionKey", String.format("0x%016X", section.asLong()));
 
-        long roomX = BLOCK_LIMIT - Math.abs((long) pos.getX());
-        long roomZ = BLOCK_LIMIT - Math.abs((long) pos.getZ());
-        long room = Math.min(roomX, roomZ);
-        ChatFormatting roomColor = room < 1_000_000L ? ChatFormatting.RED
-            : room < 10_000_000L ? ChatFormatting.YELLOW : ChatFormatting.GREEN;
-        fact(c, F3Text.t("上限", "Limit"), colored(String.valueOf(BLOCK_LIMIT), roomColor));
-        fact(c, F3Text.t("距上限", "To limit"), colored(String.valueOf(room), roomColor));
-        if (room < 0) {
-            fact(c, F3Text.t("警告", "Warning"),
-                colored(F3Text.t("已超出打包上限，交互/物理将失效", "Beyond packed limit: interactions break"),
-                    ChatFormatting.RED));
-        }
 
         if (FarConfig.f3ExactCoords()) {
             if (FarConfig.f3SplitXyz()) {
@@ -244,13 +259,7 @@ public final class FarDebugScreen264 {
     private static DebugGroupContents system(Minecraft mc) {
         var c = new DebugGroupContents(DebugGroups.system());
         if (FarConfig.f3HwInfo()) {
-            try {
-                var processor = new oshi.SystemInfo().getHardware().getProcessor();
-                fact(c, "CPU", processor.getProcessorIdentifier().getName()
-                    .replaceAll("\\s+", " ") + " x" + processor.getLogicalProcessorCount());
-            } catch (Throwable t) {
-                fact(c, "CPU", "unknown");
-            }
+            fact(c, "CPU", CpuInfo.DESCRIPTION.getNow(F3Text.t("读取中", "Loading")));
             var device = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
             fact(c, "GPU", device.name() + " (" + device.vendorName() + ")");
             fact(c, F3Text.t("驱动", "Driver"), firstLine(device.driverInfo()));
@@ -271,12 +280,6 @@ public final class FarDebugScreen264 {
         fact(c, "FPS", mc.getFps());
         fact(c, F3Text.t("实体", "Entities"), mc.level == null ? 0
             : com.google.common.collect.Iterables.size(mc.level.entitiesForRendering()));
-        fact(c, "TX", String.format(Locale.ROOT, "%.1f pkt/s  %.1f KB/s",
-            com.farlands.g1.util.FarNetStats.txPacketRate(),
-            com.farlands.g1.util.FarNetStats.txRateKbps()));
-        fact(c, "RX", String.format(Locale.ROOT, "%.1f pkt/s  %.1f KB/s",
-            com.farlands.g1.util.FarNetStats.rxPacketRate(),
-            com.farlands.g1.util.FarNetStats.rxRateKbps()));
         return c;
     }
 
@@ -303,13 +306,6 @@ public final class FarDebugScreen264 {
                 mc.player.chunkPosition());
             fact(c, F3Text.t("侧车", "Sidecar"),
                 present ? F3Text.t("已有", "present") : F3Text.t("无", "absent"));
-        }
-        if (mc.getSingleplayerServer() != null) {
-            var serverLevel = mc.getSingleplayerServer().overworld();
-            // Never block the render thread on chunk loading; an unloaded chunk is "absent".
-            var holder = serverLevel.getChunkSource().getChunkNow(
-                mc.player.chunkPosition().x(), mc.player.chunkPosition().z());
-            fact(c, F3Text.t("服务端", "Server"), holder == null ? "absent" : holder.getFullStatus());
         }
         return c;
     }
@@ -344,6 +340,15 @@ public final class FarDebugScreen264 {
     private static String climate(long quantized) {
         return String.format(Locale.ROOT, "%.4f",
             net.minecraft.world.level.biome.Climate.unquantizeCoord(quantized));
+    }
+
+    private static final class CpuInfo {
+        // OSHI may block on WMI. Start once on first use and never wait on the render thread.
+        private static final CompletableFuture<String> DESCRIPTION = CompletableFuture.supplyAsync(() -> {
+            var processor = new oshi.SystemInfo().getHardware().getProcessor();
+            return processor.getProcessorIdentifier().getName().replaceAll("\\s+", " ")
+                + " x" + processor.getLogicalProcessorCount();
+        }).exceptionally(error -> "unknown");
     }
 
     private static String firstLine(String text) {
