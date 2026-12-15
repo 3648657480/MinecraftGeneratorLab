@@ -159,10 +159,10 @@ takes precedence over the world file. An invalid value rejects world loading.
 
 | Item | Value |
 |---|---|
-| Meaning | Terrain-generator behavior state (the three-state switch; see `docs/THREE-STATES.md`) |
+| Meaning | Terrain-generator behavior state (the three-state switch) |
 | Type | `vanilla` / `native` / `aligned` |
 | Default | `aligned` |
-| Verification | Invalid value -> ConfigException: **implemented**; A/B/C equivalence: **historically headless-reviewed** (see `THREE-STATES.md`) |
+| Verification | Invalid value -> ConfigException: **implemented**; A/B/C equivalence: **historically headless-reviewed** (see `STATUS.md`) |
 
 | Value | Behavior | For |
 |---|---|---|
@@ -180,8 +180,8 @@ domain + origin" path. `mode` only switches the **terrain generator**.
 
 **Relation to the real flags**: with the default fold, `native` corresponds to 26.3's `-DMC_DEBUG_ENABLED
 -DMC_DEBUG_ENABLE_FARLANDS -DMC_DEBUG_DISABLE_LIQUID_SPREADING
--DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; the full flag names in
-`THREE-STATES.md` are authoritative).
+-DMC_DEBUG_DISABLE_FLUID_GENERATION` (no JVM args needed; only `noise=mc263_debug`
+requires the official flags; see `STATUS.md`).
 
 With the official Far Lands flags enabled, select `noise=mc263_debug` or use
 `mode=native` with the mc263 fold. Other combinations trigger `POLICY VIOLATION`.
@@ -287,6 +287,25 @@ world load aborted**. The `testgen` **format** is currently **not validated at
 load**: a bad format fails at the testgen stage and prints `gen FAILED` (the JVM
 is not aborted); non-boolean `testgen_stop` / `testspawn` text parses as `false`
 via `Boolean.parseBoolean` (no abort).
+
+### 1.5 Global performance settings (title screen -> Global settings -> Performance)
+
+Stored in the global template and **effective after a restart**; an invalid value
+triggers `POLICY VIOLATION` at startup. Override temporarily with
+`-Dfarlands.<key>=<value>` (legacy keys such as `-Dfarlands.worldgen.parallel`
+still work).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `worldgen_parallel` | `false` | Parallel world generation (experimental) |
+| `worldgen_threads` | `0` | Generation threads; 0 = auto (cores/2, at least 2); manual 1-64 |
+| `worldgen_max_tasks_per_tick` | `2000` | Generation tasks per tick |
+| `load_columns` | `96` | Moving-origin prefetch column budget |
+| `load_budget_ms` | `12` | Prefetch time budget per tick (ms) |
+| `section_precompile` | `true` | Section precompile |
+| `ten_stack` | `false` | Six experimental optimizations; **not accepted**, marked red in the UI |
+
+The screen offers Conservative / Default / Aggressive presets; the defaults match this table.
 
 ---
 
@@ -422,10 +441,9 @@ A: There is no "auto relocation while walking" any more - relocation was
 retired with the epoch. You walk exactly as far as the coordinates allow.
 
 **Q: I want to visit the far domain to see the phenomena.**
-A: This build has no teleport command (`/realtp` was removed together with
-archive relocation); players cannot go beyond the int range. Wide-coordinate
-teleport belongs to the later P2 / wide-identity work; until it lands, this
-guide and `USAGE.md` are authoritative.
+A: Use `/tp <x> <y> <z>` (wide coordinates are supported; the origin frame moves
+when the target leaves the local window) or `/farlands wide load|read|unload <x> <z>`.
+`/realtp` was removed together with archive relocation.
 
 **Q: My machine stutters.**
 A: P3 + lower render distance. Phenomenon zones stay heavy (R6).
@@ -441,7 +459,7 @@ as a red line** (R3).
 ### 6.1 Tabs
 
 The FarLands tab writes to the world file before generation. The title screen's
-global settings manage `debug` and the test harness options.
+global settings manage `debug`, F3 display, the test harness and performance settings.
 
 **Screen behavior**:
 
@@ -453,7 +471,7 @@ global settings manage `debug` and the test harness options.
 
 - Path: `config\farlands-g1.properties` (Fabric config dir)
 - Auto-created at mod init (before any world), with documented defaults
-- New worlds (with or without the screen) inherit it
+- New worlds (with or without the screen) inherit it; performance keys (section 1.5) are machine-level and take effect after a restart
 - A dedicated server has no screen and uses the global template directly
 
 ### 6.3 Changing an existing world

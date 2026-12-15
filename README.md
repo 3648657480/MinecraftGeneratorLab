@@ -1,22 +1,19 @@
-﻿# FarLands G1
+# FarLands G1
 
 > [中文说明](README.zh-CN.md) | **English**
-> Version: see repo-root `VERSION` (the single authority)
+> Version: see repo-root `VERSION` (currently `1.1.0-beta.1`, pre-release).
 
-> **1.0.0 has a fatal far-domain crash - upgrade to the latest version** (see
-> [CHANGELOG.md](CHANGELOG.md)). If your startup banner shows `1.0.0`, update.
+A **Minecraft 26.3** port of the Far Lands toolset, aimed at wide coordinates
+(wide identity): no scaling and no fake coordinates, real terrain. The project
+ships an ASM patcher (fork jar), a Fabric mod with runtime support, and a
+self-contained configuration/UI layer.
 
-> **Status**: the **epoch architecture is retired** (local domain / real origin /
-> archive relocation removed). The current stage is **wide identity, opt-in**:
-> the engine follows the wide-coordinate direction, and real-coordinate
-> teleport/injection is deferred to P2.
-
-A **26.3 port** of the Far Lands toolset, aimed at wide coordinates (wide
-identity): no scaling, no fake coordinates, real terrain. The mod exists to
-make the 26.3 pipeline behave like the 26.2 G1 line at normal coordinates, then
-extend coordinate identity and storage toward the far domain.
+> **1.1.0-beta.1 is a pre-release.** Some features are marked experimental in
+> the [changelog](CHANGELOG.md) and in the manuals. Read
+> [docs/USAGE.en.md](docs/USAGE.en.md) before playing far from the origin.
 
 **Player guides**: [English](docs/USAGE.en.md) | [中文](docs/USAGE.md)
+**Install**: [INSTALL.md](INSTALL.md) (one page, English + 中文)
 
 ## What this project is (and is not)
 
@@ -32,67 +29,94 @@ rewrites them in place on your machine.
 
 - **26.3 port toolchain**: an ASM patcher library, a standalone CLI and a
   Fabric mod (mixins + helpers). The fork jar is identity-patched (wide +
-  continuity); the epoch marker patch was retired.
-- **Three-state switch** (`mode=vanilla|native|aligned`): plain 26.3
-  generator, the official debug "far-lands-like" reference (coordinate fold
-  skipped + fluids off), or our engine (wide-identity direction). An invalid
-  value aborts the world load.
-- **Configuration with fail-fast policy**: seven keys (`mode`,
-  `fluid_tick_limit`, `debug`, `testgen`, `testgen_stop`, `testgen_settle`,
-  `testspawn`). A world config that still carries a retired epoch key is
-  rejected (`POLICY VIOLATION` -> `FarConfig.ConfigException`); old worlds are
-  not migrated.
-- **Fluid tick rate limit**: guards against the recursive fluid-tick explosion
-  found by stress testing.
-- **Opt-in wide identity (experimental, default off)**: 2560-bit identity
-  (`-Dfarlands.wide2560`) and far-segment sidecar storage
-  (`-Dfarlands.y.window`). These are experimental switches, not a user manual.
+  continuity).
+- **Noise modes** (`noise`, selected in the create-world screen):
+  `pre118` (1.12.2), `post118` (26.2), `mc263` (26.3), `mc263_debug` (26.3
+  official far-lands debug flags) and `cwg` (CubicWorldGen).
+- **Exact terrain sampling** (`exact_terrain`, default off): high-precision
+  sampling at extreme coordinates for `pre118`, `post118`, `mc263` and `cwg`.
+- **Wide coordinates**: absolute `BigInteger` identity through terrain
+  sampling and storage, a moving-origin local window, and a movable 384-height
+  Y window. Wide `/tp` and `/farlands wide load|read|unload` are supported.
+- **Create-world options**: replace sea-level water and underground lava with
+  a chosen block, disable vanilla structure starts, disable natural entity
+  spawning, tune `fluid_tick_limit`.
+- **Performance page** (restart required): parallel worldgen, thread count,
+  per-tick task cap, prefetch columns, load budget, section precompile and the
+  experimental `ten_stack` switch.
+- **Unlock mode** (`-Dfarlands.unlock=true`, off by default): render and
+  simulation distance up to 96, server view-distance clamp lifted to 96, new
+  worlds default to unlimited fluid ticks, and the vertex-cap lift. Use it at
+  your own risk; see [CHANGELOG.md](CHANGELOG.md) and
+  [docs/CONFIG.en.md](docs/CONFIG.en.md).
+- **Configuration with fail-fast policy**: per-world
+  `<world>/farlands.properties` and global `config/farlands-g1.properties`,
+  with `-Dfarlands.<key>=<value>` JVM overrides. Invalid values and retired
+  epoch keys abort the world load (`POLICY VIOLATION`).
 
 ## Requirements
 
-- **Java 21 or newer (25 recommended)**. If `java -version` shows `1.8`, `java -jar` fails with
-  `UnsupportedClassVersionError` - the bundled `patch.bat` auto-picks Java 21+.
-- Your own legitimately obtained **Minecraft 26.2 client jar** (a named/mojmap version jar, e.g. the
-  Fabric `...\versions\26.2-Fabric 0.19.3\26.2-Fabric 0.19.3.jar`).
+- **Minecraft 26.3** and **Fabric Loader 0.19.5**.
+- **Java 21 or newer (25 recommended)**. Building requires Gradle (wrapper
+  included) and JDK 25.
+- Your own legitimately obtained **Minecraft 26.3 client jar**.
+- **Do not install Fabric API**: this project is self-contained and its
+  mixins conflict with Fabric API. Keep only `farlands-g1-mod-*.jar` (plus
+  the patched client jar) in the profile.
 
-## Download (recommended - one file, no build needed)
+## Download
 
-Grab the **latest** bundle `FarLands-G1-<version>.zip` from
-[Releases](https://github.com/3648657480/Minecraft_Farlands_Testkit/releases). **One download, it contains**:
+Grab the latest **pre-release** bundle `FarLands-G1-<version>.zip` from the
+[Releases](https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases)
+page. One archive contains:
 
 - `patcher-cli-<version>.jar` - the command-line patcher for your own client jar
 - `farlands-g1-mod-<version>.jar` - the Fabric mod
-- `docs/` (player guides) + `INSTALL.md` (one-page install) + `README` + `LICENSE`
+- `docs/` (player guides) + `INSTALL.md` + `README` + `LICENSE.txt` + `VERSION` + `CHANGELOG.md`
 
-Unzip and follow `INSTALL.md`. **You do not need to build this project.**
+Unzip and follow [INSTALL.md](INSTALL.md). **You do not need to build this
+project.**
 
-## Before you start (read this)
+## Quick install (full steps in INSTALL.md)
 
-1. **Remove / disable Fabric API** (`mods\fabric-api-*.jar`): this project is self-contained, and its mixins
-   conflict with Fabric API - keep **only** `farlands-g1-mod-*.jar` in `mods\`, otherwise the FarLands mixins may
-   not apply (e.g. no FarLands tabs on the create-world screen / no `farlands.properties`).
-2. **Version must match**: the patch targets **Minecraft 26.2 + Fabric Loader 0.19.3**; use `26.2-Fabric 0.19.3`.
-3. **You replace the version jar**: rename the patched `..._fork.jar` to the original version jar's name and
-   **replace the original** (back the original up first).
-4. **Disable your launcher's "file/integrity verification"**: the jar is rewritten and no longer Mojang-signed;
-   with verification on it is flagged as corrupt or auto-"repaired" (wiping the patch).
-5. **Prefer launching offline (do not sign in with a premium account)**: a modified client is incompatible with
-   the premium auth/integrity flow. (Supply your own legitimate game copy.)
-6. **Expected**: the patcher drops the 2 jar signature files, so the output has 2 fewer entries; all other entries
-   (lang, textures, directories) are preserved as-is.
+1. Back up your 26.3 client jar.
+2. Create the fork jar:
+   ```
+   java -jar patcher-cli-<version>.jar --in "<your 26.3 client jar>" --out "<patched jar>"
+   ```
+   The CLI enables the required wide + continuity patches by default.
+3. Replace the version jar in the Fabric profile with the patched jar.
+   Disable your launcher's file integrity verification, and prefer launching
+   offline.
+4. Put `farlands-g1-mod-<version>.jar` into the profile's `mods/` folder
+   (no Fabric API).
+5. Launch. The startup banner `[FarLands-G1] <version> ...` shows success.
+6. Create a world and use the **FarLands** tab on the create-world screen.
 
-## Install
+## In-game
 
-1. **Back up**: copy the version's `26.2.jar` to `26.2.jar.bak`.
-2. **Patch**: run the bundled **`patch.bat`** (drag your client jar onto it; it auto-picks Java 21+ and
-   handles paths), or run `patcher-cli-<version>.jar` manually - see
-   [docs/USAGE.en.md](docs/USAGE.en.md) §1.1 for the command and path notes.
-3. **Replace**: use the fork jar as that version's jar.
-4. **Mod**: put `farlands-g1-mod-<version>.jar` into `mods/`.
-5. **Launch**: the banner `[FarLands-G1] <version> no-epoch build (wide identity)` means success.
-6. **Create world**: choose `mode` / debug / fluid / test options on the FarLands tabs.
+- **Teleport**: vanilla `/tp` accepts wide coordinates; the engine moves its
+  origin frame to keep the destination inside the local window.
+- **Sidecar commands**: `/farlands wide load|read|unload <x> <z>` for the
+  opt-in far-chunk sidecar (`wide_chunk_save`). See the manual.
+- **Unlock mode**: add `-Dfarlands.unlock=true` to the launcher JVM arguments,
+  then set render/simulation distance to 96 in video settings. Without the
+  flag the limits remain 32/16 and nothing changes.
 
-Full walkthrough: [docs/USAGE.en.md](docs/USAGE.en.md).
+## Known limitations
+
+- `pre118` legacy structures (dungeons etc.) are not implemented; modern
+  structure starts are skipped in `pre118`.
+- `post118` still has a near-world difference of up to 24/20 blocks against
+  the 26.2 reference in some real saves (not fixed).
+- Exact terrain generation is slow (seconds per chunk at 1e307); the CWG
+  exact path has no in-mod timing yet.
+- `96/96` unlock is experimental. Chunk loading is rate-limited, so the loaded
+  area grows slowly; memory and tick load depend on how long the world runs.
+- `mc263_debug` requires
+  `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`.
+- `mc263` cannot reproduce the 26.2 far-lands wall under normal semantics;
+  this is recorded in [docs/STATUS.md](docs/STATUS.md).
 
 ## Build from source (developers only)
 
@@ -100,38 +124,31 @@ Full walkthrough: [docs/USAGE.en.md](docs/USAGE.en.md).
 gradlew clean build
 ```
 
-Artifacts land in `patcher-cli/build/libs/` and `mod/build/libs/`. Only needed if you
-want to change the code or compile it yourself.
-
-## In-game
-
-This build has **no teleport command**: `/realtp` was removed together with
-archive relocation, so players cannot travel beyond the int range.
-Wide-coordinate teleport belongs to the later P2 / wide-identity work.
-
-## Distance phenomena (historical records)
-
-The far-domain thresholds (2^53 onward), k0 / "cheese wall" and the
-double-precision limit live in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and
-[docs/PORT-26.3.md](docs/PORT-26.3.md). They were measured under the retired
-epoch architecture; they are specific results under specific experimental
-conditions and do not correct any external record - see the red lines in
-[AGENTS.md](AGENTS.md) (R10). This build cannot teleport there, so do not treat
-the historical coordinates as current executable steps.
+Artifacts land in `patcher-cli/build/libs/` and `mod/build/libs/`. Only
+needed if you want to change the code or compile it yourself.
 
 ## Documentation
 
-- [docs/USAGE.en.md](docs/USAGE.en.md) / [docs/USAGE.md](docs/USAGE.md) - player guides (install, configuration entry point, safety)
-- [docs/CONFIG.en.md](docs/CONFIG.en.md) / [docs/CONFIG.md](docs/CONFIG.md) - configuration reference + presets
-- [docs/THREE-STATES.md](docs/THREE-STATES.md) - the three states (vanilla / native / aligned)
-- [docs/MIGRATION.md](docs/MIGRATION.md) - migration / new-machine / deployment guide
-- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) - experiment protocol, F0 results, far-domain phenomenon table
-- [docs/REVIEW.md](docs/REVIEW.md) - architecture review (coordinate domains, mechanisms)
-- [docs/ROADMAP.md](docs/ROADMAP.md) - milestones and lessons
+- [INSTALL.md](INSTALL.md) - one-page install (English + 中文)
+- [docs/USAGE.en.md](docs/USAGE.en.md) / [docs/USAGE.md](docs/USAGE.md) -
+  player guides (features, commands, configuration entry point, safety rules)
+- [docs/CONFIG.en.md](docs/CONFIG.en.md) / [docs/CONFIG.md](docs/CONFIG.md) -
+  configuration reference, presets, performance keys and unlock mode
+- [docs/STATUS.md](docs/STATUS.md) - the single workstream ledger (all
+  verification evidence and known limitations)
 - [docs/WORKFLOW.md](docs/WORKFLOW.md) - build/test/deploy workflow
-- [docs/UNLOCK-DESIGN.md](docs/UNLOCK-DESIGN.md) - unlock-mode design note (opt-in lab tool, not in the default build)
-- [AGENTS.md](AGENTS.md) - binding red lines (R7-R10) and the five iron rules
-- [docs/archive/](docs/archive/) - historical design notes (E line, wide containers)
+- [docs/GENERATOR-OPTIONS.md](docs/GENERATOR-OPTIONS.md) - noise/generator
+  design record
+- [docs/PRECISION-SAMPLING.md](docs/PRECISION-SAMPLING.md) - precision
+  sampling design note
+- CWG notes: [docs/CWG-CONCEPT.md](docs/CWG-CONCEPT.md),
+  [docs/CWG-0-to-1.md](docs/CWG-0-to-1.md),
+  [docs/CWG-PREREQ-0-to-1.md](docs/CWG-PREREQ-0-to-1.md),
+  [docs/CAUSE-READING-GUIDE.md](docs/CAUSE-READING-GUIDE.md)
+- [temp/](temp/) - archived design/process notes from earlier rounds
+  (historical, not current instructions)
+- [AGENTS.md](AGENTS.md) - binding working rules (R7-R12) and the five iron
+  rules
 
 ## License
 

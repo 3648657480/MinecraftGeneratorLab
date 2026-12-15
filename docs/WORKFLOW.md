@@ -9,8 +9,8 @@ cd C:\Project-G1.1
 .\gradlew.bat :patcher-cli:build :mod:build --no-daemon
 ```
 
-产物：`mod/build/libs/farlands-g1-mod-1.0.3.jar`（mod）
-+ `patcher-cli/build/libs/patcher-cli-1.0.3.jar`（补丁工具）
+产物：`mod/build/libs/farlands-g1-mod-<版本>.jar`（mod）
++ `patcher-cli/build/libs/patcher-cli-<版本>.jar`（补丁工具）
 
 版本号来自仓库根目录 `VERSION`（唯一权威），并进入 `fabric.mod.json` 与 jar 名。
 
@@ -21,14 +21,13 @@ cd C:\Project-G1.1
 ```powershell
 $java = "C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot\bin\java.exe"
 & $java "-Dfarlands.wide=true" "-Dfarlands.continuity=true" `
-  -jar "C:\Project-G1.1\patcher-cli\build\libs\patcher-cli-1.0.3.jar" `
-  --in "D:\Minecraft\.minecraft\versions\26.2-Fabric 0.19.3\26.2-Fabric 0.19.3.jar" `
-  --out "D:\Minecraft\.minecraft\versions\26.2-Fabric 0.19.3_fork\26.2-Fabric 0.19.3_fork.jar"
+  -jar "patcher-cli\build\libs\patcher-cli-<版本>.jar" `
+  --in "<你的 26.3 客户端 jar>" `
+  --out "<输出 fork jar>"
 ```
 
-**注意**：fork jar 与 mod 的补丁集必须匹配（identity 补丁 = wide + continuity）——
-旧 fork jar（全量 rebase / 带 epoch 标记）与 mod 不匹配会产生"双重转换"键错乱。
-epoch 标记补丁已随架构退役，打补丁时不要再传 `-Dfarlands.epoch=true`。
+**注意**：fork jar 与 mod 的补丁集必须匹配（identity 补丁 = wide + continuity）。
+CLI 默认开启 wide + continuity；epoch 标记补丁已退役。
 
 ## 无头测试（服务器 rig）
 
@@ -44,7 +43,7 @@ tools\server-test-nodel.ps1 -Tag "名字" -TestGen "0,0"
 - `-Extra "-Dfarlands.xxx=..."`：附加 JVM 覆盖（当前只有 `mode` / `fluid_tick_limit` / `debug` /
   `testgen*` / `testspawn` 有效；旧 epoch 键已退役）
 - **种子**：现象实验必须固定并记录 `level-seed`（写在两侧 `server.properties`）；远域"起点坐标"**随种子浮动**，
-  不记种子 = 不可复现（见 [EXPERIMENTS.md](EXPERIMENTS.md) §8.1/§8.2）
+  不记种子 = 不可复现（见 [EXPERIMENTS.md](../temp/EXPERIMENTS.md) §8.1/§8.2）
 - 结果看 `RESULT(tag):` 行；日志在
   `C:\Users\EASON\AppData\Local\Temp\opencode\server-<tag>.log`
 
@@ -67,17 +66,17 @@ tools\exp-run.ps1 -Tag F0-x -OutDir <证据目录> -TestGen "0,0;62,62;..." `
 
 ## 客户端测试
 
-1. 部署 mod jar 到 `D:\Minecraft\.minecraft\versions\26.2-Fabric 0.19.3_fork\mods\`
-2. PCL 启动（配置从世界配置读，无需 JVM 参数；横幅应为 `no-epoch build (wide identity)`）
+1. 部署 mod jar 到 `D:\Minecraft\.minecraft\versions\26.3-A FarLands\mods\`（示例路径）
+2. 启动（配置从世界配置读，无需 JVM 参数；日志应有 `[FarLands-G1] <版本> ...`）
 3. 日志：fork 目录 `logs/latest.log`（grep `[FarLands`）
-4. 游戏内：F3 显示 XYZ/Block/Chunk + `Float precision (ULP)` + `Render origin`（epoch 行已移除）；
-   当前**没有传送命令**，`/realtp` 与归档重定位一起退役。
+4. 游戏内：F3 显示 XYZ/Block/Chunk + `Render origin`；`/tp` 支持宽坐标，
+   `/farlands wide load|read|unload` 为侧车命令。
 
 ## 游戏内工具
 
-当前版本无传送命令（宽坐标传送属后续 P2 / 宽身份）。世界配置见 [CONFIG.md](CONFIG.md)：
-全局模板 `config/farlands-g1.properties` + 创建世界界面 FarLands / 地形 / 测试标签页 +
-`<世界>/farlands.properties`。旧 epoch 键出现即 `POLICY VIOLATION`，世界加载中止。
+世界配置见 [CONFIG.md](CONFIG.md)：全局模板 `config/farlands-g1.properties` +
+创建世界界面 FarLands 页签 + `<世界>/farlands.properties`。旧 epoch 键出现即
+`POLICY VIOLATION`，世界加载中止。解锁模式用 `-Dfarlands.unlock=true`。
 
 ## 日志标记
 
@@ -130,11 +129,11 @@ C:\Project-G1.1\
 └─ docs\
     ├─ USAGE(.en).md         玩家手册（安全红线 R1-R6；R7-R10 见 AGENTS.md）
     ├─ CONFIG(.en).md        配置参考 + 预设组合
-    ├─ THREE-STATES.md       三态（vanilla / native / aligned）
-    ├─ MIGRATION.md          迁移 / 换机 / 部署
-    ├─ EXPERIMENTS.md        实验协议 + 远域现象表
-    ├─ ROADMAP.md            路线图/里程碑/教训
-    ├─ REVIEW.md             基础知识复习（当前架构版）
+    ├─ STATUS.md             唯一台账（全部验收证据与已知限制）
+    ├─ GENERATOR-OPTIONS.md  噪声/生成器设计记录
+    ├─ PRECISION-SAMPLING.md 精度采样设计记录
+    ├─ CWG-*.md               CWG 笔记
+    ├─ INSTALL.md（根目录）   一页安装
     ├─ WORKFLOW.md           本文件
-    └─ archive\              历史设计文档（E 线、宽化容器）
+    └─ ../temp/              历史记录（当前操作说明不在 temp）
 ```

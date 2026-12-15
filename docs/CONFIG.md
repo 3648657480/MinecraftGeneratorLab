@@ -6,8 +6,8 @@
 > 文中的红线编号（R1-R6）见 [USAGE.md](USAGE.md)。
 >
 > **当前阶段**：epoch 架构（本地域 / 真实原点 / 归档重定位）已整体退役。配置分成两套**互不重叠**的键：
-> - **世界键**（写入 `<世界>\farlands.properties`）：`mode`、`noise`、`terrain.mode`、`terrain.cacheKeys`、`fluid_tick_limit`、`wide_chunk_save`
-> - **全局键**（只写入 `config\farlands-g1.properties`）：`debug`、`testgen`、`testgen_stop`、`testgen_settle`、`testgen_spawn`
+> - **世界键**（写入 `<世界>\farlands.properties`）：`mode`、`noise`、`terrain.mode`、`terrain.cacheKeys`、`fluid_tick_limit`、`wide_chunk_save`、`replaceDefaultFluid`、`replaceDefaultFluidBlock`、`replaceUndergroundLava`、`replaceUndergroundLavaBlock`、`disabledStructureSpawn`、`disabledEntitySpawn`、`exact_terrain`
+> - **全局键**（只写入 `config\farlands-g1.properties`）：`debug`、`f3_*`、`far_*`、`testgen*`、`worldgen_max_batches`，以及性能键 `worldgen_parallel`、`worldgen_threads`、`worldgen_max_tasks_per_tick`、`load_columns`、`load_budget_ms`、`section_precompile`、`ten_stack`
 >
 > **世界文件里出现任何一个旧 epoch 键 → `POLICY VIOLATION` → 世界加载中止**（fail-fast，不静默忽略）。
 > 世界文件里出现全局键 → **忽略并提示**（不会生效）。旧世界不迁移。
@@ -69,7 +69,7 @@ JVM 覆盖    -Dfarlands.<key>=<value>              进程启动时
 |---|---|
 | 创建世界标签页 | 世界创建时（地形生成前写入世界文件） |
 | 世界文件 | 世界加载时（退出到主菜单再进入即可，不必重启进程） |
-| 全局模板 | 只控制日志与测试工具；不影响世界地形/流体 |
+| 全局模板 | 控制日志、F3、测试工具与性能设置；不影响世界地形/流体 |
 | JVM 覆盖 | 进程启动时（不落盘） |
 
 ### 0.5 备份
@@ -138,10 +138,10 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 
 | 项 | 值 |
 |---|---|
-| 含义 | 地形生成器行为档位（三状态切换，详见 `docs/THREE-STATES.md`） |
+| 含义 | 地形生成器行为档位（三状态切换） |
 | 类型 | `vanilla` / `native` / `aligned` |
 | 默认 | `aligned` |
-| 验证 | 非法值 → ConfigException：**已实现**；A/B/C 等价性：**历史无头复核**（见 `THREE-STATES.md`） |
+| 验证 | 非法值 → ConfigException：**已实现**；A/B/C 等价性：**历史无头复核**（记录见 `STATUS.md`） |
 
 | 值 | 行为 | 用途 |
 |---|---|---|
@@ -157,7 +157,7 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 
 **与真旗标的关系**：使用默认折叠时，`native` 对应 26.3 的 `-DMC_DEBUG_ENABLED -DMC_DEBUG_ENABLE_FARLANDS
 -DMC_DEBUG_DISABLE_LIQUID_SPREADING -DMC_DEBUG_DISABLE_FLUID_GENERATION`
-（无需 JVM 参数；完整旗标名以 `THREE-STATES.md` 为准）。
+（无需 JVM 参数；`noise=mc263_debug` 才需要官方旗标，详见 `STATUS.md`）。
 
 启用官方边境之地旗标时，世界需显式选择 `noise=mc263_debug`，或沿用 `mode=native` 与 mc263 折叠的组合。其他组合会触发 `POLICY VIOLATION`。
 
@@ -248,6 +248,23 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 **错误后果**：`testgen_settle` 为负 → **`POLICY VIOLATION` → 世界加载中止**。
 `testgen` 的**格式**目前**不在加载时校验**：坏格式会在 testgen 阶段失败并打印 `gen FAILED`（不中断 JVM）；
 `testgen_stop` / `testgen_spawn` 的非布尔文本按 `Boolean.parseBoolean` 解析为 `false`（不中止）。
+
+### 1.5 全局性能设置（标题页 全局设置 → 性能）
+
+写入全局模板，**重启后生效**；非法值在启动时触发 `POLICY VIOLATION`。可在启动时用
+`-Dfarlands.<键>=<值>` 临时覆盖（旧的 `-Dfarlands.worldgen.parallel` 等键仍然兼容）。
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `worldgen_parallel` | `false` | 并行世界生成（实验性） |
+| `worldgen_threads` | `0` | 生成线程数；0 自动（核数/2，至少 2）；可手动 1–64 |
+| `worldgen_max_tasks_per_tick` | `2000` | 每 tick 生成任务上限 |
+| `load_columns` | `96` | 滑动原点预取列预算 |
+| `load_budget_ms` | `12` | 每 tick 预取时间预算（毫秒） |
+| `section_precompile` | `true` | 区段预编译 |
+| `ten_stack` | `false` | 六项实验性优化；**未验收**，UI 标红 |
+
+界面提供 保守 / 默认 / 激进 三档预设；默认值与本表一致。
 
 ---
 
@@ -365,8 +382,8 @@ java -Dfarlands.mode=aligned -Dfarlands.debug=1 -jar <游戏启动器>
 答：现在没有"走路自动重定位"这回事——重定位已随 epoch 退役。走多远就是多远。
 
 **问：我想去远域看现象。**
-答：当前版本没有传送命令（`/realtp` 与归档重定位一起移除）；玩家无法到 int 范围之外。
-宽坐标传送属后续 P2 / 宽身份，落地前请以本文与 `USAGE.md` 为准。
+答：用 `/tp <x> <y> <z>`（支持宽坐标；目标超出局部窗口时会移动原点帧），或
+`/farlands wide load|read|unload <x> <z>`。`/realtp` 随归档重定位一起移除。
 
 **问：我机器卡。**
 答：P3 + 降渲染距离。现象区仍会吃力（R6）。
@@ -380,7 +397,7 @@ java -Dfarlands.mode=aligned -Dfarlands.debug=1 -jar <游戏启动器>
 
 ### 6.1 标签页
 
-创建世界界面的 FarLands 页签在生成前写入世界文件。标题页的全局设置管理 `debug` 和测试工具选项。
+创建世界界面的 FarLands 页签在生成前写入世界文件。标题页的全局设置管理 `debug`、F3 显示、测试工具与性能设置。
 
 **界面行为**：
 
@@ -392,7 +409,7 @@ java -Dfarlands.mode=aligned -Dfarlands.debug=1 -jar <游戏启动器>
 
 - 路径：`config\farlands-g1.properties`（Fabric 配置目录）
 - 由模组初始化时自动创建（任何世界之前），带注释默认值
-- 新世界（有界面或无界面）都从它继承
+- 新世界（有界面或无界面）都从它继承；性能键（§1.5）只作用于本机，重启后生效
 - 专用服务器没有创建界面，直接使用全局模板
 
 ### 6.3 修改已有世界

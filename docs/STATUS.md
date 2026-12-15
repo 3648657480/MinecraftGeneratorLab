@@ -5,6 +5,20 @@
 
 更新：2026-12-15
 
+## 1.1.0-beta.1 预发布（REL.01–05）
+
+- **closed（REL.01–05）**。分支 `integration/2026-12-10`；首次 GitHub pre-release。
+
+REL.01 `VERSION` 1.0.3 → `1.1.0-beta.1`；`CHANGELOG.md` 新增 1.1.0-beta.1 段（Added / Fixed / Known limitations）并保留 1.0.x 历史。
+
+REL.02 文档：重写 `README.md`、`README.zh-CN.md`，新增 `INSTALL.md`；更新 `USAGE(.en).md`、`CONFIG(.en).md`（含性能设置与解锁模式）、`WORKFLOW.md`、`GENERATOR-OPTIONS.md`、`PRECISION-SAMPLING.md`、`TASK.md`、`AGENTS.md` 的现行事实。11 个过程/历史文档移入 `temp/`：HANDOFF×3、STATUS-NOW、TRUTH-SHEET、MOVING-ORIGIN-WIRE-DESIGN、IN-GAME-TESTS、REVIEW、ROADMAP、EXPERIMENTS、FARLANDS-MECHANISM。README/USAGE/CONFIG/CHANGELOG/AGENTS/docs 链接检查 0 断链。
+
+REL.03 构建：JDK 25 下 `.\gradlew.bat :patcher-cli:build :mod:build` → `BUILD SUCCESSFUL`。mod `farlands-g1-mod-1.1.0-beta.1.jar` SHA-256 `e4e1c6fea93f16cd5f26b4fdbb14a40700f10d142ffd4abec3a4484b2408180c`；patcher-cli `patcher-cli-1.1.0-beta.1.jar` SHA-256 `b2b831bb8aedd9f9b652e93b69992e6d4819a6bd3850b354d8fcc4e28a9a48cc`。
+
+REL.04 打包：`FarLands-G1-1.1.0-beta.1.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）SHA-256 `31e14feddc52be0944e6c51521b4b666cb8613ab39841d3bfebf9df68ce0db2f`。
+
+REL.05 发布：标签 `v1.1.0-beta.1` 指向本提交；GitHub Release 标记为 pre-release，附 zip。未跑 96/96 以外的额外实机回归；既有各战线验收记录保持原状。
+
 ## 解锁模式（`-Dfarlands.unlock`）
 
 - **closed（UN.01–03）**。起点 `52f8f2d`，分支 `integration/2026-12-10`。只认 `-Dfarlands.unlock=true` 一个旗标，缺省关闭。
@@ -711,7 +725,7 @@ JDK 21 干净目录 `javac -Xlint:all` 构建通过。两组扫描逐字节复�
 - G1 §8.4 记录坐标所在区块出现条板墙。绝对方块 X=1808764368955220359643139 到 1808764368955220359643140 的相邻两排，16 对列顶跃升 189–192 格。墙面在 Y=100、150、200、250 各有 16 个朝低侧的裸露非液体方块，Y=65–252 合计 2,822 个裸露面。墙位全块最高非空气 Y=62–255、σ=83.087。
 - 历史同址 (k0,k0) 的种子 12345 测得 247 列 Y=252、9 列 Y=253。G1 §8.3 的同种子中心读数为 Y=252。种子 1729 对角线本轮为 Y=253–254。在这些条件下，高地和墙面均可复现，Y≥300 的列数均为零。
 
-[逐列与基线](../build/post118-sampling/acceptance.json) · [墙面剖面](../build/post118-sampling/wall-evidence.log) · [G1 记录](EXPERIMENTS.md#83-起点机测定案2026-09-242-种子)
+[逐列与基线](../build/post118-sampling/acceptance.json) · [墙面剖面](../build/post118-sampling/wall-evidence.log) · [G1 记录](../temp/EXPERIMENTS.md#83-起点机测定案2026-09-242-种子)
 
 ### SAMPLE.04 回归
 
@@ -746,7 +760,7 @@ JDK 25 下 `gradlew.bat --offline --no-parallel :mod:build :patcher-cli:build` �
 | k0+1 | mc263 | 62 / 62 / 0 | 0 | 256 | 55 / 59 / 1.059 |
 | k0+1 | mc262 | 62 / 62 / 0 | 0 | 256 | 无 |
 
-- FOLD.03 的 `mc262` 在 k0 未出现近建造上限的地表或条板墙。k0 的 X、Z 各 240 对相邻顶面均无高差。补测 Z=k0 时，种子 1729 的两种折叠均为 Y=62 ×256；只把种子改为 12345 再测 `mc262`，仍为 Y=62 ×256、无非液体列。G1 §8.3 在 26.2 上以对角线测得 Y=251–252，其中种子 12345 为 Y=252。G1 §8.4 的可见墙记录位于 X=1808764368955220359643137，相邻桶试次取桶中心。[G1 §8.3–8.4](EXPERIMENTS.md#83-起点机测定案2026-09-242-种子) · [同种子对角线结果](../build/post118-fold/historical.json)
+- FOLD.03 的 `mc262` 在 k0 未出现近建造上限的地表或条板墙。k0 的 X、Z 各 240 对相邻顶面均无高差。补测 Z=k0 时，种子 1729 的两种折叠均为 Y=62 ×256；只把种子改为 12345 再测 `mc262`，仍为 Y=62 ×256、无非液体列。G1 §8.3 在 26.2 上以对角线测得 Y=251–252，其中种子 12345 为 Y=252。G1 §8.4 的可见墙记录位于 X=1808764368955220359643137，相邻桶试次取桶中心。[G1 §8.3–8.4](../temp/EXPERIMENTS.md#83-起点机测定案2026-09-242-种子) · [同种子对角线结果](../build/post118-fold/historical.json)
 - FOLD.03 的 k0 日志记录同一折叠输入 `0x4570000000000001`。mc263 返回 0，mc262 得 68,719,476,736，随后晶格相对坐标进入 float `smoothstep` 得 `Infinity`，`DensityBuffer.addTo` 写入 `NaN`，含水层在取样点返回空气。[mc263 日志](../build/post118-fold/post118-candidate-k0-mc263-vanilla/console.log) · [mc262 日志](../build/post118-fold/post118-candidate-k0-mc262-vanilla/console.log)
 - FOLD.04 在绝对区块 `(134217711,0)`，每种折叠与每种缓存键的组合均只移动一节原点，四组皆为 0/98,304 方块差异且解压 NBT 一致。两种缓存键分别与各自的修改前基线比较也均为零差异。缓存键 `vanilla` 与 `wide` 之间的 3,620 格差异和修改前相同。[回归对比](../build/post118-fold/acceptance.json)
 - FOLD.05 JDK 25 离线 `:mod:build :patcher-cli:build` 成功，含 `frameCoordinateCheck`。已覆盖安装 `26.3-A FarLands` 配套件。构建、运行、安装各自的 SHA-256 一致，fork 为 `0f5079ce93763d28fe4150e9a61051a0f31f8572b166de78115d2866a7995fbf`，mod 为 `c292b14ef2ae8bce147378e02d65d2f77d70335ec0e1d7b02b2c851b7533d1a8`。旧配套件均备份为 `.jar.before-post118-e4085c2`。[构建](../build/post118-fold/build.log) · [安装](../build/post118-fold/install.log)
@@ -758,7 +772,7 @@ JDK 25 下 `gradlew.bat --offline --no-parallel :mod:build :patcher-cli:build` �
 - K0.01–02 请求绝对区块 `BigInteger (113047773059701280866304,0)`，绝对方块 `BigInteger (1808764368955220493860864,0)`；`withGenerationOrigin` 收到同一对绝对 BigInteger 和局部 int `(0,0)`。fork `PerlinNoise.addToVolume` 的补丁入口收局部 int `(0,0)`，投影输出 double `(1.8087643689552205E24,0.0)`，raw bits `(0x44f7f05501b506d5,0x0000000000000000)`。首个边缘采样局部 `(-16,-16)` 对应 `(k0−16,-16)`，X 按 2^28 ULP 正确舍入到同一个 double。主噪声折叠前没有绝对地址的 long/int 窄化。[vanilla 原日志](../build/k0/release-vanilla/console.log) · [aligned 原日志](../build/k0/release-aligned/console.log)
 - K0.02 缩放后输入 `3.0948500982134514E26`（`0x4570000000000001`）在 fork 的 `GradientNoise.java:76` 走 26.3 double 折叠，输出 `0.0`。在 `GradientNoiseLegacyFoldMixin.java:35`，商取整 double `9223372036854777856` 转 long 饱和到 `9223372036854775807`，折叠输出 `68719476736`（`0x4230000000000000`）。这是两模式首次数值分歧。
 - K0.03 `aligned` 下，fork 的 `SmearedPerlinNoise.java:92–96` 折叠后 X 加偏移为 `68719476854.0782`（`0x4230000000761405`），`MthFloorMixin.java:11` 实测 `floor(double) → long 68719476854 → int 118`。随后 `double → float` 的相对坐标为 `6.871948E10`，`Mth.smoothstep(float)` 输出 `+Infinity`，`SmearedPerlinNoise.java:156` 写入 `DensityBuffer` 的值为 `NaN`。最终 `computeSubstance` 在局部 `(0,255,0)` 收到 `double NaN`，返回空气。含水层兼容支路 `AquiferRandomFrameMixin.java:43–49,99–101` 另有 `BigInteger (1808764368955220493860853,-14) → 低位 int (1342177269,-14) → 26 位水平键解码 (-11,-14)`。只改 `terrain.cacheKeys=wide` 会改变地下方块，水面仍是 Y=62。
-- K0.03 `vanilla` 和 `aligned` 在目标区块的 256 列最高非空气均为 Y=62 的水，X/Z 各 240 对相邻列的顶面高差均为 0。vanilla 最高非液体 Y=55/56/57/58 各 48/99/104/5 列，aligned 在 Y=-64..319 内没有非液体方块。单独把 Z 改为 k0 复核历史对角线时，26.3 aligned 仍为 Y=62 ×256。G1 §8.3 的 Y=251–252 来自 26.2 对角线机测，§8.4 可见墙记录在 X=1808764368955220359643137。诊断构建与对应折叠基线的方块状态一致。[地形统计](../build/k0/terrain-release.json) · [G1 记录](EXPERIMENTS.md)
+- K0.03 `vanilla` 和 `aligned` 在目标区块的 256 列最高非空气均为 Y=62 的水，X/Z 各 240 对相邻列的顶面高差均为 0。vanilla 最高非液体 Y=55/56/57/58 各 48/99/104/5 列，aligned 在 Y=-64..319 内没有非液体方块。单独把 Z 改为 k0 复核历史对角线时，26.3 aligned 仍为 Y=62 ×256。G1 §8.3 的 Y=251–252 来自 26.2 对角线机测，§8.4 可见墙记录在 X=1808764368955220359643137。诊断构建与对应折叠基线的方块状态一致。[地形统计](../build/k0/terrain-release.json) · [G1 记录](../temp/EXPERIMENTS.md)
 - K0.04 探针关闭的近域 `(3,-2)` 解压 NBT 与 V3 基线逐字节一致（30,472 字节，SHA-256 `19e12b4bc920231fca7cf10ad6ec04ec050563b18363f8e59c8fd78b2037775f`）；k0 aligned 两帧原点 X 相差一节，98,304 个方块状态逐格相同。JDK 25 离线 `:mod:build :patcher-cli:build` 通过，含 `frameCoordinateCheck`。重打 fork 后 32,876 个文件项内容逐一相同。mod 已覆盖安装，构建件、运行件和安装件 SHA-256 为 `bca5514b48bcc2982a95059772b8271e30c0a4ea290f1f678864c3bc1680a069`；配套已安装 fork 为 `9ba9fda02ed8c74b6563047cd5c4d5bdf6719d9aae8447be5580e1894cf2986e`。原 mod 已备份为 `.jar.before-k0-7a1f87b`。[近域](../build/k0/near-release-result.log) · [帧对比](../build/k0/frame-release.json) · [构建](../build/k0/build-release.log) · [安装](../build/k0/install.log)
 - G1 形态兼容的暂停边界和恢复条件见上方 post118 第一轮。
 

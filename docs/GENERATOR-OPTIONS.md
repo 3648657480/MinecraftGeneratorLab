@@ -2,16 +2,20 @@
 
 > 2026-11-18 设计记录。当前可用选项见 [CONFIG.md](CONFIG.md)，实现与验收见 [STATUS.md](STATUS.md)。
 > 依据：用户 2026-11-18 决策（"5 选项"）；R10：外部现象起点只作特定条件记录，不作更正/优劣判断。
+>
+> **2026-12-15 状态**：`pre118`、`post118`、`cwg` 已实现，`mc263` / `mc263_debug` 已有；
+> 精确采样以 `exact_terrain` 开关落地。§2 的正交轴与 §3 的预设是原设计记录，当前实现以
+> `noise` + `exact_terrain` + 窗口/宽度选项为准，见 `CONFIG.md` 与 `STATUS.md`。
 
 ## 1. 噪声（`noise`）——决定"用哪套数学"
 
 | 值 | 语义 | 现象起点（按其定义） | 实现来源 | 现状 |
 |---|---|---|---|---|
-| `pre118` | 1.17− 经典噪声 | 12,550,824（经典边境之地） | 自己实现；CWG 可作参考但非逐位 | **未做** |
-| `post118` | 1.18–26.2 noise router | 大坐标 double 量化线（"64 位线"） | `C:\Project-G1`（26.2，只读参照） | **未做** |
+| `pre118` | 1.17− 经典噪声 | 12,550,824（经典边境之地） | 自己实现；CWG 可作参考但非逐位 | **已做** |
+| `post118` | 1.18–26.2 noise router | 大坐标 double 量化线（"64 位线"） | `C:\Project-G1`（26.2，只读参照） | **已做** |
 | `mc263` | 26.3 float 密度管线 | 26.3 自身现象 | 当前代码 | **已有**（= 现 `mode=vanilla`/`aligned` 的底） |
-| `mc263_debug` | 26.3 + 官方旗标（`MC_DEBUG_ENABLED` + `MC_DEBUG_ENABLE_FARLANDS`：跳折返、关流体） | 官方 like | 当前代码 | **已有**（= 现 `mode=native`） |
-| `cwg` | CubicWorldGen 八度噪声 | CWG 自身的（2^31 后格点冻结→穹顶/平板） | `external/infs-noise`（后置，需自己重写） | **后置** |
+| `mc263_debug` | 26.3 + 官方旗标（`MC_DEBUG_ENABLED` + `MC_DEBUG_ENABLE_FARLANDS`：跳折返、关流体） | 官方 like | 当前代码 | **已做**（`noise=mc263_debug`，需旗标） |
+| `cwg` | CubicWorldGen 八度噪声 | CWG 自身的（2^31 后格点冻结→穹顶/平板） | `infs-noise` 移植（MIT） | **已做** |
 
 说明：
 - `mc263` 与 `mc263_debug` 是**同一算法**的两个状态，不是两种噪声；拆开是为了保留 A/B 参照。

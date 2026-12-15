@@ -1,81 +1,93 @@
-﻿# FarLands G1
+# FarLands G1
 
 > **中文** | [English](README.md)
-> 版本：见仓库根目录 `VERSION`（唯一权威）
+> 版本：见仓库根目录 `VERSION`（当前 `1.1.0-beta.1`，预发布）。
 
-> **1.0.0 有致命远域崩溃，请升级到最新版**（见 [CHANGELOG.md](CHANGELOG.md)）。
-> 启动横幅显示 `1.0.0` 的话就更新。
+一个面向**宽坐标**（wide identity）的 **Minecraft 26.3** 远域工具集：不缩放、不伪造坐标、真实地形。
+项目包含 ASM 补丁器（fork jar）、Fabric 模组与运行时支持、配置与创建世界界面。
 
-> **状态**：**epoch 架构已退役**（本地域 / 真实原点 / 归档重定位全部移除）。
-> 当前阶段是**宽身份 opt-in**：引擎走宽坐标方向，真实坐标传送/注入通道留待 P2。
+> **1.1.0-beta.1 是预发布版。** 部分功能在 [CHANGELOG.md](CHANGELOG.md) 与手册中标为实验性。
+> 远离原点游玩前，请先读 [docs/USAGE.md](docs/USAGE.md)。
 
-一个 **26.3 移植**的边境之地工具集，方向是**宽坐标（宽身份）**——
-不缩放、不假坐标、地形真实。模组的目标是让 26.3 管线在正常坐标下与 26.2 G1 线行为一致，
-再把坐标身份与存储向远域推进。
+**玩家手册**：[中文](docs/USAGE.md) | [English](docs/USAGE.en.md)
+**安装**：[INSTALL.md](INSTALL.md)（一页，中文 + English）
 
-**玩家指南**：[中文](docs/USAGE.md) | [English](docs/USAGE.en.md)
+## 这是什么（以及不是什么）
 
-## 这个仓库是什么（以及不是什么）
+本仓库只包含**原创代码**：ASM 补丁库、独立命令行工具、以及带运行时支持（mixin + 辅助类）的
+Fabric 模组。**不包含** Minecraft 源码、反编译输出或游戏文件。
 
-本仓库**只包含原创代码**：ASM 补丁库、独立 CLI、Fabric 模组（mixins + 工具类）。
-**不包含任何 Minecraft 源码、反编译产物或游戏文件**。
-
-补丁工具读取**你自己提供**的 Minecraft 客户端 jar（你从 Mojang 合法获取的副本），
-在你的机器上就地改写字节码。
+补丁器读取**你自己合法获得的** Minecraft 客户端 jar（从 Mojang 下载），在你的机器上原地改写。
 
 ## 功能
 
-- **26.3 移植工具链**：ASM 补丁库 + 独立 CLI + Fabric 模组（mixins + 工具类）；
-  fork jar 按身份补丁（wide + continuity）打，epoch 标记补丁已退役。
-- **三态切换**（`mode=vanilla|native|aligned`）：原版 26.3 生成器、官方调试
-  "边境之地-Like"参照（跳过坐标折返 + 关流体）、或本引擎（宽身份方向）。
-  非法值会中止世界加载。
-- **配置 fail-fast**：7 个键（`mode`、`fluid_tick_limit`、`debug`、`testgen`、
-  `testgen_stop`、`testgen_settle`、`testspawn`）。世界配置里出现任何旧 epoch 键
-  即被拒（`POLICY VIOLATION` → `FarConfig.ConfigException`）；旧世界不迁移。
-- **流体 tick 限流**：压力测试发现的递归流体 tick 爆炸守卫。
-- **宽身份 opt-in（实验性，默认关）**：2560 身份（`-Dfarlands.wide2560`）与
-  远段 sidecar 存储（`-Dfarlands.y.window`）。属实验开关，不是用户手册。
+- **26.3 移植工具链**：ASM 补丁库、命令行补丁器、Fabric 模组。fork jar 做身份补丁（wide + continuity）。
+- **噪声模式**（`noise`，创建世界界面选择）：
+  `pre118`（1.12.2）、`post118`（26.2）、`mc263`（26.3）、`mc263_debug`（26.3 官方远域调试旗标）、
+  `cwg`（CubicWorldGen）。
+- **精确地形采样**（`exact_terrain`，默认关闭）：在极端坐标上对 `pre118`、`post118`、`mc263` 与
+  `cwg` 启用高精度采样。
+- **宽坐标**：绝对坐标以 `BigInteger` 贯穿地形采样与存储；滑动原点局部窗口；可上下移动的
+  384 高度 Y 窗口。支持远域 `/tp` 与 `/farlands wide load|read|unload`。
+- **创建世界选项**：替换海平面水与地底熔岩、关闭原版结构起点、禁用自然生物生成、调整
+  `fluid_tick_limit`。
+- **性能设置页**（需重启）：并行世界生成、线程数、每 tick 任务上限、预取列数、加载预算、
+  区段预编译，以及实验性的 `ten_stack` 开关。
+- **解锁模式**（`-Dfarlands.unlock=true`，默认关闭）：渲染/模拟距离上限到 96，服务端视距 clamp
+  抬到 96，新世界默认不限流体 tick，并保留顶点上限提升。风险自担；见
+  [CHANGELOG.md](CHANGELOG.md) 与 [docs/CONFIG.md](docs/CONFIG.md)。
+- **配置失败即中止**：每世界 `<世界>/farlands.properties` 与全局
+  `config/farlands-g1.properties`，支持 `-Dfarlands.<键>=<值>` JVM 覆盖。非法值与退役 epoch 键
+  会中止世界加载（`POLICY VIOLATION`）。
 
 ## 环境要求
 
-- **Java 21 或更新（推荐 25）**。⚠️ 若 `java -version` 显示 `1.8`，直接 `java -jar` 会报
-  `UnsupportedClassVersionError`——用分发包里的 `patch.bat` 会自动挑 Java 21+。
-- 你自己合法获取的 **Minecraft 26.2 客户端 jar**（需为命名/mojmap 的版本 jar，例如 Fabric 的
-  `...\versions\26.2-Fabric 0.19.3\26.2-Fabric 0.19.3.jar`）。
+- **Minecraft 26.3** 与 **Fabric Loader 0.19.5**。
+- **Java 21 或更新（推荐 25）**。构建需要 Gradle（仓库自带 wrapper）与 JDK 25。
+- 你自己的 **Minecraft 26.3 客户端 jar**。
+- **不要安装 Fabric API**：本项目自包含，且其 mixin 与 Fabric API 冲突。mods 里只保留
+  `farlands-g1-mod-*.jar`（以及打过补丁的版本 jar）。
 
-## 下载（推荐，一次搞定，无需编译）
+## 下载
 
-从 [Releases](https://github.com/3648657480/Minecraft_Farlands_Testkit/releases) 下载**最新版分发包**
-`FarLands-G1-<版本>.zip`。**一个文件，解压即含**：
+从 [Releases](https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases) 下载最新的
+**预发布**分发包 `FarLands-G1-<版本>.zip`。一个压缩包内含：
 
-- `patcher-cli-<版本>.jar` —— 给你自己的客户端 jar 打补丁的命令行工具
+- `patcher-cli-<版本>.jar` —— 给你的客户端 jar 打补丁的命令行工具
 - `farlands-g1-mod-<版本>.jar` —— Fabric 模组
-- `docs/`（玩家指南）+ `INSTALL.md`（一页安装说明）+ `README` + `LICENSE`
+- `docs/`（玩家指南）+ `INSTALL.md` + `README` + `LICENSE.txt` + `VERSION` + `CHANGELOG.md`
 
-解压后照其中的 `INSTALL.md` 走即可。**你不需要编译本项目。**
+解压后按 [INSTALL.md](INSTALL.md) 操作。**无需自行构建。**
 
-## 重要提示（务必先看）
+## 快速安装（完整步骤见 INSTALL.md）
 
-1. **必须移除 / 禁用 Fabric API**（`mods\fabric-api-*.jar`）：本项目自带所需功能，且其 mixin 与 Fabric API
-   冲突——`mods\` 里只放 `farlands-g1-mod-*.jar`，否则标签页 / 配置可能不生效。
-2. **版本必须对上**：补丁针对 **Minecraft 26.2 + Fabric Loader 0.19.3**；请用 `26.2-Fabric 0.19.3`。
-3. **替换的是版本 jar**：把 patch 出来的 `..._fork.jar` 改名为原来的版本 jar 名来**替代原 jar**（原版先备份）。
-4. **关闭启动器的「文件校验 / 完整性校验」**：jar 已被改写、不再是 Mojang 签名，开着校验会被判损坏或被自动修复覆盖。
-5. **建议用离线账号启动（不要用正版登录）**：改过的客户端与正版鉴权/完整性流程不兼容。（请自备合法游戏副本。）
-6. **正常现象**：patcher 会丢弃 2 个 jar 签名文件，故输出比输入少 2 项；语言/材质/目录等其余条目**原样保留**。
+1. 备份你的 26.3 客户端 jar。
+2. 生成 fork jar：
+   ```
+   java -jar patcher-cli-<版本>.jar --in "<你的 26.3 客户端 jar>" --out "<输出 jar>"
+   ```
+   命令行默认已开启所需的 wide + continuity 补丁。
+3. 用 fork jar 替换 Fabric 版本目录中的版本 jar；关闭启动器的文件完整性校验，建议离线启动。
+4. 把 `farlands-g1-mod-<版本>.jar` 放入该版本的 `mods/`（不要装 Fabric API）。
+5. 启动；出现 `[FarLands-G1] <版本> ...` 横幅即成功。
+6. 创建世界，使用创建世界界面的 **FarLands** 标签页。
 
-## 安装
+## 游戏内
 
-1. **备份**：把版本目录里的 `26.2.jar` 复制成 `26.2.jar.bak`。
-2. **打补丁**：运行分发包里的 **`patch.bat`**（把客户端 jar 拖上去即可；它会自动挑 Java 21+ 并处理
-   路径），或手动运行 `patcher-cli-<版本>.jar`——命令与路径注意事项见 [docs/USAGE.md](docs/USAGE.md) §1.1。
-3. **替换**：用 fork jar 作为该版本的 jar。
-4. **放模组**：把 `farlands-g1-mod-<版本>.jar` 放进 `mods/`。
-5. **启动**：横幅显示 `[FarLands-G1] <版本> no-epoch build (wide identity)` 即成功。
-6. **建世界**：在 FarLands 标签页选择 `mode` / 调试 / 流体 / 测试选项。
+- **传送**：原版 `/tp` 支持宽坐标；引擎会移动原点帧，使目标落在局部窗口内。
+- **侧车命令**：`/farlands wide load|read|unload <x> <z>`（配合 `wide_chunk_save`）。
+- **解锁模式**：在启动器 JVM 参数里加 `-Dfarlands.unlock=true`，再到视频设置把渲染/模拟距离
+  调到 96。不加旗标时上限仍是 32/16，行为不变。
 
-完整流程见 [docs/USAGE.md](docs/USAGE.md)。
+## 已知限制
+
+- `pre118` 未实现旧版结构（地牢等）；`pre118` 跳过现代结构起点。
+- `post118` 在某些真实存档里对 26.2 参照仍有最多 24/20 格的近域差异（未修）。
+- 精确地形生成很慢（1e307 下每区块数秒）；CWG 精确路径在模组内尚无计时数据。
+- 96/96 解锁是实验性的。区块加载速度有限，已加载区域增长缓慢；内存与 tick 负担取决于运行时长。
+- `mc263_debug` 需要
+  `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`。
+- `mc263` 在正常语义下无法复现 26.2 远域墙；记录见 [docs/STATUS.md](docs/STATUS.md)。
 
 ## 从源码构建（仅开发者）
 
@@ -83,35 +95,26 @@
 gradlew clean build
 ```
 
-产物在 `patcher-cli/build/libs/` 与 `mod/build/libs/`。只有想改代码或自己编译时才需要。
-
-## 游戏内
-
-当前版本**没有传送命令**：`/realtp` 已随归档重定位一起移除，玩家无法到 int 范围之外。
-宽坐标传送属后续 P2 / 宽身份工作。
-
-## 距离现象（历史记录）
-
-2^53 起的远域阈值、k0 / 「奶酪墙」与 double 精度极限记录保留在
-[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) 与 [docs/PORT-26.3.md](docs/PORT-26.3.md)。
-它们是在已退役的 epoch 架构下取得的**特定实验条件下的特定结果**，不构成对外部记录的更正
-（R10）。当前版本无法传送到那里，不要把历史坐标当成当前可执行步骤。
+产物在 `patcher-cli/build/libs/` 与 `mod/build/libs/`。
 
 ## 文档
 
-- [docs/USAGE.md](docs/USAGE.md) / [docs/USAGE.en.md](docs/USAGE.en.md) - 玩家指南（安装、配置入口、安全）
-- [docs/CONFIG.md](docs/CONFIG.md) / [docs/CONFIG.en.md](docs/CONFIG.en.md) - 配置参考 + 预设组合
-- [docs/THREE-STATES.md](docs/THREE-STATES.md) - 三态（vanilla / native / aligned）
-- [docs/MIGRATION.md](docs/MIGRATION.md) - 迁移 / 换机 / 部署指南
-- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) - 实验协议、F0 结果、远域现象表
-- [docs/REVIEW.md](docs/REVIEW.md) - 架构复习（坐标域、机制）
-- [docs/ROADMAP.md](docs/ROADMAP.md) - 里程碑与教训
-- [docs/WORKFLOW.md](docs/WORKFLOW.md) - 构建/测试/部署工作流
-- [docs/UNLOCK-DESIGN.md](docs/UNLOCK-DESIGN.md) - 解限模式设计稿（opt-in 实验室工具，不并入默认构建）
-- [AGENTS.md](AGENTS.md) - 约束性红线（R7-R10）与五条铁律
-- [docs/archive/](docs/archive/) - 历史设计文档（E 线、宽化容器）
+- [INSTALL.md](INSTALL.md) —— 一页安装（中文 + English）
+- [docs/USAGE.md](docs/USAGE.md) / [docs/USAGE.en.md](docs/USAGE.en.md) —— 玩家手册（功能、命令、
+  配置入口、安全红线）
+- [docs/CONFIG.md](docs/CONFIG.md) / [docs/CONFIG.en.md](docs/CONFIG.en.md) —— 配置参考、预设、
+  性能键与解锁模式
+- [docs/STATUS.md](docs/STATUS.md) —— 唯一工作台账（全部验收证据与已知限制）
+- [docs/WORKFLOW.md](docs/WORKFLOW.md) —— 构建/测试/部署流程
+- [docs/GENERATOR-OPTIONS.md](docs/GENERATOR-OPTIONS.md) —— 噪声/生成器设计记录
+- [docs/PRECISION-SAMPLING.md](docs/PRECISION-SAMPLING.md) —— 精度采样设计记录
+- CWG 笔记：[docs/CWG-CONCEPT.md](docs/CWG-CONCEPT.md)、
+  [docs/CWG-0-to-1.md](docs/CWG-0-to-1.md)、
+  [docs/CWG-PREREQ-0-to-1.md](docs/CWG-PREREQ-0-to-1.md)、
+  [docs/CAUSE-READING-GUIDE.md](docs/CAUSE-READING-GUIDE.md)
+- [temp/](temp/) —— 历史设计/过程记录（仅存档，不是当前操作说明）
+- [AGENTS.md](AGENTS.md) —— 约束性工作准则（R7–R12）与五条铁律
 
 ## 许可
 
-MIT。本项目不分发任何 Minecraft 资产；所有 Minecraft 代码均由用户在自己机器上
-从自己的副本就地打补丁。
+MIT。本项目不附带任何 Minecraft 素材；所有 Minecraft 代码都在用户机器上由用户自己的副本本地打补丁。

@@ -1,7 +1,8 @@
-# pre118 精确地形（P12E.01–05）
+# 1.1.0-beta.1 预发布（REL.01–05）
 
-- [x] P12E.01 已记录安装件、工作树与基线。种子 1729，主世界，串行生成，新世界，近域 (3,−2)、墙侧 (784427,0)、X=1e15 各读 98,304 格。
-- [x] P12E.02 已扩展 Release112 密度链。默认和近域逐格差异均为 0／98,304，仅开启且 |F| > 2^36 时用精确运算。
-- [x] P12E.03 X=1e15 与 1e307 均生成 FULL 区块且有固体，密度格点各 825／825 有限。两帧与停服重启读回各 0／98,304，串行耗时已入台账。
-- [x] P12E.04 非法配置已拒绝。离线构建、坐标检查通过，已覆盖安装并核对构件哈希。
-- [x] P12E.05 验收证据与实现一并中文提交。
+- [x] REL.01 版本号：`VERSION` 1.0.3 → `1.1.0-beta.1`；CHANGELOG 写入 1.1.0-beta.1 段（含已知限制）。
+- [x] REL.02 文档：README / README.zh-CN / INSTALL / USAGE(.en) / CONFIG(.en) / WORKFLOW /
+      GENERATOR-OPTIONS / PRECISION-SAMPLING 更新；过程类文档移入 `temp/`。
+- [x] REL.03 构建：`:patcher-cli:build :mod:build` 产物与 VERSION 对齐。
+- [x] REL.04 打包：`FarLands-G1-1.1.0-beta.1.zip`（patcher-cli、mod、INSTALL、README、docs、LICENSE）。
+- [x] REL.05 发布：GitHub pre-release，附压缩包；台账追加安装件哈希与发布记录。

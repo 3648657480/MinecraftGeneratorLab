@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> Version 1.0.0 (authority: repo-root VERSION)
+> Version 1.1.0-beta.1 (authority: repo-root VERSION)
 
 Working rules for any agent or contributor on this project.
 These are binding. Violations waste time and produce wrong experimental results.
@@ -87,9 +87,12 @@ the half-built pieces stacked into a mess. This is binding:
   坐标为键的容器（ChunkMap 三表、DistanceManager、票据、光照、BE、POI、计划 tick、
   结构键、实体）；存档写绝对坐标，零帧走原版路径。
 - 远域生成使用**插值 + 绝对坐标传播**，逐点 raw 采样已删除（2026-12-02）。
+- 噪声模式 `pre118` / `post118` / `mc263` / `mc263_debug` / `cwg`、`exact_terrain`
+  精确采样（默认关）、可移动的 384 高度 Y 窗口与解锁模式（`-Dfarlands.unlock=true`）
+  已实现，验收与限制见 `docs/STATUS.md` 与 `docs/CONFIG.md`。
 - 2048/2560 宽键方案与“epoch / 归档搬迁”均已放弃；C2ME 式并行 worldgen 已移植但
   **默认关闭**（`-Dfarlands.worldgen.parallel=true` 可开）。
-- 上述事实优先于本文件旧版本里“epoch 架构已退役 / wide2560 可选”的表述。
+- 上述事实优先于本文件旧版本里的表述。
 - Fork jar must be identity-patched (wide + continuity) and
   kept in sync with the mod's patch set. Mismatch = double conversion.
 - Config sources: the global template `config/farlands-g1.properties`
@@ -107,8 +110,8 @@ the half-built pieces stacked into a mess. This is binding:
 ## References
 
 - Player safety red lines R1-R6: `docs/USAGE.md` (zh) / `docs/USAGE.en.md` (en)
-- Canonical home of R7-R11 and the five iron rules: this file
+- Canonical home of R7-R12 and the five iron rules: this file
 - Workstream ledger (single source of status): `docs/STATUS.md`
 - Config reference + presets: `docs/CONFIG.md` / `docs/CONFIG.en.md`
-- Roadmap and lessons: `docs/ROADMAP.md`
-- Review: `docs/REVIEW.md`
+- Roadmap and lessons: `temp/ROADMAP.md` (archived)
+- Review: `temp/REVIEW.md` (archived)
