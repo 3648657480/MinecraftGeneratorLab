@@ -5,6 +5,27 @@
 
 更新：2026-12-14
 
+## CWG double 第一版
+
+- **paused（CWG.04b 待定）**。近域、帧不变性、远域、存档、旧模式回归和安装均已验收。重启条件是明确允许调整参考密度公式的哪一项，以便绝对 Y=1000000 窗口出现地形。起点 `ab84dd0`，分支 `integration/2026-12-10`。专服与逐格比较为验收探针。 [清单](TASK.md) · [共享状态](../build/cwg/shared-state.txt)
+
+移植 infs-noise `508c6ee` 的 FlowNoise 梯度、种子折叠、四路噪声和先钳后分的 depth。主世界的运行时 `RandomState` 替换 `NoiseRouter.finalDensity`。原版大陆度、侵蚀度及脊噪声驱动 offset/factor 样条，生成填充与基础柱查询使用该密度链，按 4/8/4 插值。含水层在负密度侧返回空气。群系、表层、雕刻和地物沿用 26.3，移开的 Y 窗口跳过地物阶段。
+
+CWG.01–05 使用种子 1729、默认主世界，关闭结构及并行生成。每组新建专服世界，存档测试重启同一世界。运行日志记录 `cwg-double-v1`、构件哈希和 `save-all flush`。
+
+| 验收 | 结果 |
+| --- | --- |
+| 近域 FULL | 绝对区块 (3,−2)，Y=−64…319。非空气、非流体 33,316／98,304；扣除短草和落叶后为 **33,308／98,304（33.88%）**。256 列固体顶高 56…74，中位数 67。水和岩浆各 0。 |
+| 帧不变性 | 同一绝对区块，section 原点 (0,0,0) → (1,0,0)，方块状态 **0／98,304** 差异。 |
+| 远域 | Z=0，区块起始 X 为 2147483632 和 2147483648，均 FULL、flush 后正常退出。每块 98,304 个有限密度值。顶高均 **310…319**，各 128／256 列触及窗口上沿。顶面有起伏，窗口截断了部分地形，无法判断完整穹顶。FULL 后东块有 1 格水和 2 格岩浆，西块有 1 格岩浆。地形阶段的对应格均为非流体。 |
+| 高空窗口 | 绝对区块 (3,−2)，Y=999936…1000319，FULL，98,304 格全空气。按比例还原的密度范围 **−1,000,314.1875…−999,881.375**。同层密度随 X/Z 变化，绝对高度扣减使本样本仍全负。 |
+| 存档 | (56,100,−24) 放置钻石块，flush 后重启，服务端读取及第二次存档核对通过。 |
+| 回归 | `pre118`、`post118`、`mc263` 在 (3,−2) 与起点构件各 **0／98,304** 差异。 |
+
+CWG.04a 首轮远域缓冲 98,304 格全为 NaN。在 (2147483648,0,0) 量得 high 八度输出约 −1.10×10⁴²，超过 float 量级。第二轮仅调整 double 到 float 的桥接，采用 2⁻³² 缩放并保留插值余量。东块缓冲密度 −9.65×10³⁴…9.39×10³⁴，西块 −8.59×10³⁴…8.36×10³⁴。近域两轮方块状态一致。 [原始八度](../build/cwg/raw-probe.log) · [逐格统计](../build/cwg/round2-acceptance.json) · [密度探针日志目录](../build/cwg/round2-density/retry/worlds) · [重启日志](../build/cwg/persist-read-round2.log)
+
+JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 通过。已覆盖安装至 `26.3-A FarLands`，本轮前版本备份后缀为 `.jar.before-cwg-ab84dd0`。构建、专服、实装 mod SHA-256 均为 `cc0b50084f05ad11dbfbba9d57efc18b9022ad0e9165dbb503ba1e0e77c9e49b`。验收及实装 identity fork SHA-256 为 `116cad8d9ba3c3b0917afb1681f666a0b59a086755a8570fae5c0a9281adc921`。patcher-cli SHA-256 为 `df01c8ba79d1ee16b616b61dcc354031855db156eb92c14637ee49f1535ed740`。 [构建](../build/cwg/round2-build.log) · [安装](../build/cwg/round2-install.json)
+
 ## pre118 1.12.2 主世界结构
 
 - **paused（ST.01–03 完成）**。边界为官方流程、矿井参照及当前实装基线。重启条件是确定可复用的现成资源或原创布局及对应验收口径。官方世界和采集脚本是验收探针。起点 `1488a32`，实际分支 `integration/2026-12-10`。 [清单](TASK.md) · [共享状态](../build/pre118-structures/shared-state.json) · [Mojang 服务端 JAR](https://piston-data.mojang.com/v1/objects/886945bfb2b978778c3a0288fd7fab09d315b25f/server.jar)

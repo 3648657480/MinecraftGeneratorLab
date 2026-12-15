@@ -6,6 +6,7 @@ import com.farlands.g1.util.GenerationCoordinateProbe;
 import com.farlands.g1.util.WideIdentity;
 import com.farlands.g1.window.FrameCoordinates;
 import com.farlands.g1.window.LocalGenerationBounds;
+import com.farlands.g1.worldgen.cwg.CwgNoiseSystem;
 import com.farlands.g1.worldgen.pre118.Pre118TerrainProvider;
 import java.math.BigInteger;
 import java.util.Set;
@@ -59,6 +60,13 @@ public abstract class NoiseBasedChunkGeneratorWideOriginMixin {
                     absolute.x(), absolute.z(), local.getMinBlockX(), local.getMinBlockZ(),
                     absolute.x().shiftLeft(SectionPos.SECTION_BITS), absolute.z().shiftLeft(SectionPos.SECTION_BITS),
                     () -> Pre118TerrainProvider.fillTerrain(seed, absolute, chunk, frame.sectionOrigin().y().shiftLeft(4))), executor);
+        }
+        if (CwgNoiseSystem.uses(randomState)) {
+            FarProjection.countTestgenInterpolation();
+            return CompletableFuture.supplyAsync(() -> FarRandom.inFrame(frame,
+                    () -> FarProjection.withGenerationFrame(frame, local,
+                            () -> FarProjection.withCwgSectionY(frame.sectionOrigin().y(), task),
+                            GenerationCoordinateProbe.ENABLED)), executor);
         }
         if (frame.sectionOrigin().x().signum() == 0 && frame.sectionOrigin().z().signum() == 0) {
             FarProjection.countTestgenInterpolation();

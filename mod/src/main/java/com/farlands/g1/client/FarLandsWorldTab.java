@@ -73,11 +73,9 @@ public class FarLandsWorldTab extends GridLayoutTab {
         pair(h, font, "噪声", "Noise",
             "pre118 使用 1.12.2 的主世界基础地形与表层。post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "
                 + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true。",
-            "pre118 uses 1.12.2 overworld terrain and surfaces. post118 uses 26.2 folding and sampling. mc263_debug requires JVM arguments "
+            "pre118 uses 1.12.2 overworld terrain and surfaces. post118 uses 26.2 folding and sampling. cwg uses CubicWorldGen overworld density. mc263_debug requires JVM arguments "
                 + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true.",
             noise);
-        h.addChild(warn(font, "cwg 尚未实现，无法用于创建世界。",
-                "cwg is not implemented and cannot be used to create a world."), 4);
 
         pair(h, font, "\u6d41\u4f53 tick \u9650\u5236", "Fluid ticks",
             "fluid_tick_limit\uff1a\u6bcf tick \u6d41\u4f53 tick \u4e0a\u9650\uff080 = \u4e0d\u9650\uff09\u3002",

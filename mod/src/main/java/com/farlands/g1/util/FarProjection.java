@@ -148,6 +148,27 @@ public final class FarProjection {
         return origin != null && origin.shiftBAxes() ? samplerCoordinate(origin.blockX(), v - origin.localBlockX()) : v;
     }
 
+    private static final ThreadLocal<BigInteger> CWG_BLOCK_Y = new ThreadLocal<>();
+
+    public static <T> T withCwgSectionY(BigInteger sectionY, Supplier<T> task) {
+        BigInteger previous = CWG_BLOCK_Y.get();
+        CWG_BLOCK_Y.set(sectionY.shiftLeft(SectionPos.SECTION_BITS));
+        try {
+            return task.get();
+        } finally {
+            if (previous == null) {
+                CWG_BLOCK_Y.remove();
+            } else {
+                CWG_BLOCK_Y.set(previous);
+            }
+        }
+    }
+
+    public static double cwgSamplerY(int localY) {
+        BigInteger origin = CWG_BLOCK_Y.get();
+        return origin == null ? localY : samplerCoordinate(origin, localY);
+    }
+
     /** Noise sampler Z; see {@link #samplerX(int)}. */
     public static double samplerZ(int v) {
         GenerationOrigin origin = GENERATION_ORIGIN.get();

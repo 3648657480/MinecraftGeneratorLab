@@ -1,6 +1,7 @@
 package com.farlands.g1.mixin;
 
 import com.farlands.g1.window.FrameCoordinates;
+import com.farlands.g1.worldgen.cwg.CwgNoiseSystem;
 import com.farlands.g1.worldgen.pre118.Pre118TerrainProvider;
 import com.farlands.g1.worldgen.VerticalTerrain;
 import java.util.HashSet;
@@ -73,7 +74,8 @@ public class VerticalWindowGenerationMixin {
         var level = region.getLevel();
         var frame = FrameCoordinates.of(level);
         var sectionY = frame.sectionOrigin().y();
-        if (sectionY.signum() == 0 || Pre118TerrainProvider.applies(level, generator, chunk)) {
+        if (sectionY.signum() == 0 || CwgNoiseSystem.uses(randomState)
+                || Pre118TerrainProvider.applies(level, generator, chunk)) {
             return generator.buildTerrain(chunk, blender, randomState, structures, biomeManager, region, biomes);
         }
         if (!(generator instanceof NoiseBasedChunkGenerator noise)
@@ -102,7 +104,8 @@ public class VerticalWindowGenerationMixin {
         var level = context.level();
         var sectionY = FrameCoordinates.of(level).sectionOrigin().y();
         if (sectionY.signum() == 0 || Pre118TerrainProvider.applies(level, context.generator(), chunk)) return;
-        if (!SharedConstants.DEBUG_DISABLE_FEATURES && context.generator() instanceof NoiseBasedChunkGenerator noise
+        if (!CwgNoiseSystem.uses(level.getChunkSource().randomState())
+                && !SharedConstants.DEBUG_DISABLE_FEATURES && context.generator() instanceof NoiseBasedChunkGenerator noise
                 && VerticalTerrain.intersects(noise, chunk, sectionY.shiftLeft(4))) {
             var region = new VerticalTerrain.AbsoluteRegion(level, cache, step, chunk, sectionY.intValueExact());
             noise.applyBiomeDecoration(region, region.getChunk(chunk.getPos().x(), chunk.getPos().z()),

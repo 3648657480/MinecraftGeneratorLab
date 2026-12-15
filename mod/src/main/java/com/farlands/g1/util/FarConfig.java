@@ -282,8 +282,7 @@ public final class FarConfig {
         String selection = System.getProperty("farlands.noise", world.getProperty(NOISE, DEFAULT_NOISE)).trim();
         String base = switch (selection) {
             case "post118" -> "mc262";
-            case DEFAULT_NOISE, "mc263_debug", "pre118" -> DEFAULT_NOISE;
-            case "cwg" -> throw configViolation("noise=" + selection + " is not implemented");
+            case DEFAULT_NOISE, "mc263_debug", "pre118", "cwg" -> DEFAULT_NOISE;
             default -> throw configViolation("invalid noise mode '" + selection
                     + "'. Choose pre118, post118, mc263, mc263_debug or cwg.");
         };
@@ -319,6 +318,10 @@ public final class FarConfig {
 
     public static boolean pre118Noise() {
         return "pre118".equals(noise.mode());
+    }
+
+    public static boolean cwgNoise() {
+        return "cwg".equals(noise.mode());
     }
 
     public static boolean legacyNoiseSampling() {
