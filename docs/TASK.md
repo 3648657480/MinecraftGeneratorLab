@@ -10,10 +10,13 @@
       mod `farlands-g1-mod-1.1.0.jar` `92298267…`，patcher-cli `patcher-cli-1.1.0.jar` `3dc43244…`；
       `fabric.mod.json` version=`1.1.0`。
 - [x] REL.08 打包：`build/release/FarLands-G1-1.1.0.zip`（patcher-cli、mod、INSTALL、README×2、
-      LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）；zip SHA-256 与条目见 REL.12。
+      LICENSE、VERSION、CHANGELOG、docs/，不含 temp/；27 个条目）SHA-256
+      `61b3ca213553d9f896f5c47092799436db9a6aa81d1d26523f9c1995f6d0e015`（1,720,948 字节）。
 - [x] REL.09 本机装机与冒烟：旧 1.1.0-beta.1 mod 备份为 `.jar.before-1.1.0` 并移出 `mods/`，安装
       `farlands-g1-mod-1.1.0.jar`；用安装件启动专服，pre118／post118／mc263／cwg 四模式各把 (3,−2)
       生成为 FULL，日志含 `[FarLands-G1] 1.1.0`，98,304 格与已验收参照 0 差异，flush 后正常停服。
-- [ ] REL.10 文档提交、tag：提交「发布 1.1.0」并打 tag `v1.1.0`。
-- [ ] REL.11 同步 main：main 合并 `integration/2026-12-10`，树与发布记录一致。
-- [ ] REL.12 GitHub release（非 pre-release，附 zip）＋ 推送集成分支、main、tag；`STATUS` 记录链接与 zip 哈希。
+- [x] REL.10 文档提交、tag：提交 `4e12363`「发布 1.1.0：版本、文档与构建包装备」，打 tag `v1.1.0`。
+- [x] REL.11 同步 main：`main` 合并提交 `c4edd6a`，树与 `4e12363` 一致（本发布记录提交后再同步）。
+- [x] REL.12 GitHub release（非 pre-release，Latest，附 zip）：
+      https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases/tag/v1.1.0 ；
+      附件 digest 与本地 zip SHA-256 `61b3ca21…` 一致；集成分支、`main`、tag 已推送。
