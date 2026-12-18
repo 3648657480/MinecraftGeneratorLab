@@ -109,8 +109,10 @@ project.**
   structure starts are skipped in `pre118`.
 - `post118` still has a near-world difference of up to 24/20 blocks against
   the 26.2 reference in some real saves (not fixed).
-- Exact terrain generation is slow (seconds per chunk at 1e307); the CWG
-  exact path has no in-mod timing yet.
+- Exact terrain generation is slow (seconds per chunk). The CWG exact path is
+  verified up to `Double.MAX_VALUE` (~1.79e308), with in-mod single-chunk
+  TERRAIN time about 3.9-5.2 s at 1e15-1.79e308; post118/mc263 exact paths are
+  verified to 1e307.
 - `96/96` unlock is experimental. Chunk loading is rate-limited, so the loaded
   area grows slowly; memory and tick load depend on how long the world runs.
 - `mc263_debug` requires
