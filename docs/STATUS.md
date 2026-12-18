@@ -13,11 +13,13 @@ REL.06 `VERSION` 1.1.0-beta.1 → `1.1.0`；`AGENTS.md`、`INSTALL.md`、`README
 
 REL.07 构建：JDK 25 离线 `:patcher-cli:build :mod:build frameCoordinateCheck` → `BUILD SUCCESSFUL`（输出含 `PASS frame-change-payload-v1`、`PASS frame-bigint-v1`）。mod `farlands-g1-mod-1.1.0.jar` SHA-256 `922982674592c22bf1c27bb59e7174fbf6e47d6fcaf97c62b31ff8b57cd7a3b4`；patcher-cli `patcher-cli-1.1.0.jar` SHA-256 `3dc43244c2d2b66b1be82191830b044df0b5e4df0db469b9ceb47b4138ba00c7`。[构建](../build/release-1.1.0/build.log)
 
-REL.08 打包：`FarLands-G1-1.1.0.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）；zip SHA-256 与条目见 REL.12。
+REL.08 打包：`FarLands-G1-1.1.0.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/；27 个条目）SHA-256 `61b3ca213553d9f896f5c47092799436db9a6aa81d1d26523f9c1995f6d0e015`（1,720,948 字节）；GitHub 附件 digest 核对一致。[打包清单](../build/release-1.1.0/manifest.json)
 
 REL.09 本机装机与冒烟：旧 1.1.0-beta.1（`e4e1c6fe…`）备份为 `farlands-g1-mod-1.1.0-beta.1.jar.before-1.1.0` 并移出 `mods/`，安装 `farlands-g1-mod-1.1.0.jar`（`92298267…`）；在用 fork `116cad8d…`。用安装件启动专服，pre118／post118／mc263／cwg 四模式各把 (3,−2) 生成为 FULL，日志含 `[FarLands-G1] 1.1.0 no-epoch build`、对应 `world-noise-v1`、`testgen-grid-v4`、`Done (` 和 `Saved the game`，无异常；各 98,304 格与 `build/exact-terrain/baseline/worlds/<mode>-near/states.txt` 0 差异（`becbfc9d…`、`6b781e1a…`、`6b781e1a…`、`b3a7e052…`）。本轮未跑图形客户端与 96/96 实机回归。
 
-REL.10–12 标签 `v1.1.0`、`main` 同步与 GitHub release 记录见后续发布记录。
+REL.10–12 标签 `v1.1.0` → `4e12363`（发布提交）；`main` 合并提交 `c4edd6a`，树与本发布记录提交前的 `integration/2026-12-10` 一致；本发布记录提交后再次同步 `main`。GitHub release（非 pre-release，Latest）：
+https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases/tag/v1.1.0
+附件 `FarLands-G1-1.1.0.zip` SHA-256 `61b3ca21…`；集成分支、tag 与 main 已推送（代理 `127.0.0.1:17891`）。
 
 ## CWG 高精度上限与计时（CWGX.01–06）
 
