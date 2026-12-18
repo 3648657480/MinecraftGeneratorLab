@@ -2,6 +2,45 @@
 
 > Current version: see repo-root `VERSION` (the single authority).
 
+## 1.1.0 — 2026-12-18 (stable)
+
+First stable release of the 1.1 line. The code is unchanged from
+1.1.0-beta.1; since that beta the following verification and documentation
+updates were added.
+
+### Verified
+
+- **CWG exact terrain upper range**: with `exact_terrain=true`, `cwg` chunks at
+  absolute X = 10^308 (beyond the signed 1024-bit range), near
+  `Double.MAX_VALUE` (~1.79e308), the negative side, and both sides of 2^1023
+  generate FULL; frame shifts (+3 chunk origin) and repeated generation differ
+  by 0/98,304 blocks, and saving then reloading the same world returns
+  0/98,304 differences. With `exact_terrain=false` those extreme samples are
+  all air.
+- **CWG exact in-mod timing**: one TERRAIN chunk, single worker, cold JVM,
+  single measurement: near double 2,654 ms; near with the exact switch enabled
+  2,703 ms (exact path not triggered); 1e15 exact 3,921 ms; 1e307 exact
+  4,395 ms; 1e308 exact 4,397 ms; ~1.79e308 exact 5,168 ms.
+- **No signed 1024-bit limit**: the exact path evaluates coordinates as
+  arbitrary-precision `BigDecimal`; coordinates beyond 2^1023 are not rejected.
+  Details and hashes: docs/STATUS.md CWGX.01–06.
+
+### Known limitations
+
+- `pre118` legacy structures (mineshafts, villages, strongholds, scattered
+  structures, ocean monuments, woodland mansions) are not implemented; modern
+  structure starts are skipped in `pre118`.
+- `post118` still has a near-world difference of up to 24/20 blocks against the
+  26.2 reference in some real saves (not fixed).
+- Exact terrain generation is slow (seconds per chunk): CWG exact 3.9–5.2 s per
+  TERRAIN chunk at 1e15–1.79e308; post118/mc263 exact are verified to 1e307.
+- `mc263` cannot reproduce the 26.2 far wall under normal semantics.
+- CWG.04b is paused: at an absolute Y window of 1e6 the reference density
+  formula gives all air.
+- `96/96` unlock is experimental: one user run stayed around 1,000–2,000
+  loaded chunks at 60+ FPS because chunk loading is rate-limited; no automated
+  96/96 world has been generated.
+
 ## 1.1.0-beta.1 — 2026-12-15 (first beta, pre-release)
 
 ### Added

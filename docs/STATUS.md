@@ -3,7 +3,68 @@
 > 规则见 `AGENTS.md` R11：每条战线只能是 **closed / paused / in progress** 之一；
 > 状态变更与代码同一次提交；探针/调试渲染不是交付物。
 
-更新：2026-12-15
+更新：2026-12-18
+
+## 1.1.0 正式发布（REL.06–12）
+
+- **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)
+
+REL.06 `VERSION` 1.1.0-beta.1 → `1.1.0`；`AGENTS.md`、`INSTALL.md`、`README(.zh-CN).md`、`USAGE(.en).md`、`PRECISION-SAMPLING.md` 去掉预发布措辞；`CHANGELOG.md` 新增 1.1.0 段（Verified / Known limitations）；README、USAGE、CHANGELOG 的 pre118 结构说明改为实际范围（已实现地牢、湖泊、矿脉、树、花草、生物与冰雪；未实现矿井、村庄、要塞、零散遗迹、海底神殿、林地府邸）。
+
+REL.07 构建：JDK 25 离线 `:patcher-cli:build :mod:build frameCoordinateCheck` → `BUILD SUCCESSFUL`（输出含 `PASS frame-change-payload-v1`、`PASS frame-bigint-v1`）。mod `farlands-g1-mod-1.1.0.jar` SHA-256 `922982674592c22bf1c27bb59e7174fbf6e47d6fcaf97c62b31ff8b57cd7a3b4`；patcher-cli `patcher-cli-1.1.0.jar` SHA-256 `3dc43244c2d2b66b1be82191830b044df0b5e4df0db469b9ceb47b4138ba00c7`。[构建](../build/release-1.1.0/build.log)
+
+REL.08 打包：`FarLands-G1-1.1.0.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）；zip SHA-256 与条目见 REL.12。
+
+REL.09 本机装机与冒烟：旧 1.1.0-beta.1（`e4e1c6fe…`）备份为 `farlands-g1-mod-1.1.0-beta.1.jar.before-1.1.0` 并移出 `mods/`，安装 `farlands-g1-mod-1.1.0.jar`（`92298267…`）；在用 fork `116cad8d…`。用安装件启动专服，pre118／post118／mc263／cwg 四模式各把 (3,−2) 生成为 FULL，日志含 `[FarLands-G1] 1.1.0 no-epoch build`、对应 `world-noise-v1`、`testgen-grid-v4`、`Done (` 和 `Saved the game`，无异常；各 98,304 格与 `build/exact-terrain/baseline/worlds/<mode>-near/states.txt` 0 差异（`becbfc9d…`、`6b781e1a…`、`6b781e1a…`、`b3a7e052…`）。本轮未跑图形客户端与 96/96 实机回归。
+
+REL.10–12 标签 `v1.1.0`、`main` 同步与 GitHub release 记录见后续发布记录。
+
+## CWG 高精度上限与计时（CWGX.01–06）
+
+- **closed（CWGX.01–06）**。起点 `2eb3b11`，分支 `integration/2026-12-10`。种子 1729，默认主世界、新世界，`mode=vanilla`、`noise=cwg`，结构与并行生成沿用验收 harness（`generate-structures=true`，并行生成关闭），视距和模拟距离 4。探针与临时世界位于忽略目录 `build/cwg-extreme`。本轮不改代码，只补上限验证、存读与模组内计时；CWG.04b 仍 paused。[清单](TASK.md) · [上限结果](../build/cwg-extreme/extreme-results.json) · [计时](../build/cwg-extreme/bench/results.json) · [构建](../build/cwg-extreme/build-retry.log)
+
+CWGX.01–02 上限（绝对区块 Y=−64…319 共 98,304 格；样本均 FULL、无异常；exact on 日志均含 `[CwgExact] first exact sample`，off 均无）：
+
+| 绝对 X | exact on 非空气（水／熔岩） | exact off 非空气 | 换帧差异（原点 +3 chunk） | on 状态 SHA-256 前缀 |
+| --- | ---: | ---: | ---: | --- |
+| `10^308` | 51,196（0／3） | 0 | 0／98,304 | `bb46ee5f…` |
+| `⌊Double.MAX_VALUE/16⌋·16` | 50,894（2／0） | 0 | 0／98,304 | `63c4438f…` |
+| `−10^308` | 51,175（1／3） | 0 | 0／98,304 | `289cea22…` |
+| `−⌊Double.MAX_VALUE/16⌋·16` | 49,808（0／1） | — | — | `fcb5827e…` |
+| `2^1023` | 50,117（1／1） | — | — | `236b129f…` |
+| `2^1023−16` | 49,882（1／1） | — | — | `f50cca80…` |
+
+日志含 `[FarLands-G1] 1.1.0-beta.1 no-epoch build`、`world-noise-v1 noise=cwg fold=mc263 sampling=mc263`、`cwg-double-v1 seed=1729 cell=4/8/4`、`exact-terrain-v1 enabled=true pre118=false cwg=true`。`10^308` 重复生成与换帧均 0／98,304（哈希相同）；off 组在三个坐标均为全空气且哈希相同 `c22992a1…`。`[CwgExact] first exact sample` 只出现在 exact on 且坐标过门限的样本。
+
+CWGX.03 存读：`10^308` 与 `Double.MAX_VALUE` 两个世界 flush 停服后复制重启，`farlands-origin.txt` 仍为 `frame-v1 <chunk> 0 0`，日志含 `pathInterp=0`，读回区块与生成时 0／98,304 差异，未重新生成地形。[重载日志](../build/cwg-extreme/reload)
+
+CWGX.04 模组内计时：每世界仅一个新区块，单生成线程（`-XX:ActiveProcessorCount=4 -Xmx2G -Dmax.bg.threads=1 -Dfarlands.worldgen.parallel=false`，`-Dfarlands.testgen.seam=0`、`-Dfarlands.testgen.seam.terrainOnly=true`），取 `[Terrain] start` 到 `[Terrain] done` 的墙钟时间；单次测量、新世界冷 JVM，未做优化。
+
+| 样本 | 绝对 X | exact_terrain | 单区块 TERRAIN |
+| --- | ---: | --- | ---: |
+| near-off | 48 | false | 2,654.14 ms |
+| near-on | 48 | true（未触发精确路径） | 2,703.26 ms |
+| far-on | ≈10^15 | true | 3,921.49 ms |
+| 1e307-on | ≈10^307 | true | 4,394.57 ms |
+| 1e308-on | ≈10^308 | true | 4,396.86 ms |
+| max-on | ≈1.79e308 | true | 5,168.40 ms |
+
+CWGX.05 有符号 1024 位范围外语义：本实现精确路径不用 `Int1024`/`Binary1280`，坐标以 `BigDecimal` 任意精度参与计算；`|X| ≥ 2^1023`（上游有符号 1024 位容器之外）不拒绝，继续生成，int32 晶格饱和、哈希、八度顺序与折叠规则不变。`2^1023−16` 与 `2^1023` 两侧均生成 FULL、无异常。构建验证：JDK 25 离线 `:mod:build :patcher-cli:build frameCoordinateCheck` 首轮在 `PASS frame-change-payload-v1` 后的 Windows 临时目录删除阶段中断（`DirectoryNotEmptyException`，与 ET.05 同类的瞬时问题），原命令重跑 `BUILD SUCCESSFUL`，含 `PASS frame-bigint-v1`；构建件 mod SHA-256 仍为 `e4e1c6fea93f16cd5f26b4fdbb14a40700f10d142ffd4abec3a4484b2408180c`，与已装 1.1.0-beta.1 相同，无需重装。
+
+CWGX.06 文档同步：USAGE(.en)、CONFIG(.en)、PRECISION-SAMPLING、README 与 README.zh-CN 的已知限制已更新为本节事实。
+
+## 1.1.0-beta.1 本机装机与冒烟
+
+- **closed（R.01–04）**。起点 `fa768fd`，分支 `integration/2026-12-10`。本机游戏目录
+  `26.3-A FarLands`，种子 1729，默认主世界、新世界，视距和模拟距离 4，样本绝对区块 (3,−2)，
+  结构与并行生成设置沿用验收参照 harness（`generate-structures=true`，并行生成关闭）。
+  验收探针与临时世界位于忽略目录 `build/release-install`。 [清单](TASK.md) · [装机](../build/release-install/install.json) · [冒烟](../build/release-install/smoke.json)
+
+R.01 发布件哈希复核：zip `31e14fed…`、mod `e4e1c6fe…`、patcher-cli `b2b831bb…` 与 REL.03/REL.04 记录一致；在用版本 jar 为 wide + continuity identity fork `116cad8d…`；旧 mod `farlands-g1-mod-1.0.3.jar` 为 `2de3810a…`。
+
+R.02 旧 mod 复制备份为 `farlands-g1-mod-1.0.3.jar.before-1.1.0-beta.1`（哈希 `2de3810a…`）并移出 `mods/`；安装 `farlands-g1-mod-1.1.0-beta.1.jar`，安装件哈希 `e4e1c6fe…`；`mods/` 中活动 `.jar` 只有该件。
+
+R.03 用安装后的 jar 启动专服，pre118、post118、mc263、cwg 四模式各把 (3,−2) 生成为 FULL，日志含 `[FarLands-G1] 1.1.0-beta.1 no-epoch build`、对应 `world-noise-v1`、`testgen-grid-v4`、`Done (` 和 `Saved the game`，无异常；各 98,304 格状态与 `build/exact-terrain/baseline/worlds/<mode>-near/states.txt` 0 差异，SHA-256 依次为 `becbfc9d…`、`6b781e1a…`、`6b781e1a…`、`b3a7e052…`。本轮未跑图形客户端与 96/96 实机回归。
 
 ## 1.1.0-beta.1 预发布（REL.01–05）
 
