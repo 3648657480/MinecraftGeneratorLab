@@ -1,6 +1,6 @@
 # FarLands G1 Manual
 
-> Version: see repo-root `VERSION` (currently `1.1.0-beta.1`, pre-release).
+> Version: see repo-root `VERSION` (currently `1.1.0`).
 > Install: [INSTALL.md](../INSTALL.md) - Config: [CONFIG.en.md](CONFIG.en.md) - Ledger: [STATUS.md](STATUS.md)
 > Rule R8: write the expectation, then check the result. Nothing unverified counts. Evidence for
 > every "verified" item here is in `STATUS.md`.
@@ -112,7 +112,7 @@ render load. Short visits are fine; watch memory for long sessions.
 
 ## 7. Known limitations
 
-- `pre118` legacy structures are not implemented; `pre118` skips modern structure starts.
+- `pre118` legacy structures (mineshafts, villages, strongholds, scattered structures, ocean monuments, woodland mansions) are not implemented; `pre118` skips modern structure starts. Dungeons, lakes, ores, trees, flora, passive mobs and snow/ice are implemented.
 - `post118` still has up to 24/20-block near-world differences in some real saves (not fixed).
 - Exact terrain is slow; in-mod single-chunk TERRAIN time for the CWG exact path is about 3.9-5.2 s at 1e15-1.79e308.
 - `mc263` cannot reproduce the 26.2 far wall under normal semantics.

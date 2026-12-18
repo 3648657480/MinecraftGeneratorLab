@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> Version 1.1.0-beta.1 (authority: repo-root VERSION)
+> Version 1.1.0 (authority: repo-root VERSION)
 
 Working rules for any agent or contributor on this project.
 These are binding. Violations waste time and produce wrong experimental results.

@@ -1,14 +1,14 @@
 # FarLands G1
 
 > [中文说明](README.zh-CN.md) | **English**
-> Version: see repo-root `VERSION` (currently `1.1.0-beta.1`, pre-release).
+> Version: see repo-root `VERSION` (currently `1.1.0`).
 
 A **Minecraft 26.3** port of the Far Lands toolset, aimed at wide coordinates
 (wide identity): no scaling and no fake coordinates, real terrain. The project
 ships an ASM patcher (fork jar), a Fabric mod with runtime support, and a
 self-contained configuration/UI layer.
 
-> **1.1.0-beta.1 is a pre-release.** Some features are marked experimental in
+> **This is the 1.1.0 stable release.** Some features are marked experimental in
 > the [changelog](CHANGELOG.md) and in the manuals. Read
 > [docs/USAGE.en.md](docs/USAGE.en.md) before playing far from the origin.
 
@@ -105,8 +105,10 @@ project.**
 
 ## Known limitations
 
-- `pre118` legacy structures (dungeons etc.) are not implemented; modern
-  structure starts are skipped in `pre118`.
+- `pre118` legacy structures (mineshafts, villages, strongholds, scattered
+  structures, ocean monuments, woodland mansions) are not implemented; modern
+  structure starts are skipped in `pre118`. Dungeons, lakes, ores, trees,
+  flora, passive mobs and snow/ice are implemented.
 - `post118` still has a near-world difference of up to 24/20 blocks against
   the 26.2 reference in some real saves (not fixed).
 - Exact terrain generation is slow (seconds per chunk). The CWG exact path is

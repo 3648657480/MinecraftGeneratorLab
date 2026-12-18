@@ -1,12 +1,12 @@
 # FarLands G1
 
 > **中文** | [English](README.md)
-> 版本：见仓库根目录 `VERSION`（当前 `1.1.0-beta.1`，预发布）。
+> 版本：见仓库根目录 `VERSION`（当前 `1.1.0`）。
 
 一个面向**宽坐标**（wide identity）的 **Minecraft 26.3** 远域工具集：不缩放、不伪造坐标、真实地形。
 项目包含 ASM 补丁器（fork jar）、Fabric 模组与运行时支持、配置与创建世界界面。
 
-> **1.1.0-beta.1 是预发布版。** 部分功能在 [CHANGELOG.md](CHANGELOG.md) 与手册中标为实验性。
+> **这是 1.1.0 正式版。** 部分功能在 [CHANGELOG.md](CHANGELOG.md) 与手册中标为实验性。
 > 远离原点游玩前，请先读 [docs/USAGE.md](docs/USAGE.md)。
 
 **玩家手册**：[中文](docs/USAGE.md) | [English](docs/USAGE.en.md)
@@ -81,7 +81,8 @@ Fabric 模组。**不包含** Minecraft 源码、反编译输出或游戏文件�
 
 ## 已知限制
 
-- `pre118` 未实现旧版结构（地牢等）；`pre118` 跳过现代结构起点。
+- `pre118` 未实现旧版结构（矿井、村庄、要塞、零散遗迹、海底神殿、林地府邸）；`pre118` 跳过现代结构起点。
+  旧版地牢、湖泊、矿脉、树、花草、生物与冰雪已实现。
 - `post118` 在某些真实存档里对 26.2 参照仍有最多 24/20 格的近域差异（未修）。
 - 精确地形生成很慢（每区块数秒）；CWG 精确路径已验证到 `Double.MAX_VALUE`（约 1.79e308），
   模组内单区块 TERRAIN 约 3.9–5.2 s（1e15–1.79e308 量级）；post118／mc263 精确路径已验证到 1e307。

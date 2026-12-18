@@ -5,6 +5,20 @@
 
 更新：2026-12-18
 
+## 1.1.0 正式发布（REL.06–12）
+
+- **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)
+
+REL.06 `VERSION` 1.1.0-beta.1 → `1.1.0`；`AGENTS.md`、`INSTALL.md`、`README(.zh-CN).md`、`USAGE(.en).md`、`PRECISION-SAMPLING.md` 去掉预发布措辞；`CHANGELOG.md` 新增 1.1.0 段（Verified / Known limitations）；README、USAGE、CHANGELOG 的 pre118 结构说明改为实际范围（已实现地牢、湖泊、矿脉、树、花草、生物与冰雪；未实现矿井、村庄、要塞、零散遗迹、海底神殿、林地府邸）。
+
+REL.07 构建：JDK 25 离线 `:patcher-cli:build :mod:build frameCoordinateCheck` → `BUILD SUCCESSFUL`（输出含 `PASS frame-change-payload-v1`、`PASS frame-bigint-v1`）。mod `farlands-g1-mod-1.1.0.jar` SHA-256 `922982674592c22bf1c27bb59e7174fbf6e47d6fcaf97c62b31ff8b57cd7a3b4`；patcher-cli `patcher-cli-1.1.0.jar` SHA-256 `3dc43244c2d2b66b1be82191830b044df0b5e4df0db469b9ceb47b4138ba00c7`。[构建](../build/release-1.1.0/build.log)
+
+REL.08 打包：`FarLands-G1-1.1.0.zip`（patcher-cli、mod、INSTALL、README×2、LICENSE、VERSION、CHANGELOG、docs/，不含 temp/）；zip SHA-256 与条目见 REL.12。
+
+REL.09 本机装机与冒烟：旧 1.1.0-beta.1（`e4e1c6fe…`）备份为 `farlands-g1-mod-1.1.0-beta.1.jar.before-1.1.0` 并移出 `mods/`，安装 `farlands-g1-mod-1.1.0.jar`（`92298267…`）；在用 fork `116cad8d…`。用安装件启动专服，pre118／post118／mc263／cwg 四模式各把 (3,−2) 生成为 FULL，日志含 `[FarLands-G1] 1.1.0 no-epoch build`、对应 `world-noise-v1`、`testgen-grid-v4`、`Done (` 和 `Saved the game`，无异常；各 98,304 格与 `build/exact-terrain/baseline/worlds/<mode>-near/states.txt` 0 差异（`becbfc9d…`、`6b781e1a…`、`6b781e1a…`、`b3a7e052…`）。本轮未跑图形客户端与 96/96 实机回归。
+
+REL.10–12 标签 `v1.1.0`、`main` 同步与 GitHub release 记录见后续发布记录。
+
 ## CWG 高精度上限与计时（CWGX.01–06）
 
 - **closed（CWGX.01–06）**。起点 `2eb3b11`，分支 `integration/2026-12-10`。种子 1729，默认主世界、新世界，`mode=vanilla`、`noise=cwg`，结构与并行生成沿用验收 harness（`generate-structures=true`，并行生成关闭），视距和模拟距离 4。探针与临时世界位于忽略目录 `build/cwg-extreme`。本轮不改代码，只补上限验证、存读与模组内计时；CWG.04b 仍 paused。[清单](TASK.md) · [上限结果](../build/cwg-extreme/extreme-results.json) · [计时](../build/cwg-extreme/bench/results.json) · [构建](../build/cwg-extreme/build-retry.log)
