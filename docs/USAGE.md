@@ -81,6 +81,52 @@
 - `/farlands wide load|read|unload <x> <z>`：更新手札里说明的远区块侧车操作（配合
   `wide_chunk_save`）。`read` 只读已保存的侧车。
 
+## 5.1 GeneratorLab（H1）
+
+H1 的 GeneratorLab 允许用声明式模板、节点图或 Java 源码自制密度生成器并加载到主世界。
+完整设计见 [GENERATORLAB.md](GENERATORLAB.md)，实现证据见 [STATUS.md](STATUS.md) 的
+`GL.*` 条目。v1 只替换主世界 `finalDensity`（密度=正实心、非正空气/流体），群系、表层、
+雕刻、含水层与地物仍走 mc263；生成器按方块求值，**没有**插值包装，也没有用户生成器的
+H1-exact 大坐标路径。
+
+**桌面编辑器**（`editor/`，Electron + TypeScript，独立进程；不修改运行中的世界）：
+
+```powershell
+cd C:\Project-H1
+.\gradlew.bat --offline :generatorlab-core:installDist :generatorlab-standalone:build
+cd editor
+npm install
+npm start
+```
+
+- ① 调参 **Tune**：打开随附预设（`rolling_hills` / `floating_isles` / `ridge_range`）或已保存实例，
+  只调整 schema 暴露的参数；改动后另存为新实例，不覆盖预设。
+- ② 模板 **Template**：选官方模板（当前 `heightfield.fbm`、`island.fbm3d`、`mountain.ridged`）
+  新建完整密度生成器实例；参数表单由核心 `templates` schema 自动生成，预览 XY/XZ 双画布
+  并支持鼠标悬停读密度。
+- ③ 编写 **Author**：节点图（`generatorlab.graph/1`，17 种节点）或 Java 源码（只针对
+  `com.generatorlab.api` 兼容层；进入 Java 子页会弹未沙箱安全提示，必须勾选知悉才能继续）。
+  从 Tune/Template 的“升层到 Author ▸”得到 Java 源码快照。
+
+**安装到世界**：编辑器“安装到世界…”或 `generatorlab-core compile <instance|graph|doc> --out <bundle>`
+后把 bundle 放到 `<world>/generatorlab/<id>/`，并在 `<world>/farlands.properties` 写
+`noise=generatorlab` 与 `generatorlab.generator=<id>`。世界首次成功加载写
+`<world>/generatorlab/bound.json`；之后缺包、class/文档哈希不符、或绑定到不同构建都会以
+`POLICY VIOLATION` 拒绝加载。只在世界创建时绑定，**要换生成器请用新世界**（已生成区块不会
+重建）。v1 `noise=generatorlab` 固定 mc263 折叠/采样，不能与 `exact_terrain=true` 同用。
+
+**导出独立模组**：编辑器“导出独立模组…”或核心
+`export <project> --runtime generatorlab-standalone/build/libs/generatorlab-standalone-*.jar --out <jar>`。
+导出物是自包含 Fabric 模组（`generatorlab_export`），目标 **Minecraft 26.3 + Fabric Loader 0.19.5+**，
+不依赖 H1/G1 或 Fabric API。它只接受 portable 生成器；只替换主世界 `finalDensity`；只对新世界
+生效（旧世界跳过，不写标记），世界绑定到 `generatorlab-export/binding.json`。每个游戏实例
+只应安装一个导出模组（固定 mod id，第二个会被 Fabric Loader 当作重复 mod 拒绝）。
+
+**已知边界**：`terrain.cwg4` 模板（对照内建 cwg 密度链）未实现；手写 Java 黑盒节点与任意
+Java→节点图反解析未实现；Electron 安装包打包与错误 MC 版本/重复 mod 的独立双装试次未做。
+导出/验收使用 Fabric Loom 的干净运行环境（未打补丁 MC 26.3，仅 `generatorlab_export`），
+不是图形客户端。
+
 ## 6. 红线（先读再调）
 
 ### R1 旧 epoch 配置键

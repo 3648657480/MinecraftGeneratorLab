@@ -151,3 +151,26 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
 5. **M4 Author**：节点图 → Java；Java 源码编辑/安全提示/诊断；升层。
 6. **M5 独立模组导出**：standalone runtime、jar 组装、干净 26.3 Fabric 实例验收。
 7. **M6 文档同步与最终验收**：CONFIG/USAGE/README、STATUS 证据、最终提交。
+
+## 11. 实现状态（2026-12-19）
+
+- 已落地并按 GL 条目验收：generatorlab-api/core（GL.01–04）、H1 `noise=generatorlab` 接入与
+  冻结 bundle/绑定（GL.05–07）、模板运行时与 Electron Tune/Template 编辑器 + 双画布预览
+  （GL.08–10、10b）、Author 节点图/Java 源码 + 安全弹窗 + portable lint（GL.11–12）、
+  standalone 运行时与自包含导出 + 干净 Loom 运行环境对照（GL.13–15）。
+- 与最初设计不同的落地事实：
+  - v1 `GeneratorLabDensity` 不加插值：生成器在每个绝对方块位置的值就是 finalDensity。
+  - 模板只落地 3 个（`heightfield.fbm`、`island.fbm3d`、`mountain.ridged`）；`terrain.cwg4`
+    paused，未与内建 cwg 做逐位对照。
+  - 节点图是 `generatorlab.graph/1`（17 种节点），只做图→Java 文档单向物化；没有黑盒
+    Java 节点或 Java→图解析。端口连线在检查器里用下拉选择，画布用 SVG 画边。
+  - 导出 jar 把 API/core 的 class 摊平到同一个 jar（不是嵌套 jar）：Fabric 开发运行环境
+    不加载嵌套 jar；生产/开发都作为自包含单 jar 使用。导出 metadata 为
+    `generatorlab.export/1`（`/generatorlab-export.json` + `/generatorlab-export/generator.json`）。
+  - 导出世界绑定文件为 `<world>/generatorlab-export/binding.json`；旧世界无 marker 时跳过，
+    新世界（未 initialized 且无 region 文件）首次创建 marker。
+  - Electron 安装包打包（GL.08b）、错误 MC 版本/重复导出模组独立试次（GL.15b）仍 paused；
+    已知边界与重启条件见 `docs/STATUS.md`。
+- 证据与命令：`docs/STATUS.md` 的 `GL.*` 段；构建/测试入口
+  `gradlew.bat --offline :generatorlab-core:test :mod:build frameCoordinateCheck :generatorlab-standalone:build`、
+  `cd editor && npm test`。

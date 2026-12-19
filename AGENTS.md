@@ -103,6 +103,12 @@ the half-built pieces stacked into a mess. This is binding:
   `FarConfig.ConfigException`, normal crash report + shutdown sequence).
   A world config that still carries a retired epoch key is rejected the same
   way; old worlds are not migrated.
+- **H1 / GeneratorLab（generatorlab 分支）**：桌面 `editor/`（Electron，三层 Tune/Template/Author）、
+  纯 Java `generatorlab-api`/`generatorlab-core`、H1 世界键 `noise=generatorlab` +
+  `generatorlab.generator=<id>`（冻结包在 `<world>/generatorlab/<id>/`，绑定 `bound.json`）、
+  独立导出 `generatorlab-standalone`/`generatorlab-clean-rig`。设计见 `docs/GENERATORLAB.md`，
+  状态与证据见 `docs/STATUS.md` GL.*；v1 只做 density/portable，paused 项（CWG 模板、黑盒节点、
+  安装包、错误版本/重复模组试次）边界写在 STATUS。
 - Push only when the user's proxy is on; the user controls it.
 - Chinese files: use read/write/edit tools, never PowerShell
   Get-Content/Set-Content. Fork copies need UTF-8 BOM.

@@ -112,6 +112,7 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 | `replaceUndergroundLavaBlock` | `minecraft:air` | 地底熔岩的目标方块 |
 | `disabledStructureSpawn` | `false` | 停止创建新的原版结构起点 |
 | `disabledEntitySpawn` | `false` | 禁用区块生成动物、常规自然刷怪与按世界 tick 的特殊自然生成 |
+| `generatorlab.generator` | 空 | `noise=generatorlab` 时必填：`<world>/generatorlab/<id>/` 冻结生成器包 id（`[a-z][a-z0-9_]{1,31}`）；v1 只支持 portable；详见 [GENERATORLAB.md](GENERATORLAB.md) |
 
 `exact_terrain` 接受 `true` 或 `false`。在 `pre118`、`post118`、`mc263`、其调试模式与 `cwg` 中，任一缩放后采样轴绝对值严格超过 2^36 时启用。pre118 按八度检查 X/Z，保留 int32 晶格饱和和回绕，极大的密度按区块统一缩放后进入 double 插值。现代混合噪声的默认水平比例为 171.103，沿用该模式的折叠及 int32 晶格饱和规则，极大的结果进入 float 密度图前保留符号并限制幅值。CWG 按四路噪声各自最高阶的缩放坐标检查三轴（X/Z 首个触发方块坐标约 401,626,370，Y 约 803,252,740）；使用同一张梯度表、哈希、八度顺序与 int32 饱和，精确计算完整密度链后再缩放入 float。精确路径不用有符号 1024 位整数容器，坐标以 BigDecimal 任意精度参与计算，已验证到 `Double.MAX_VALUE`（约 1.79e308）与 2^1023 两侧；模组内单区块 TERRAIN 计时见 `STATUS.md` CWGX.04。
 
@@ -175,6 +176,7 @@ pro_sample_offset_x  pro_sample_offset_z  pro_sample_scale  spawnset
 | `cwg` | 主世界 CubicWorldGen double 地形密度，4/8/4 插值，含水层只返回空气。群系、表层、雕刻和地物沿用 26.3。 |
 | `pre118` | 以 1.12.2 默认主世界为基础，关闭旧八度噪声的水平坐标折叠。仅用于主世界噪声生成器。生成并雕刻地形后，按绝对区块坐标回放水湖、熔岩湖、地牢、群系前置装饰、常规矿脉、水底沙斑／黏土斑／砂砾斑、树木、巨型蘑菇、花草、枯灌木、睡莲、小蘑菇、甘蔗、南瓜、仙人掌、水泉与熔岩泉，以及群系后置装饰。群系后置包括山地绿宝石与虫蚀石、丛林西瓜及藤蔓坐标抽样、沙漠井和沙漠／沼泽化石。随后按旧群系名单生成被动生物，并按逐列降水高度、温度和方块光照生成冰雪。旧群系映射到现有群系，每 4 格采样后写入存档。逐阶段对照条件与剩余结构见 [状态账本](STATUS.md)。 |
 | `cwg` | 主世界 CubicWorldGen double 地形密度，4/8/4 插值，含水层只返回空气。群系、表层、雕刻和地物沿用 26.3。 |
+| `generatorlab` | H1 的 GeneratorLab 自定义密度生成器。必须同时设 `generatorlab.generator=<id>`；读取世界目录 `generatorlab/<id>/` 的冻结包（文档、编译 class、manifest 哈希）并写 `generatorlab/bound.json` 绑定，缺包/哈希不符/绑定不符均 `POLICY VIOLATION`。只替换主世界 `finalDensity`；固定 mc263 折叠/采样；`exact_terrain=true` 与 mc262 覆盖会被拒绝。群系、表层、雕刻、含水层、地物仍为 mc263。详见 [GENERATORLAB.md](GENERATORLAB.md)。 |
 
 `-Dfarlands.noise=<值>` 可覆盖世界选择。诊断参数 `-Dfarlands.noise.fold=mc263|mc262` 和 `-Dfarlands.noise.sampling=mc263|mc262` 可分别覆盖对应路径。选择 mc262 采样时，折叠也须为 mc262。折叠后超出 int 晶格时，兼容采样采用 26.2 的饱和 int 取整和 double 插值，写入 float 密度图前限制幅值为 2^120。官方调试旗标与 mc262 折叠互斥。
 

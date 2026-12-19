@@ -5,9 +5,9 @@
 
 更新：2026-12-19
 
-## GeneratorLab / H1（GL.00–04 立项与 core，in progress）
+## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
-- **in progress（M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；
+- **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；
   工作目录 `C:\Project-H1`。H1 是派生出的独立项目，用户功能名 **GeneratorLab**。
   设计定稿见 [GENERATORLAB.md](GENERATORLAB.md)，本轮清单见 [TASK.md](TASK.md)。
 - 完成定义：清单 GL.00–GL.16 全勾；`generatorlab-api`/`generatorlab-core` 无头构建与测试通过；
@@ -15,6 +15,9 @@
   可编辑、预览、保存；导出独立 Fabric 模组在干净 26.3 实例通过逐块验收；证据在本账本。
 - 当前边界：v1 只自定义主世界 `finalDensity`，只支持 portable 语义；H1-exact 用户生成器
   不在 v1。旧 1.1.0 发布与更早各条记录保持原状。
+- **paused 附属项（不阻塞 v1 主交付）**：`terrain.cwg4` 模板（GL.09）、手写 Java 黑盒节点/
+  Java→图反解析（GL.11b）、Electron 安装包打包（GL.08b）、错误 MC 版本/重复导出模组独立
+  双装试次（GL.15b）。每项边界与重启条件见下方对应条与 [TASK.md](TASK.md)。
 
 GL.00（closed）设计定稿 `08622fd`：新增 [GENERATORLAB.md](GENERATORLAB.md)，重写 [TASK.md](TASK.md)
 为 GL.00–16，账本标 in progress；开工前写定范围、三层编号、API/导出/兼容性契约与完成定义。
@@ -178,8 +181,11 @@ GL.13–15（独立 Fabric 模组导出，完成）：新增 `generatorlab-stand
 `export <project> --runtime <jar> --out <jar>`：PortableGuard 检查 → 编译 → 生成
 `generatorlab.export/1` metadata/哈希 → 把 `generatorlab-api`/`generatorlab-core` 的 class
 **摊平进同一个 jar**（Fabric dev 环境不加载嵌套 jar；首次发现后改为自包含单 jar）并改
-fabric.mod.json 的 name/version。base runtime jar 94,995 字节 SHA-256
-`596801f8b2a77f2b142b405e4ad1a25a85a363c73cc26d8fd94f482c8fbf75b2`；导出
+fabric.mod.json 的 name/version。验收时的 base runtime jar 94,995 字节 SHA-256
+`596801f8b2a77f2b142b405e4ad1a25a85a363c73cc26d8fd94f482c8fbf75b2`（随后最终构建重编了
+含 Exporter 等同源 core 类的 runtime jar：100,038 字节 SHA-256
+`8e3cf0d4e4191bd61fd4e93e7429eecf4694d32209a1ded8720fb547a21b8043`；验收导出件保留在
+`build/generatorlab/m5/export/`，未改变）；导出
 `generatorlab-rolling_hills.jar` 99,692 字节 SHA-256
 `04cdf74292369e2808588fa89d88f1fae784aca8ee99d9f1a1080e7dadc43f1f`。
 
@@ -210,6 +216,25 @@ fabric.mod.json 的 name/version。base runtime jar 94,995 字节 SHA-256
   `minecraft: 26.3`、固定 mod id `generatorlab_export` 与 Fabric Loader 标准校验保证，未声称已实测）。
   干净环境是 Loom dev server（未打补丁 merged 26.3 + Loader 0.19.5，仅导出 mod），不是图形客户端。
   重启条件：需要图形客户端/正式安装器分发时补装包与实机冒烟。
+
+GL.16（文档与收尾，完成）：同步 `docs/USAGE.md` §5.1、`docs/CONFIG.md` 世界键与 `noise` 表、
+`README.zh-CN.md`、`CHANGELOG.md`（H1 / GeneratorLab unreleased 段）、`AGENTS.md` Key facts、
+`docs/GENERATORLAB.md` §11 实现状态；本轮改动的 6 个中文文档相对链接检查 0 断链。最终离线构建：
+`:generatorlab-api:build :generatorlab-core:build :mod:build :patcher-cli:build
+:generatorlab-standalone:build frameCoordinateCheck` → `BUILD SUCCESSFUL`（32 tasks；frame checks
+PASS），core 24 tests / 0 fail（
+[final-build.log](../build/generatorlab/m6/final-build.log)）；`editor` `npm test` 3 pass
+（[editor-test.log](../build/generatorlab/m6/editor-test.log)），最后扩展 smoke 仍通过
+（[editor-author-smoke.json](../build/generatorlab/m4/editor-author-smoke.json)）。
+最终构件（本机 `build/libs`）：`generatorlab-api-1.1.0.jar` 6,143 字节
+`6ae66605…8048f8`；`generatorlab-core-1.1.0.jar` 83,723 字节 `d5e15547…6c01bd40d7f8`；
+`generatorlab-standalone-1.1.0.jar` 100,038 字节 `8e3cf0d4…21b8043`；
+`farlands-g1-mod-1.1.0.jar` 1,277,741 字节 `4184039c…66c83438`；
+`patcher-cli-1.1.0.jar` 345,393 字节 `3dc43244…8ba00c7`（与发布件相同）。
+不提交任何 `build/` 探针/世界数据；`generatorlab-clean-rig/run/` 已加入 `.gitignore` 并从提交剔除。
+v1 主交付 closed；paused 项 = GL.08b Electron 安装包打包、GL.09 `terrain.cwg4` 模板、
+GL.11b 手写 Java 黑盒节点/Java→图反解析、GL.15b 错误 MC 版本/重复导出模组独立双装试次。
+它们各自的边界与重启条件均已写在上文；其余任务清单（TASK.md）项已勾。
 
 ## 1.1.0 正式发布（REL.06–12）
 

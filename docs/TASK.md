@@ -70,13 +70,13 @@
 - [x] GL.14 导出器：自包含 jar（metadata、生成器 class/source、预编译 runtime），
       精确 MC 依赖与哈希校验，固定日志行；只允许 portable。
 - [x] GL.15 验收：干净 26.3 Fabric 实例（无 H1/G1/Fabric API）新世界种子 1729 区块 (3,−2)
-      与 H1 portable 同生成器 0/98,304 差异；重启/专服一致；错误版本、重复模组、非法哈希被拒。
+      与 H1 portable 同生成器 0/98,304 差异；重启/专服一致；绑定篡改被拒（错误版本/重复模组见 GL.15b）。
 - [ ] GL.15b 错误 MC 版本、重复导出模组的双装试次（paused；依赖 Fabric Loader 的 depends/重复 mod id 标准拒绝，尚未独立试次）。
 - 判据：导出 jar 可在干净实例启动并生成 FULL；证据 `build/generatorlab/m5/`。
 
 ## M6 文档同步与收尾
 
-- [ ] GL.16 同步 `docs/CONFIG.md`、`docs/USAGE.md`、README、CHANGELOG、AGENTS 相关事实；
+- [x] GL.16 同步 `docs/CONFIG.md`、`docs/USAGE.md`、README、CHANGELOG、AGENTS 相关事实；
       写入全部证据与已知限制；`docs/STATUS.md` 各条 closed 或 paused（写明边界与重启条件）。
 - 判据：离线全量构建通过；文档链接无断链；`git status` 只含本轮应提交内容；
   最终提交在 `generatorlab` 分支，不推 G1.1 origin。

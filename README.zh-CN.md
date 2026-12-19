@@ -27,6 +27,12 @@ Fabric 模组。**不包含** Minecraft 源码、反编译输出或游戏文件�
   `cwg`（CubicWorldGen）。
 - **精确地形采样**（`exact_terrain`，默认关闭）：在极端坐标上对 `pre118`、`post118`、`mc263` 与
   `cwg` 启用高精度采样。
+- **GeneratorLab（H1）**：桌面 Electron 编辑器（`editor/`，三层：调参 Tune / 模板 Template /
+  编写 Author 节点图与 Java 源码）+ 无头 `generatorlab-core` + `generatorlab-api` 兼容层；
+  可把 portable 密度生成器安装到 H1 世界（`noise=generatorlab` + `generatorlab.generator`），
+  或导出为不依赖 H1 的独立 Fabric 模组（MC 26.3 + Fabric Loader 0.19.5+）。详见
+  [docs/GENERATORLAB.md](docs/GENERATORLAB.md) 与 [docs/USAGE.md](docs/USAGE.md) §5.1。
+  v1 只自定义 `finalDensity`；仅 portable，不含 H1-exact 用户生成器。
 - **宽坐标**：绝对坐标以 `BigInteger` 贯穿地形采样与存储；滑动原点局部窗口；可上下移动的
   384 高度 Y 窗口。支持远域 `/tp` 与 `/farlands wide load|read|unload`。
 - **创建世界选项**：替换海平面水与地底熔岩、关闭原版结构起点、禁用自然生物生成、调整
@@ -98,6 +104,17 @@ gradlew clean build
 ```
 
 产物在 `patcher-cli/build/libs/` 与 `mod/build/libs/`。
+
+GeneratorLab 还有独立的无头核心与编辑器：
+
+```
+gradlew.bat :generatorlab-core:installDist :generatorlab-standalone:build
+cd editor && npm install && npm start
+```
+
+导出独立模组使用核心 CLI `export <project> --runtime generatorlab-standalone/build/libs/generatorlab-standalone-*.jar --out <jar>`
+或编辑器的“导出独立模组…”。核心测试在 `generatorlab-core/build/test-results/`；用法与已知边界见
+[docs/USAGE.md](docs/USAGE.md) §5.1。
 
 ## 文档
 

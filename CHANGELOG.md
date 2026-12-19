@@ -2,6 +2,45 @@
 
 > Current version: see repo-root `VERSION` (the single authority).
 
+## H1 / GeneratorLab — 2026-12-19 (unreleased)
+
+### Added
+
+- **GeneratorLab** in H1: pure-Java `generatorlab-api` compatibility layer (`DensityGenerator`,
+  `SamplePoint` absolute BigInteger coords, `GenMath`, `PerlinNoise`) and headless
+  `generatorlab-core` (strict `generatorlab.document/1` validation, canonical SHA-256, in-memory
+  `javac --release 21` compile with API-only classpath, class loading, `generatorlab.bundle/1`
+  read/write with class hashes, `generatorlab.preview/1` density slices, CLI).
+- Three declarative templates: `heightfield.fbm`, `island.fbm3d`, `mountain.ridged`
+  (`generatorlab.instance/1`, schema-generated parameters, version-pinned).
+- Graph authoring: `generatorlab.graph/1` strict DAG (17 node types), compiled to Java;
+  `portable-check` is a lint (System/IO/network/reflection/thread/random/…), **not** a sandbox.
+- Electron + TypeScript desktop editor (`editor/`): Tune presets, Template list, Author node
+  graph editor + Java source editor with a first-entry un-sandboxed-code warning, two density
+  preview canvases, save/compile/install-to-world, promote template instance to Java snapshot,
+  export standalone mod button.
+- H1 world integration: `noise=generatorlab` + `generatorlab.generator=<id>`; frozen bundle at
+  `<world>/generatorlab/<id>/`; world binding in `generatorlab/bound.json`; missing/tampered/
+  mismatched bundles abort with `POLICY VIOLATION`. Only overworld `finalDensity` is replaced;
+  no interpolation wrapper; mc263 biomes/surface/carvers/aquifers/features are unchanged.
+- Standalone export: `generatorlab-standalone` Fabric runtime (new-world binding marker,
+  old worlds skipped, finalDensity injection) + `generatorlab-clean-rig`; CLI `export` builds a
+  self-contained Fabric jar for Minecraft 26.3 + Fabric Loader 0.19.5+ (`generatorlab_export`).
+
+### Known limitations (v1)
+
+- `terrain.cwg4` template is paused (would require rewriting vanilla continents/erosion/ridges
+  and TerrainProvider splines in the pure-Java core).
+- No H1-exact semantics for user generators; portable only, density only.
+- Graph → Java materialization only; hand-written Java black-box nodes and arbitrary
+  Java → graph parsing are not implemented.
+- Electron installer packaging not done (run from source with `npm start`).
+- Error-MC-version and duplicate-export-mod rejections rely on Fabric Loader's standard
+  metadata rules; no separate install trial was run. Clean-rig acceptance used the Loom
+  unpatched dev server, not a launcher-packaged instance.
+- `docs/STATUS.md` GL.* has evidence; overall ledger stream remains in progress for those
+  paused follow-ups.
+
 ## 1.1.0 — 2026-12-18 (stable)
 
 First stable release of the 1.1 line. The code is unchanged from
