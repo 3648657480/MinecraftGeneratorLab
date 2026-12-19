@@ -78,7 +78,7 @@ export interface CompileResult {
   };
 }
 
-function instanceText(instance: Instance): string {
+function instanceText(instance: unknown): string {
   return JSON.stringify(instance, null, 2) + '\n';
 }
 
@@ -164,7 +164,7 @@ export class CoreBridge {
   }
 
   /** Materializes and compiles an instance into a bundle in a fresh temp directory. */
-  async compile(instance: Instance): Promise<CompileResult> {
+  async compile(instance: unknown): Promise<CompileResult> {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-bundle-'));
     const instanceFile = path.join(dir, 'instance.glab.json');
     const outDir = path.join(dir, 'bundle');
@@ -180,7 +180,7 @@ export class CoreBridge {
   }
 
   /** Samples both preview slices with the same compiled generator. */
-  async preview(instance: Instance, view: PreviewView): Promise<{ xy: PreviewData; xz: PreviewData }> {
+  async preview(instance: unknown, view: PreviewView): Promise<{ xy: PreviewData; xz: PreviewData }> {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-preview-'));
     try {
       const instanceFile = path.join(dir, 'instance.glab.json');
@@ -204,6 +204,20 @@ export class CoreBridge {
       const xy = JSON.parse(await fs.readFile(xyFile, 'utf8')) as PreviewData;
       const xz = JSON.parse(await fs.readFile(xzFile, 'utf8')) as PreviewData;
       return { xy, xz };
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  /** Materializes any project (instance, graph or document) into a Java generator document. */
+  async materialize(input: unknown): Promise<any> {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-materialize-'));
+    try {
+      const inputFile = path.join(dir, 'project.glab.json');
+      const outputFile = path.join(dir, 'document.generator.json');
+      await fs.writeFile(inputFile, instanceText(input), 'utf8');
+      await this.run(['materialize', inputFile, '--out', outputFile]);
+      return JSON.parse(await fs.readFile(outputFile, 'utf8'));
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

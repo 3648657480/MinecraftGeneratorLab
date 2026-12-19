@@ -1,0 +1,22 @@
+{
+  "schema": "generatorlab.graph/1",
+  "id": "author_starter",
+  "name": "Author Starter（节点图）",
+  "description": "节点图示例：等价于 heightfield.fbm 模板（octaves=3）",
+  "nodes": [
+    { "id": "x", "type": "x", "x": 20, "y": 20 },
+    { "id": "y", "type": "y", "x": 20, "y": 100 },
+    { "id": "z", "type": "z", "x": 20, "y": 180 },
+    { "id": "zero", "type": "const", "params": { "value": 0 }, "x": 20, "y": 260 },
+    { "id": "freq", "type": "const", "params": { "value": 0.0078125 }, "x": 20, "y": 340 },
+    { "id": "bx", "type": "mul", "inputs": { "a": "x", "b": "freq" }, "x": 205, "y": 20 },
+    { "id": "bz", "type": "mul", "inputs": { "a": "z", "b": "freq" }, "x": 205, "y": 130 },
+    { "id": "n", "type": "noise.fbm", "inputs": { "x": "bx", "y": "zero", "z": "bz" }, "params": { "seedSalt": 0, "octaves": 3, "persistence": 0.5, "lacunarity": 2.0 }, "x": 390, "y": 50 },
+    { "id": "amp", "type": "const", "params": { "value": 16 }, "x": 205, "y": 250 },
+    { "id": "base", "type": "const", "params": { "value": 64 }, "x": 205, "y": 330 },
+    { "id": "scaled", "type": "mul", "inputs": { "a": "n", "b": "amp" }, "x": 575, "y": 100 },
+    { "id": "height", "type": "add", "inputs": { "a": "base", "b": "scaled" }, "x": 760, "y": 100 },
+    { "id": "density", "type": "sub", "inputs": { "a": "height", "b": "y" }, "x": 945, "y": 100 },
+    { "id": "out", "type": "output", "inputs": { "value": "density" }, "x": 1130, "y": 100 }
+  ]
+}

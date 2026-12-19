@@ -51,6 +51,20 @@ function registerIpc(): void {
     }
   });
 
+  ipcMain.handle('glab:materialize', (_event, input: unknown) => bridge.materialize(input));
+
+  ipcMain.handle('glab:example', async (_event, which: string) => {
+    const files: Record<string, string> = {
+      graph: 'author_starter.graph.json',
+      java: 'author_starter.generator.json',
+    };
+    const name = files[which];
+    if (!name) {
+      throw new Error('unknown example: ' + which);
+    }
+    return JSON.parse(await fs.readFile(path.join(rootDir, 'editor', 'presets', name), 'utf8'));
+  });
+
   ipcMain.handle('glab:save-instance', async (_event, instance: Instance, filePath: string | null) => {
     let target = filePath;
     if (!target) {
@@ -164,30 +178,79 @@ function upsertProperty(text: string, key: string, value: string): string {
 }
 
 async function runSmoke(window: BrowserWindow): Promise<void> {
-  const outDir = path.join(rootDir, 'build', 'generatorlab', 'm3');
+  const outDir = path.join(rootDir, 'build', 'generatorlab', 'm4');
+  const m3Dir = path.join(rootDir, 'build', 'generatorlab', 'm3');
   await fs.mkdir(outDir, { recursive: true });
-  const deadline = Date.now() + 60000;
-  let status = '';
-  try {
+  await fs.mkdir(m3Dir, { recursive: true });
+  const js = (code: string) => window.webContents.executeJavaScript(code);
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const waitUntil = async (expression: string, timeoutMs = 60000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      status = await window.webContents.executeJavaScript(
-        'document.getElementById("status")?.textContent || ""');
-      if (status.includes('预览就绪')) {
-        break;
+      if (await js(expression)) {
+        return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    throw new Error('timed out waiting for: ' + expression);
+  };
+  const capture = async (file: string): Promise<void> => {
+    await sleep(350);
     const image = await window.webContents.capturePage();
-    await fs.writeFile(path.join(outDir, 'editor-smoke.png'), image.toPNG());
-    const info = await window.webContents.executeJavaScript(
+    await fs.writeFile(path.join(outDir, file), image.toPNG());
+  };
+  try {
+    await waitUntil('document.getElementById("status")?.textContent.includes("预览就绪")');
+    await sleep(400);
+    const tuneImage = await window.webContents.capturePage();
+    await fs.writeFile(path.join(m3Dir, 'editor-smoke.png'), tuneImage.toPNG());
+    const info = await js(
       '({title:document.title, status:document.getElementById("status")?.textContent,'
       + ' tab:document.querySelector(".tab.active")?.textContent,'
       + ' sidebar:[...document.querySelectorAll("#side-list button")].map(b=>b.textContent),'
       + ' params:[...document.querySelectorAll(".param")].length})');
-    await fs.writeFile(path.join(outDir, 'editor-smoke.json'),
+    await fs.writeFile(path.join(m3Dir, 'editor-smoke.json'),
       JSON.stringify(info, null, 2) + '\n', 'utf8');
-    console.log('SMOKE', JSON.stringify(info));
+    await js('document.querySelector(\'.tab[data-tab="author"]\').click()');
+    await waitUntil('document.getElementById("author-preview-meta")?.textContent.includes("预览就绪")');
+    await sleep(400);
+    await capture('editor-author-graph.png');
+    const graphInfo = await js(
+      '({status:document.getElementById("status")?.textContent,'
+      + ' nodes:document.querySelectorAll(".gnode").length,'
+      + ' edges:document.querySelectorAll("#graph-edges path").length,'
+      + ' palette:document.querySelectorAll("#graph-palette button").length,'
+      + ' meta:document.getElementById("author-preview-meta")?.textContent,'
+      + ' inspector:document.getElementById("graph-inspector")?.textContent})');
+    await fs.writeFile(path.join(outDir, 'editor-author-graph.json'),
+      JSON.stringify(graphInfo, null, 2) + '\n', 'utf8');
+    await js('document.getElementById("author-mode-java").click()');
+    await waitUntil('!document.getElementById("java-warning").classList.contains("hidden")', 5000);
+    await capture('editor-java-warning.png');
+    const warningInfo = await js(
+      '({visible:!document.getElementById("java-warning").classList.contains("hidden"),'
+      + ' text:document.querySelector("#java-warning .modal")?.innerText.slice(0,500),'
+      + ' ackDisabled:document.getElementById("java-warning-ok").disabled})');
+    await fs.writeFile(path.join(outDir, 'editor-java-warning.json'),
+      JSON.stringify(warningInfo, null, 2) + '\n', 'utf8');
+    await js('(()=>{const c=document.getElementById("java-warning-check");'
+      + ' c.checked=true; c.dispatchEvent(new Event("change"));'
+      + ' document.getElementById("java-warning-ok").click(); return true;})()');
+    await waitUntil('document.getElementById("java-diagnostics")?.textContent.includes("编译成功")');
+    await sleep(400);
+    await capture('editor-author-java.png');
+    const javaInfo = await js(
+      '({status:document.getElementById("status")?.textContent,'
+      + ' mode:document.getElementById("author-mode-java")?.className,'
+      + ' sourceChars:document.getElementById("java-source")?.value.length,'
+      + ' diagnostics:document.getElementById("java-diagnostics")?.textContent,'
+      + ' meta:document.getElementById("author-preview-meta")?.textContent})');
+    await fs.writeFile(path.join(outDir, 'editor-author-java.json'),
+      JSON.stringify(javaInfo, null, 2) + '\n', 'utf8');
+    const summary = { tune: info, graph: graphInfo, warning: warningInfo, java: javaInfo };
+    await fs.writeFile(path.join(outDir, 'editor-author-smoke.json'),
+      JSON.stringify(summary, null, 2) + '\n', 'utf8');
+    console.log('SMOKE', JSON.stringify(summary));
   } catch (error) {
     console.error('SMOKE FAILED', error);
     await fs.writeFile(path.join(outDir, 'editor-smoke-error.txt'), String(error), 'utf8');

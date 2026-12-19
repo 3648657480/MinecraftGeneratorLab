@@ -129,6 +129,45 @@ schema + 默认值/区间/说明，自动发射纯 Java 兼容层生成器）、
 - **paused / 留待下一里程碑**：GL.10b 升层到 Author 的快照接口（随 M4）、GL.08b Electron 安装包
   打包配置（随 M5）。编辑器目前通过 `npm run build` + 清除 `ELECTRON_RUN_AS_NODE` 后的 electron 启动。
 
+GL.10b–12（Author：节点图 + Java 源码，完成）：核心新增 `generatorlab.graph/1` 严格解析与图物化
+（17 种节点：x/y/z、const、add/sub/mul/div/min/max、abs/neg、clamp、lerp、noise.fbm/noise.ridged、
+output；有向无环并拓扑排序，1..256 节点，恰好一个 output；节点 id/未知字段/参数/悬空引用/环均拒绝）。
+CLI `materialize` 现接受实例或 graph，`validate|sample|compile|preview|portable-check` 都接受
+instance/graph/java 文档；`portable-check` 做显式 API 黑名单静态检查（System/Runtime/IO/网络/反射/
+线程/时钟/随机/ClassLoader 等，注释与字符串先剥离；**只是 lint，不是沙箱**）。core 24 tests 全过
+（新增 3 个 graph 测试 + 2 个 guard 测试）：[core-test.log](../build/generatorlab/m4/core-test.log) ·
+[portable-graph.log](../build/generatorlab/m4/portable-graph.log) ·
+[portable-java.log](../build/generatorlab/m4/portable-java.log)。
+
+- 图/模板等价：节点图 `author_starter.graph.json` 与 `heightfield.fbm@1`（octaves=3）在 20 个固定
+  坐标逐位相同（JUnit `graphAndEquivalentTemplateCompileToTheSameSamples`）；图为 14 节点/14 条
+  输入连边，materialized document hash `e87a2596be28ec2da40a479d41931d53731d3cfaa2d0e7b964ad48ca40d52b7e`，
+  经 CLI compile 成功。Java 示例文档 `author_starter.generator.json` hash
+  `da20bcb9f52aba6b1813b93838dc5c4832c416dcddbca846e3271ebe3b28c848`。
+- Electron Author：`节点图` 子页 = 17 节点类型面板 + 14 节点/14 边的示例画布（拖动标题、右上角 ×
+  删除、点击选择；右侧 inspector 用下拉选择输入来源、编辑参数、删除节点；节点改动作实时预览）；
+  `Java 源码` 子页 = 源码 textarea + 编译诊断；`btn-promote` 从 Tune/Template 经 `glab:materialize`
+  升层为手写归属的 Java 文档（GL.10b）；Author 也有自己的 XY/XZ 预览与鼠标密度读数。
+  进入 Java 子页首次弹安全弹窗（未沙箱/同游戏进程权限/只运行可信源码；未勾选时确认按钮 disabled）。
+  `npm run build` 通过。扩展 smoke 的实测 JSON：
+  [editor-author-smoke.json](../build/generatorlab/m4/editor-author-smoke.json)（tune、graph：nodes=14
+  edges=14 palette=17 meta=`预览就绪 · author_starter · e87a2596be28…`；warning visible=true,
+  ackDisabled=true；java：sourceChars=758，diagnostics=编译成功 documentHash=da20…）。
+  截图：[Author 节点图](../build/generatorlab/m4/editor-author-graph.png) ·
+  [Java 安全弹窗](../build/generatorlab/m4/editor-java-warning.png) ·
+  [Author Java 源码](../build/generatorlab/m4/editor-author-java.png)。
+- Author Java 文档在 H1 实跑：`author_starter`（generatorlab.generated.Generator_author_starter）
+  经核心编译为 bundle（documentHash da20…，bundleHash
+  `7094e908cec65f1dc562513fe04ea19ee0c21bbc38ddb6f2db1910f4cef76ff0`），专服种子 1729、区块 (3,−2)、
+  `-Dmax.bg.threads=1` 生成 FULL：`generatorlab-noise-v1 ... id=author_starter ...`，gen OK topY=70，
+  wgHash surf=`352727653c4a` floor=`547828984591`，DONE saved；98,304 格状态 SHA-256
+  `de3fe0194795f384f7426288a9cac4c67e232627622e491e43fca4bfa4d03a27`（non-air 34,492，最高
+  non-air Y=71，DataVersion 5023）。[log](../build/generatorlab/m4/server-run-author-java.log) ·
+  [states summary](../build/generatorlab/m4/author-java-states/summary.json)。
+- **paused / 留待后续**：GL.11b 手写 Java 黑盒节点与任意 Java → 节点图反解析未落地；当前图→Java
+  document 单向物化（升层）。边界：反解析只可能覆盖受限子集，完整 Java 不保证可还原为图。
+  重启条件：给出受限 Java 子集语法与解析器验收用例后另开里程碑。GL.08b 安装包打包仍随 M5。
+
 ## 1.1.0 正式发布（REL.06–12）
 
 - **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)

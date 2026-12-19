@@ -66,18 +66,48 @@ interface GlabApi {
   info(): Promise<{ name: string; version: string; rootDir: string }>;
   templates(): Promise<TemplateInfo[]>;
   presets(): Promise<PresetInfo[]>;
-  preview(instance: Instance, view: PreviewView): Promise<{ xy: PreviewData; xz: PreviewData }>;
+  preview(instance: unknown, view: PreviewView): Promise<{ xy: PreviewData; xz: PreviewData }>;
   saveInstance(instance: Instance, filePath: string | null): Promise<{ canceled: boolean; filePath?: string }>;
   openInstance(): Promise<{ canceled: boolean; filePath?: string; instance?: Instance }>;
-  compile(instance: Instance): Promise<{ manifest: { id: string; documentHash: string; bundleHash: string; classHashes: Record<string, string> } }>;
-  installWorld(instance: Instance): Promise<{ canceled: boolean; worldDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
+  compile(instance: unknown): Promise<{ manifest: { id: string; documentHash: string; bundleHash: string; classHashes: Record<string, string> } }>;
+  installWorld(instance: unknown): Promise<{ canceled: boolean; worldDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
+  materialize(input: unknown): Promise<JavaDocument>;
+  example(which: string): Promise<GraphProject | JavaDocument>;
+}
+
+interface GraphNode {
+  id: string;
+  type: string;
+  inputs?: Record<string, string>;
+  params?: Record<string, number>;
+  x?: number;
+  y?: number;
+}
+
+interface GraphProject {
+  schema: 'generatorlab.graph/1';
+  id: string;
+  name: string;
+  description?: string;
+  nodes: GraphNode[];
+}
+
+interface JavaDocument {
+  schema: 'generatorlab.document/1';
+  apiVersion: number;
+  capability: string;
+  kind: string;
+  id: string;
+  name: string;
+  description?: string;
+  source: { entryClass: string; files: Record<string, string> };
 }
 
 interface Window {
   glab: GlabApi;
 }
 
-const byId = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const byId = <T extends Element>(id: string): T => document.getElementById(id) as unknown as T;
 
 let templates: TemplateInfo[] = [];
 let presets: PresetInfo[] = [];
@@ -89,6 +119,18 @@ let selectedPresetId: string | null = null;
 let previewTimer: number | undefined;
 let previewSeq = 0;
 let lastPreview: { xy: PreviewData; xz: PreviewData; view: PreviewView } | null = null;
+
+type AuthorMode = 'graph' | 'java';
+let authorMode: AuthorMode = 'graph';
+let authorGraph: GraphProject | null = null;
+let authorJava: JavaDocument | null = null;
+let authorFilePath: string | null = null;
+let selectedNodeId: string | null = null;
+let javaWarningAcknowledged = false;
+let pendingJavaAction: (() => void) | null = null;
+let authorPreviewTimer: number | undefined;
+let authorPreviewSeq = 0;
+let authorLastPreview: { xy: PreviewData; xz: PreviewData; view: PreviewView } | null = null;
 
 const initialView: PreviewView = {
   seed: 1729,
@@ -126,8 +168,11 @@ function findTemplate(instance: Instance): TemplateInfo | null {
 
 async function init(): Promise<void> {
   wireStaticEvents();
+  wireAuthorEvents();
   setupHover('xy');
   setupHover('xz');
+  setupAuthorHover('xy');
+  setupAuthorHover('xz');
   try {
     const loaded = await Promise.all([window.glab.templates(), window.glab.presets()]);
     templates = loaded[0];
@@ -155,6 +200,7 @@ function wireStaticEvents(): void {
   });
   byId<HTMLButtonElement>('btn-save').addEventListener('click', () => void saveCurrent());
   byId<HTMLButtonElement>('btn-compile').addEventListener('click', () => void compileCurrent());
+  byId<HTMLButtonElement>('btn-promote').addEventListener('click', () => void promoteCurrent());
   byId<HTMLButtonElement>('btn-install').addEventListener('click', () => void installCurrent());
   byId<HTMLInputElement>('inst-name').addEventListener('input', () => {
     if (!current) {
@@ -189,6 +235,8 @@ function setActiveTab(tab: Tab, initial: boolean): void {
     byId('editor').classList.add('hidden');
     byId('empty').classList.add('hidden');
     byId('author-panel').classList.remove('hidden');
+    void ensureAuthorLoaded();
+    renderAuthor();
     return;
   }
   byId('author-panel').classList.add('hidden');
@@ -493,8 +541,8 @@ function colorFor(value: number, bound: number): [number, number, number] {
   ];
 }
 
-function drawPreview(orientation: 'xy' | 'xz', data: PreviewData): void {
-  const canvas = byId<HTMLCanvasElement>('canvas-' + orientation);
+function drawPreview(orientation: 'xy' | 'xz', data: PreviewData, prefix = ''): void {
+  const canvas = byId<HTMLCanvasElement>(prefix + 'canvas-' + orientation);
   const context = canvas.getContext('2d');
   if (!context) {
     return;
@@ -627,6 +675,729 @@ async function installCurrent(): Promise<void> {
   } catch (error) {
     setStatus('安装失败：' + shortError(error), 'err');
   }
+}
+
+interface NodeParamSpec {
+  key: string;
+  type: 'double' | 'int';
+  defaultValue: number;
+  min?: number;
+  max?: number;
+}
+
+interface NodeTypeSpec {
+  label: string;
+  inputs: string[];
+  params: NodeParamSpec[];
+}
+
+const NOISE_PARAMS: NodeParamSpec[] = [
+  { key: 'seedSalt', type: 'int', defaultValue: 0 },
+  { key: 'octaves', type: 'int', defaultValue: 4, min: 1, max: 16 },
+  { key: 'persistence', type: 'double', defaultValue: 0.5, min: 0.01, max: 1 },
+  { key: 'lacunarity', type: 'double', defaultValue: 2, min: 1, max: 4 },
+];
+
+const NODE_SPECS: Record<string, NodeTypeSpec> = {
+  x: { label: 'x', inputs: [], params: [] },
+  y: { label: 'y', inputs: [], params: [] },
+  z: { label: 'z', inputs: [], params: [] },
+  const: { label: 'const', inputs: [], params: [{ key: 'value', type: 'double', defaultValue: 0 }] },
+  add: { label: 'add', inputs: ['a', 'b'], params: [] },
+  sub: { label: 'sub', inputs: ['a', 'b'], params: [] },
+  mul: { label: 'mul', inputs: ['a', 'b'], params: [] },
+  div: { label: 'div', inputs: ['a', 'b'], params: [] },
+  min: { label: 'min', inputs: ['a', 'b'], params: [] },
+  max: { label: 'max', inputs: ['a', 'b'], params: [] },
+  abs: { label: 'abs', inputs: ['a'], params: [] },
+  neg: { label: 'neg', inputs: ['a'], params: [] },
+  clamp: { label: 'clamp', inputs: ['a', 'min', 'max'], params: [] },
+  lerp: { label: 'lerp', inputs: ['a', 'b', 't'], params: [] },
+  'noise.fbm': { label: 'noise.fbm', inputs: ['x', 'y', 'z'], params: NOISE_PARAMS },
+  'noise.ridged': { label: 'noise.ridged', inputs: ['x', 'y', 'z'], params: NOISE_PARAMS },
+  output: { label: 'output', inputs: ['value'], params: [] },
+};
+
+function fullError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, '');
+}
+
+function authorProject(): GraphProject | JavaDocument | null {
+  return authorMode === 'graph' ? authorGraph : authorJava;
+}
+
+function javaEntryPath(doc: JavaDocument): string {
+  return doc.source.entryClass.replace(/\./g, '/') + '.java';
+}
+
+async function ensureAuthorLoaded(): Promise<void> {
+  if (authorGraph) {
+    return;
+  }
+  try {
+    const example = await window.glab.example('graph');
+    if (example.schema !== 'generatorlab.graph/1') {
+      throw new Error('示例不是 generatorlab.graph/1');
+    }
+    authorGraph = example as GraphProject;
+    if (activeTab === 'author') {
+      renderAuthor();
+      scheduleAuthorPreview(80);
+    }
+  } catch (error) {
+    setStatus('载入 Author 示例失败：' + shortError(error), 'err');
+  }
+}
+
+function wireAuthorEvents(): void {
+  byId<HTMLButtonElement>('author-mode-graph').addEventListener('click', () => {
+    authorMode = 'graph';
+    renderAuthor();
+    scheduleAuthorPreview(80);
+  });
+  byId<HTMLButtonElement>('author-mode-java').addEventListener('click', () => requestAuthorMode('java'));
+  byId<HTMLButtonElement>('author-load-example').addEventListener('click', () => void loadAuthorExample());
+  byId<HTMLButtonElement>('author-save').addEventListener('click', () => void saveAuthor());
+  byId<HTMLButtonElement>('author-compile').addEventListener('click', () => void compileAuthor());
+  byId<HTMLButtonElement>('author-install').addEventListener('click', () => void installAuthor());
+  byId<HTMLButtonElement>('java-check').addEventListener('click', () => void compileAuthor());
+  byId<HTMLInputElement>('author-name').addEventListener('input', () => {
+    const project = authorProject();
+    if (project) {
+      project.name = byId<HTMLInputElement>('author-name').value;
+      scheduleAuthorPreview(450);
+    }
+  });
+  byId<HTMLInputElement>('author-id').addEventListener('input', () => {
+    const project = authorProject();
+    const input = byId<HTMLInputElement>('author-id');
+    if (!project) {
+      return;
+    }
+    const ok = /^[a-z][a-z0-9_]{1,31}$/.test(input.value);
+    input.classList.toggle('invalid', !ok);
+    if (ok) {
+      project.id = input.value;
+      scheduleAuthorPreview(450);
+    } else {
+      setStatus('ID 必须匹配 [a-z][a-z0-9_]{1,31}', 'err');
+    }
+  });
+  byId<HTMLTextAreaElement>('java-source').addEventListener('input', () => {
+    if (!authorJava) {
+      return;
+    }
+    authorJava.source.files[javaEntryPath(authorJava)] = byId<HTMLTextAreaElement>('java-source').value;
+    const diagnostics = byId('java-diagnostics');
+    diagnostics.className = 'diagnostics';
+    diagnostics.textContent = '正在编译…';
+    scheduleAuthorPreview(650);
+  });
+  const check = byId<HTMLInputElement>('java-warning-check');
+  const ok = byId<HTMLButtonElement>('java-warning-ok');
+  check.addEventListener('change', () => {
+    ok.disabled = !check.checked;
+  });
+  ok.addEventListener('click', () => {
+    byId('java-warning').classList.add('hidden');
+    javaWarningAcknowledged = true;
+    const action = pendingJavaAction;
+    pendingJavaAction = null;
+    if (action) {
+      action();
+    }
+  });
+  byId<HTMLButtonElement>('java-warning-cancel').addEventListener('click', () => {
+    byId('java-warning').classList.add('hidden');
+    pendingJavaAction = null;
+    renderAuthor();
+  });
+  buildGraphPalette();
+}
+
+function showJavaWarning(after: () => void): void {
+  pendingJavaAction = after;
+  byId<HTMLInputElement>('java-warning-check').checked = false;
+  byId<HTMLButtonElement>('java-warning-ok').disabled = true;
+  byId('java-warning').classList.remove('hidden');
+}
+
+function requestAuthorMode(mode: AuthorMode): void {
+  if (mode === 'java' && !javaWarningAcknowledged) {
+    showJavaWarning(() => void applyAuthorMode('java'));
+    return;
+  }
+  void applyAuthorMode(mode);
+}
+
+async function applyAuthorMode(mode: AuthorMode): Promise<void> {
+  authorMode = mode;
+  if (mode === 'java' && !authorJava) {
+    try {
+      const example = await window.glab.example('java');
+      if (example.schema !== 'generatorlab.document/1') {
+        throw new Error('Java 示例不是 generatorlab.document/1');
+      }
+      authorJava = example as JavaDocument;
+      authorFilePath = null;
+    } catch (error) {
+      setStatus('载入 Java 示例失败：' + shortError(error), 'err');
+      return;
+    }
+  }
+  renderAuthor();
+  scheduleAuthorPreview(80);
+}
+
+function renderAuthor(): void {
+  if (activeTab !== 'author') {
+    return;
+  }
+  byId('author-mode-graph').classList.toggle('active', authorMode === 'graph');
+  byId('author-mode-java').classList.toggle('active', authorMode === 'java');
+  const project = authorProject();
+  if (project) {
+    byId<HTMLInputElement>('author-name').value = project.name;
+    byId<HTMLInputElement>('author-id').value = project.id;
+    byId<HTMLInputElement>('author-id').classList.remove('invalid');
+  }
+  byId('graph-view').classList.toggle('hidden', authorMode !== 'graph');
+  byId('java-view').classList.toggle('hidden', authorMode !== 'java');
+  if (authorMode === 'graph' && authorGraph) {
+    renderGraph();
+  } else if (authorMode === 'java' && authorJava) {
+    renderJavaEditor();
+  }
+}
+
+function renderJavaEditor(): void {
+  if (!authorJava) {
+    return;
+  }
+  const path = javaEntryPath(authorJava);
+  const text = authorJava.source.files[path] ?? Object.values(authorJava.source.files)[0] ?? '';
+  byId<HTMLTextAreaElement>('java-source').value = text;
+  byId('java-info').textContent = 'entryClass=' + authorJava.source.entryClass + ' · '
+    + Object.keys(authorJava.source.files).length + ' file(s) · apiVersion=' + authorJava.apiVersion;
+  const diagnostics = byId('java-diagnostics');
+  diagnostics.className = 'diagnostics';
+  diagnostics.textContent = '只针对兼容层 API 编写；源码未沙箱，只运行你信任的代码。';
+}
+
+async function loadAuthorExample(): Promise<void> {
+  try {
+    if (authorMode === 'graph') {
+      const example = await window.glab.example('graph');
+      authorGraph = example as GraphProject;
+      selectedNodeId = null;
+      authorFilePath = null;
+    } else {
+      const example = await window.glab.example('java');
+      authorJava = example as JavaDocument;
+      authorFilePath = null;
+    }
+    renderAuthor();
+    scheduleAuthorPreview(80);
+    setStatus('已载入 Author 示例', 'ok');
+  } catch (error) {
+    setStatus('载入示例失败：' + shortError(error), 'err');
+  }
+}
+
+async function promoteCurrent(): Promise<void> {
+  if (!current) {
+    setStatus('先用 Tune 或 Template 打开/新建一个实例', 'err');
+    return;
+  }
+  setStatus('正在物化为 Java 源码生成器…', 'busy');
+  try {
+    const document = await window.glab.materialize(clone(current));
+    authorJava = document;
+    authorFilePath = null;
+    setActiveTab('author', false);
+    requestAuthorMode('java');
+    setStatus('已升层为 Java 生成器文档（手写归属）；修改后请保存或安装到世界', 'ok');
+  } catch (error) {
+    setStatus('升层失败：' + shortError(error), 'err');
+  }
+}
+
+async function saveAuthor(): Promise<void> {
+  const project = authorProject();
+  if (!project) {
+    return;
+  }
+  try {
+    const result = await window.glab.saveInstance(project as unknown as Instance, authorFilePath);
+    if (result.canceled) {
+      return;
+    }
+    authorFilePath = result.filePath ?? null;
+    setStatus('已保存项目：' + (result.filePath ?? ''), 'ok');
+  } catch (error) {
+    setStatus('保存失败：' + shortError(error), 'err');
+  }
+}
+
+async function compileAuthor(): Promise<void> {
+  const project = authorProject();
+  if (!project) {
+    return;
+  }
+  setStatus('正在编译检查…', 'busy');
+  try {
+    const result = await window.glab.compile(project);
+    const message = '编译成功 · documentHash=' + result.manifest.documentHash + ' · bundleHash='
+      + result.manifest.bundleHash + ' · ' + Object.keys(result.manifest.classHashes).length + ' class';
+    setStatus(message, 'ok');
+    if (authorMode === 'java') {
+      const diagnostics = byId('java-diagnostics');
+      diagnostics.className = 'diagnostics ok';
+      diagnostics.textContent = message;
+    }
+  } catch (error) {
+    const message = fullError(error);
+    setStatus('编译失败：' + shortError(error), 'err');
+    if (authorMode === 'java') {
+      const diagnostics = byId('java-diagnostics');
+      diagnostics.className = 'diagnostics error';
+      diagnostics.textContent = message;
+    }
+  }
+}
+
+async function installAuthor(): Promise<void> {
+  const project = authorProject();
+  if (!project) {
+    return;
+  }
+  const ok = window.confirm('把 Author 生成器安装到选中的 Minecraft 世界？\n\n'
+    + '· 世界目录必须包含 level.dat；只影响之后新生成的区块\n'
+    + '· 已绑定到不同生成器构建的世界会被拒绝\n\n继续？');
+  if (!ok) {
+    return;
+  }
+  setStatus('正在编译并安装到世界…', 'busy');
+  try {
+    const result = await window.glab.installWorld(project);
+    if (result.canceled) {
+      setStatus('已取消安装');
+      return;
+    }
+    setStatus('已安装到 ' + result.worldDir + ' · ' + result.id + ' · '
+      + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
+  } catch (error) {
+    setStatus('安装失败：' + shortError(error), 'err');
+  }
+}
+
+function scheduleAuthorPreview(delay = 400): void {
+  if (activeTab !== 'author' || !authorProject()) {
+    return;
+  }
+  window.clearTimeout(authorPreviewTimer);
+  authorPreviewTimer = window.setTimeout(() => void runAuthorPreview(), delay);
+}
+
+async function runAuthorPreview(): Promise<void> {
+  const project = authorProject();
+  if (!project) {
+    return;
+  }
+  const seq = ++authorPreviewSeq;
+  byId('author-preview-meta').textContent = '正在编译并计算预览…';
+  try {
+    const result = await window.glab.preview(clone(project), { ...view });
+    if (seq !== authorPreviewSeq) {
+      return;
+    }
+    authorLastPreview = { xy: result.xy, xz: result.xz, view: { ...view } };
+    drawPreview('xy', result.xy, 'author-');
+    drawPreview('xz', result.xz, 'author-');
+    byId('author-preview-meta').textContent = '预览就绪 · ' + result.xy.id + ' · '
+      + result.xy.documentHash.slice(0, 12) + '… · 种子 ' + view.seed;
+    byId('author-xy-readout').textContent = '把鼠标移到图上读取密度';
+    byId('author-xz-readout').textContent = '把鼠标移到图上读取密度';
+    setStatus('Author 预览就绪 · ' + result.xy.documentHash.slice(0, 12) + '…', 'ok');
+    if (authorMode === 'java') {
+      const diagnostics = byId('java-diagnostics');
+      diagnostics.className = 'diagnostics ok';
+      diagnostics.textContent = '编译成功 · documentHash=' + result.xy.documentHash;
+    }
+  } catch (error) {
+    if (seq !== authorPreviewSeq) {
+      return;
+    }
+    const message = fullError(error);
+    byId('author-preview-meta').textContent = '编译/预览失败';
+    setStatus('Author 编译失败：' + shortError(error), 'err');
+    if (authorMode === 'java') {
+      const diagnostics = byId('java-diagnostics');
+      diagnostics.className = 'diagnostics error';
+      diagnostics.textContent = message;
+    }
+  }
+}
+
+function setupAuthorHover(orientation: 'xy' | 'xz'): void {
+  const canvas = byId<HTMLCanvasElement>('author-canvas-' + orientation);
+  canvas.addEventListener('mousemove', (event) => {
+    if (!authorLastPreview) {
+      return;
+    }
+    const data = authorLastPreview[orientation];
+    const rect = canvas.getBoundingClientRect();
+    const column = Math.min(data.width - 1,
+      Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * data.width)));
+    const displayRow = Math.min(data.height - 1,
+      Math.max(0, Math.floor((event.clientY - rect.top) / rect.height * data.height)));
+    const row = orientation === 'xy' ? data.height - 1 - displayRow : displayRow;
+    const value = data.values[row * data.width + column];
+    const currentView = authorLastPreview.view;
+    let x: number;
+    let y: number;
+    let z: number;
+    if (orientation === 'xy') {
+      x = currentView.xOrigin + column * data.step;
+      y = currentView.verticalBottomY + row * data.step;
+      z = currentView.zOrigin;
+    } else {
+      x = currentView.xOrigin + column * data.step;
+      y = currentView.sliceY;
+      z = currentView.zOrigin + row * data.step;
+    }
+    byId('author-' + orientation + '-readout').textContent = '密度='
+      + (value === null ? 'NaN' : value.toFixed(4)) + '  @ (' + x + ', ' + y + ', ' + z + ')';
+  });
+  canvas.addEventListener('mouseleave', () => {
+    byId('author-' + orientation + '-readout').textContent = '把鼠标移到图上读取密度';
+  });
+}
+
+function buildGraphPalette(): void {
+  const palette = byId('graph-palette');
+  palette.innerHTML = '';
+  for (const type of Object.keys(NODE_SPECS)) {
+    const button = document.createElement('button');
+    button.className = 'palette-btn';
+    button.textContent = '+ ' + type;
+    button.title = '添加节点 ' + type;
+    button.addEventListener('click', () => addGraphNode(type));
+    palette.appendChild(button);
+  }
+}
+
+function uniqueNodeId(graph: GraphProject, type: string): string {
+  let base = type.replace(/[^A-Za-z0-9_]/g, '_');
+  if (!/^[A-Za-z_]/.test(base)) {
+    base = 'n_' + base;
+  }
+  for (let i = 1; i < 1000; i++) {
+    const candidate = (base + '_' + i).slice(0, 32);
+    if (!graph.nodes.some((node) => node.id === candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error('cannot allocate node id');
+}
+
+function suggestSource(graph: GraphProject, inputName: string, selfId: string): string {
+  const candidates = graph.nodes.filter((node) => node.id !== selfId && node.type !== 'output');
+  if (inputName === 'x' || inputName === 'y' || inputName === 'z') {
+    const direct = candidates.find((node) => node.id === inputName || node.type === inputName);
+    if (direct) {
+      return direct.id;
+    }
+  }
+  if (candidates.length > 0) {
+    return candidates[candidates.length - 1].id;
+  }
+  return '';
+}
+
+function addGraphNode(type: string): void {
+  if (!authorGraph) {
+    return;
+  }
+  const spec = NODE_SPECS[type];
+  if (!spec) {
+    return;
+  }
+  if (type === 'output' && authorGraph.nodes.some((node) => node.type === 'output')) {
+    setStatus('节点图只能有一个 output 节点', 'err');
+    return;
+  }
+  const graph = authorGraph;
+  const id = uniqueNodeId(graph, type);
+  const inputs: Record<string, string> = {};
+  for (const inputName of spec.inputs) {
+    inputs[inputName] = suggestSource(graph, inputName, id);
+  }
+  const params: Record<string, number> = {};
+  for (const parameter of spec.params) {
+    params[parameter.key] = parameter.defaultValue;
+  }
+  const index = graph.nodes.length;
+  const node: GraphNode = {
+    id,
+    type,
+    inputs,
+    params,
+    x: 40 + (index % 4) * 205,
+    y: 420 + Math.floor(index / 4) * 110,
+  };
+  graph.nodes.push(node);
+  selectedNodeId = id;
+  renderGraph();
+  scheduleAuthorPreview(120);
+}
+
+function deleteGraphNode(id: string): void {
+  if (!authorGraph) {
+    return;
+  }
+  authorGraph.nodes = authorGraph.nodes.filter((node) => node.id !== id);
+  for (const node of authorGraph.nodes) {
+    if (!node.inputs) {
+      continue;
+    }
+    for (const key of Object.keys(node.inputs)) {
+      if (node.inputs[key] === id) {
+        node.inputs[key] = '';
+      }
+    }
+  }
+  if (selectedNodeId === id) {
+    selectedNodeId = null;
+  }
+  renderGraph();
+  scheduleAuthorPreview(120);
+}
+
+function renderGraph(): void {
+  if (!authorGraph) {
+    return;
+  }
+  const graph = authorGraph;
+  const canvas = byId<HTMLDivElement>('graph-canvas');
+  canvas.innerHTML = '';
+  let index = 0;
+  for (const node of graph.nodes) {
+    if (typeof node.x !== 'number' || !Number.isFinite(node.x)) {
+      node.x = 20 + (index % 4) * 205;
+    }
+    if (typeof node.y !== 'number' || !Number.isFinite(node.y)) {
+      node.y = 20 + Math.floor(index / 4) * 105;
+    }
+    index++;
+  }
+  for (const node of graph.nodes) {
+    const spec = NODE_SPECS[node.type] ?? { label: node.type, inputs: [], params: [] };
+    const div = document.createElement('div');
+    div.className = 'gnode' + (node.id === selectedNodeId ? ' selected' : '');
+    div.dataset.id = node.id;
+    div.style.left = String(node.x ?? 0) + 'px';
+    div.style.top = String(node.y ?? 0) + 'px';
+    const head = document.createElement('div');
+    head.className = 'ghead';
+    const gid = document.createElement('span');
+    gid.className = 'gid';
+    gid.textContent = node.id;
+    const del = document.createElement('button');
+    del.className = 'gdel';
+    del.textContent = '×';
+    del.title = '删除节点';
+    del.addEventListener('click', (event) => {
+      event.stopPropagation();
+      deleteGraphNode(node.id);
+    });
+    head.append(gid, del);
+    const gtype = document.createElement('div');
+    gtype.className = 'gtype';
+    gtype.textContent = node.type;
+    const gbody = document.createElement('div');
+    gbody.className = 'gbody';
+    if (spec.inputs.length === 0) {
+      gbody.textContent = '输入：—';
+    }
+    for (const inputName of spec.inputs) {
+      const row = document.createElement('div');
+      row.className = 'gin';
+      const name = document.createElement('span');
+      name.textContent = inputName;
+      const source = document.createElement('em');
+      source.textContent = node.inputs?.[inputName] || '—';
+      row.append(name, source);
+      gbody.appendChild(row);
+    }
+    div.append(head, gtype, gbody);
+    div.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (selectedNodeId !== node.id) {
+        selectedNodeId = node.id;
+        renderGraph();
+      }
+    });
+    head.addEventListener('mousedown', (event) => {
+      if ((event.target as HTMLElement).classList.contains('gdel')) {
+        return;
+      }
+      event.preventDefault();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const originalX = node.x ?? 0;
+      const originalY = node.y ?? 0;
+      const move = (moveEvent: MouseEvent): void => {
+        node.x = originalX + moveEvent.clientX - startX;
+        node.y = originalY + moveEvent.clientY - startY;
+        div.style.left = String(node.x) + 'px';
+        div.style.top = String(node.y) + 'px';
+        drawGraphEdges();
+      };
+      const up = (): void => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        if (selectedNodeId !== node.id) {
+          selectedNodeId = node.id;
+          renderGraphInspector();
+        }
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+    canvas.appendChild(div);
+  }
+  drawGraphEdges();
+  renderGraphInspector();
+  byId<HTMLInputElement>('author-name').value = graph.name;
+  byId<HTMLInputElement>('author-id').value = graph.id;
+}
+
+function drawGraphEdges(): void {
+  if (!authorGraph) {
+    return;
+  }
+  const svg = byId<SVGSVGElement>('graph-edges');
+  while (svg.firstChild) {
+    svg.removeChild(svg.firstChild);
+  }
+  svg.setAttribute('width', '1600');
+  svg.setAttribute('height', '1000');
+  const byIdMap = new Map(authorGraph.nodes.map((node) => [node.id, node]));
+  for (const target of authorGraph.nodes) {
+    const inputs = target.inputs ?? {};
+    for (const sourceId of Object.values(inputs)) {
+      const source = byIdMap.get(sourceId);
+      if (!source || !sourceId) {
+        continue;
+      }
+      const x1 = (source.x ?? 0) + 172;
+      const y1 = (source.y ?? 0) + 17;
+      const x2 = target.x ?? 0;
+      const y2 = (target.y ?? 0) + 36;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const curve = Math.max(30, Math.abs(x2 - x1) * 0.45);
+      path.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + curve) + ' ' + y1 + ', '
+        + (x2 - curve) + ' ' + y2 + ', ' + x2 + ' ' + y2);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', '#4d76b3');
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('opacity', '0.85');
+      svg.appendChild(path);
+    }
+  }
+}
+
+function renderGraphInspector(): void {
+  const host = byId('graph-inspector');
+  host.innerHTML = '';
+  const graph = authorGraph;
+  if (!graph) {
+    return;
+  }
+  const node = graph.nodes.find((candidate) => candidate.id === selectedNodeId);
+  if (!node) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-inspector';
+    empty.textContent = '点击一个节点查看并编辑它的输入和参数。点击节点标题拖动位置。';
+    host.appendChild(empty);
+    return;
+  }
+  const spec = NODE_SPECS[node.type] ?? { label: node.type, inputs: [], params: [] };
+  const heading = document.createElement('h3');
+  heading.textContent = node.id + '  ·  ' + node.type;
+  host.appendChild(heading);
+  if (!node.inputs) {
+    node.inputs = {};
+  }
+  if (!node.params) {
+    node.params = {};
+  }
+  for (const inputName of spec.inputs) {
+    const label = document.createElement('label');
+    label.textContent = '输入 ' + inputName;
+    const select = document.createElement('select');
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = '— 请选择 —';
+    select.appendChild(placeholder);
+    for (const candidate of graph.nodes) {
+      if (candidate.id === node.id) {
+        continue;
+      }
+      const option = document.createElement('option');
+      option.value = candidate.id;
+      option.textContent = candidate.id + ' (' + candidate.type + ')';
+      select.appendChild(option);
+    }
+    select.value = node.inputs[inputName] ?? '';
+    select.addEventListener('change', () => {
+      node.inputs![inputName] = select.value;
+      renderGraph();
+      scheduleAuthorPreview(120);
+    });
+    label.appendChild(select);
+    host.appendChild(label);
+  }
+  for (const parameter of spec.params) {
+    const label = document.createElement('label');
+    label.textContent = parameter.key;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = parameter.type === 'int' ? '1' : 'any';
+    if (parameter.min !== undefined) {
+      input.min = String(parameter.min);
+    }
+    if (parameter.max !== undefined) {
+      input.max = String(parameter.max);
+    }
+    input.value = String(node.params[parameter.key] ?? parameter.defaultValue);
+    input.addEventListener('input', () => {
+      const value = Number(input.value);
+      const valid = input.value.trim() !== '' && Number.isFinite(value)
+        && (parameter.min === undefined || value >= parameter.min)
+        && (parameter.max === undefined || value <= parameter.max)
+        && (parameter.type !== 'int' || Number.isInteger(value));
+      input.classList.toggle('invalid', !valid);
+      if (valid) {
+        node.params![parameter.key] = value;
+        scheduleAuthorPreview(200);
+      }
+    });
+    label.appendChild(input);
+    host.appendChild(label);
+  }
+  const actions = document.createElement('div');
+  actions.style.marginTop = '10px';
+  const remove = document.createElement('button');
+  remove.className = 'btn';
+  remove.style.padding = '4px 9px';
+  remove.style.fontSize = '11px';
+  remove.textContent = '删除节点';
+  remove.addEventListener('click', () => deleteGraphNode(node.id));
+  actions.appendChild(remove);
+  host.appendChild(actions);
 }
 
 window.addEventListener('DOMContentLoaded', () => {

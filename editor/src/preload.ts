@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('glab', {
     ipcRenderer.invoke('glab:save-instance', instance, filePath),
   openInstance: () => ipcRenderer.invoke('glab:open-instance'),
   compile: (instance: unknown) => ipcRenderer.invoke('glab:compile', instance),
+  materialize: (input: unknown) => ipcRenderer.invoke('glab:materialize', input),
+  example: (which: string) => ipcRenderer.invoke('glab:example', which),
   installWorld: (instance: unknown) => ipcRenderer.invoke('glab:install-world', instance),
 });

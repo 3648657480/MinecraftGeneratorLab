@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "capability": "portable",
+  "description": "GeneratorLab template heightfield.fbm@1: 手写 Java 生成器示例（兼容层 API）",
+  "id": "author_starter",
+  "kind": "java",
+  "name": "Author Starter（Java 源码）",
+  "schema": "generatorlab.document/1",
+  "source": {
+    "entryClass": "generatorlab.generated.Generator_author_starter",
+    "files": {
+      "generatorlab/generated/Generator_author_starter.java": "package generatorlab.generated;\n\nimport com.generatorlab.api.DensityGenerator;\nimport com.generatorlab.api.SamplePoint;\nimport com.generatorlab.api.noise.PerlinNoise;\nimport java.util.concurrent.ConcurrentHashMap;\n\npublic final class Generator_author_starter implements DensityGenerator {\n    private final ConcurrentHashMap<Long, PerlinNoise> noises = new ConcurrentHashMap<>();\n\n    private PerlinNoise noise(long seed) {\n        return noises.computeIfAbsent(seed, s -> new PerlinNoise(s ^ (0L)));\n    }\n\n    @Override\n    public float density(SamplePoint p) {\n        PerlinNoise n = noise(p.seed());\n        double hills = n.fbm(p.xd() * 0.0078125, 0.0, p.zd() * 0.0078125, 3, 0.5, 2.0);\n        return (float) ((64.0 + 16.0 * hills) - p.yd());\n    }\n}\n"
+    }
+  }
+}

@@ -7,6 +7,9 @@ import com.generatorlab.core.compile.CompiledGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
+import com.generatorlab.core.graph.GraphCodec;
+import com.generatorlab.core.graph.GraphMaterializer;
+import com.generatorlab.core.guard.PortableGuard;
 import com.generatorlab.core.preview.PreviewSampler;
 import com.generatorlab.core.template.TemplateDefinition;
 import com.generatorlab.core.template.TemplateInstance;
@@ -64,6 +67,7 @@ public final class Main {
                 case "instantiate" -> instantiate(args, out);
                 case "materialize" -> materialize(args, out);
                 case "preview" -> preview(args, out);
+                case "portable-check" -> portableCheck(args, out);
                 case "selftest" -> selftest(out);
                 default -> {
                     err.println("unknown command: " + args[0]);
@@ -91,6 +95,7 @@ public final class Main {
         out.println("  materialize <instance.json> --out <document.json>");
         out.println("  preview <document.json|instance.json> --orientation xy|xz --x <bigint> --y <bigint> --z <bigint>");
         out.println("          --width <n> --height <n> [--step <n>] [--seed <long>] --out <preview.json>");
+        out.println("  portable-check <document.json|instance.json|graph.json>");
         out.println("  selftest");
     }
 
@@ -176,16 +181,14 @@ public final class Main {
     private static int materialize(String[] args, PrintStream out) throws IOException {
         String input = requireDocument(args);
         Map<String, String> options = options(args, 2);
-        TemplateInstance instance = TemplateInstanceCodec.parse(
-                Files.readString(Path.of(input), StandardCharsets.UTF_8));
-        GeneratorDocument document = Templates.materialize(instance);
+        String text = Files.readString(Path.of(input), StandardCharsets.UTF_8);
+        GeneratorDocument document = materializeText(text);
         Path output = Path.of(required(options, "--out"));
         if (output.toAbsolutePath().getParent() != null) {
             Files.createDirectories(output.toAbsolutePath().getParent());
         }
         Files.writeString(output, DocumentCodec.prettyJson(document) + "\n", StandardCharsets.UTF_8);
-        out.println("OK materialized id=" + document.id() + " template=" + instance.templateId() + "@"
-                + instance.templateVersion() + " hash=" + document.documentHash()
+        out.println("OK materialized id=" + document.id() + " hash=" + document.documentHash()
                 + " out=" + output.toAbsolutePath());
         return 0;
     }
@@ -212,6 +215,17 @@ public final class Main {
                 + " orientation=" + orientation + " " + width + "x" + height + " step=" + step
                 + " min=" + preview.get("min") + " max=" + preview.get("max")
                 + " nonFinite=" + preview.get("nonFinite") + " out=" + output.toAbsolutePath());
+        return 0;
+    }
+
+    private static int portableCheck(String[] args, PrintStream out) throws IOException {
+        GeneratorDocument document = documentFromFile(requireDocument(args));
+        var violations = PortableGuard.violations(document);
+        if (!violations.isEmpty()) {
+            throw new GeneratorLabException("portable check failed:\n" + String.join("\n", violations)
+                    + "\nThis is a lint, not a sandbox.");
+        }
+        out.println("PORTABLE OK id=" + document.id() + " hash=" + document.documentHash());
         return 0;
     }
 
@@ -299,6 +313,10 @@ public final class Main {
     /** Loads either a generator document or a template instance (materialized first). */
     private static GeneratorDocument documentFromFile(String path) throws IOException {
         String text = Files.readString(Path.of(path), StandardCharsets.UTF_8);
+        return materializeText(text);
+    }
+
+    private static GeneratorDocument materializeText(String text) {
         String schema = "";
         try {
             JsonElement root = JsonParser.parseString(text);
@@ -311,6 +329,9 @@ public final class Main {
         }
         if (TemplateInstanceCodec.SCHEMA.equals(schema)) {
             return Templates.materialize(TemplateInstanceCodec.parse(text));
+        }
+        if (GraphCodec.SCHEMA.equals(schema)) {
+            return GraphMaterializer.materialize(GraphCodec.parse(text));
         }
         return DocumentCodec.parse(text);
     }

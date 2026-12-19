@@ -48,16 +48,17 @@
       TerrainProvider splines；边界与重启条件见 STATUS（不阻塞 M3/M4）。
 - [x] GL.10 Tune/Template 页面 + 密度预览（XY 竖直剖面、XZ 切片、坐标读数），预览与
       世界采样同一编译结果；非法参数拒绝。
-- [ ] GL.10b 升层到 Author 的快照接口（随 M4 节点图/源码编辑器一起做）。
+- [x] GL.10b 升层到 Author 的快照接口（`btn-promote` → `glab:materialize` → Java 源码快照，手写归属）。
 - [ ] GL.08b Electron 安装包打包配置（Windows 优先，随 M5 一起验收）。
 - 判据：编辑器能打开模板、改参数、预览并保存文档；`npm test`/`npm run build` 通过；
   截图与调用日志留 `build/generatorlab/m3/`；模板实例化与直接采样逐位一致。
 
 ## M4 Author：节点图与 Java 源码
 
-- [ ] GL.11 图文档 `kind: graph`（节点/边/参数），图编译为 Java；白名单原语与算术；
-     图 ↔ 受限 Java 子集互转；手写 Java 作为黑盒节点。
-- [ ] GL.12 源码编辑器：进入时安全提示（未沙箱、只针对兼容层 API、仅运行可信代码）、
+- [x] GL.11 图文档 `generatorlab.graph/1`（节点/边/参数），图编译为 Java；白名单原语与算术；
+      图 → Java 文档的单向物化（升层）。
+- [ ] GL.11b 手写 Java 作为黑盒节点、任意 Java → 节点图反解析（paused；边界见 STATUS）。
+- [x] GL.12 源码编辑器：进入时安全提示（未沙箱、只针对兼容层 API、仅运行可信代码）、
      编译诊断行列、保存/重载；portable 静态检查。
 - 判据：同一节点图与发射的 Java 采样逐点一致；手写 Java 生成器可加载运行；
   非法图/源码被拒；警告弹窗在设计位置出现；证据 `build/generatorlab/m4/`。

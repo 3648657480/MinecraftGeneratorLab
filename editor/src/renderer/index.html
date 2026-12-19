@@ -43,6 +43,7 @@
           <span class="spacer"></span>
           <button id="btn-save" class="btn">保存实例</button>
           <button id="btn-compile" class="btn">编译为生成器包</button>
+          <button id="btn-promote" class="btn">升层到 Author ▸</button>
           <button id="btn-install" class="btn primary">安装到世界…</button>
         </div>
         <div class="columns">
@@ -74,11 +75,73 @@
         </div>
       </div>
       <div id="author-panel" class="author hidden">
-        <h2>③ 编写 Author</h2>
-        <p>节点图与 Java 源码编辑器在下一里程碑接入。兼容层 API：<code>generatorlab-api</code>。</p>
+        <div class="author-head">
+          <div class="seg-toggle">
+            <button id="author-mode-graph" class="seg active">节点图</button>
+            <button id="author-mode-java" class="seg">Java 源码</button>
+          </div>
+          <div class="field-inline"><label for="author-name">名称</label><input id="author-name" type="text" maxlength="120" spellcheck="false"></div>
+          <div class="field-inline"><label for="author-id">ID</label><input id="author-id" type="text" maxlength="32" spellcheck="false"></div>
+          <span class="spacer"></span>
+          <button id="author-load-example" class="btn">载入示例</button>
+          <button id="author-save" class="btn">保存项目</button>
+          <button id="author-compile" class="btn">编译检查</button>
+          <button id="author-install" class="btn primary">安装到世界…</button>
+        </div>
+        <div id="graph-view" class="graph-view">
+          <div class="graph-toolbar">
+            <span class="sub">添加节点</span>
+            <span id="graph-palette"></span>
+            <span class="spacer"></span>
+            <span class="sub">拖动节点标题移动；在右侧检查器里选择输入来源。节点图的改动会实时编译并预览。</span>
+          </div>
+          <div class="graph-layout">
+            <div class="graph-canvas-wrap">
+              <svg id="graph-edges" class="graph-edges" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div id="graph-canvas" class="graph-canvas"></div>
+            </div>
+            <div id="graph-inspector" class="inspector"></div>
+          </div>
+        </div>
+        <div id="java-view" class="java-view hidden">
+          <div class="java-toolbar">
+            <span id="java-info" class="sub"></span>
+            <span class="spacer"></span>
+            <button id="java-check" class="btn">编译诊断</button>
+          </div>
+          <textarea id="java-source" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          <pre id="java-diagnostics" class="diagnostics"></pre>
+        </div>
+        <div class="author-preview panel">
+          <div class="preview-head">Author 预览 <span id="author-preview-meta" class="sub">与 H1 世界同一编译结果 · 种子 1729</span></div>
+          <div class="previews author-previews">
+            <div class="preview-card">
+              <div class="preview-title">X–Y 竖直剖面</div>
+              <canvas id="author-canvas-xy" width="160" height="120"></canvas>
+              <div id="author-xy-readout" class="readout">把鼠标移到图上读取密度</div>
+            </div>
+            <div class="preview-card">
+              <div class="preview-title">X–Z 水平切片</div>
+              <canvas id="author-canvas-xz" width="160" height="120"></canvas>
+              <div id="author-xz-readout" class="readout">把鼠标移到图上读取密度</div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
+  <div id="java-warning" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>⚠ Java 源码生成器：未沙箱的本地可信代码</h3>
+      <p>源码只应针对 GeneratorLab 兼容层 API 编写。兼容层只约束可移植接口，<b>不隔离代码</b>；代码仍以游戏进程权限运行，可以读写文件、访问网络或损坏存档。</p>
+      <p>只运行你信任的源码。不要从不可信来源加载 Java 生成器。</p>
+      <label class="modal-check"><input type="checkbox" id="java-warning-check"> 我已知悉：只运行我信任的源码</label>
+      <div class="modal-actions">
+        <button id="java-warning-cancel" class="btn">取消</button>
+        <button id="java-warning-ok" class="btn primary" disabled>继续编辑 Java 源码</button>
+      </div>
+    </div>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
