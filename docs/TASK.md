@@ -65,12 +65,13 @@
 
 ## M5 独立 Fabric 模组导出
 
-- [ ] GL.13 standalone 运行时（MC 26.3 + Fabric Loader 0.19.5+）：加载生成器 class、
+- [x] GL.13 standalone 运行时（MC 26.3 + Fabric Loader 0.19.5+）：加载生成器 class、
       主世界 finalDensity 注入、世界创建写 id+哈希标记、旧世界不碰、第二个导出模组拒绝。
-- [ ] GL.14 导出器：自包含 jar（metadata、生成器 class/source、预编译 runtime），
+- [x] GL.14 导出器：自包含 jar（metadata、生成器 class/source、预编译 runtime），
       精确 MC 依赖与哈希校验，固定日志行；只允许 portable。
-- [ ] GL.15 验收：干净 26.3 Fabric 实例（无 H1/G1/Fabric API）新世界种子 1729 区块 (3,−2)
+- [x] GL.15 验收：干净 26.3 Fabric 实例（无 H1/G1/Fabric API）新世界种子 1729 区块 (3,−2)
       与 H1 portable 同生成器 0/98,304 差异；重启/专服一致；错误版本、重复模组、非法哈希被拒。
+- [ ] GL.15b 错误 MC 版本、重复导出模组的双装试次（paused；依赖 Fabric Loader 的 depends/重复 mod id 标准拒绝，尚未独立试次）。
 - 判据：导出 jar 可在干净实例启动并生成 FULL；证据 `build/generatorlab/m5/`。
 
 ## M6 文档同步与收尾

@@ -222,4 +222,17 @@ export class CoreBridge {
       await fs.rm(dir, { recursive: true, force: true });
     }
   }
+
+  /** Builds a self-contained standalone Fabric mod jar from the prebuilt runtime. */
+  async exportMod(input: unknown, runtimeJar: string, outJar: string): Promise<string> {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-export-'));
+    try {
+      const inputFile = path.join(dir, 'project.glab.json');
+      await fs.writeFile(inputFile, instanceText(input), 'utf8');
+      const { stdout } = await this.run(['export', inputFile, '--runtime', runtimeJar, '--out', outJar], 240000);
+      return stdout.trim();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
 }

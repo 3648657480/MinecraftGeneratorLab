@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "generatorlab_export",
+  "version": "${version}",
+  "name": "GeneratorLab Export Runtime",
+  "description": "Standalone GeneratorLab generator runtime for vanilla Minecraft 26.3 (exported jar is patched with a generator).",
+  "authors": ["GeneratorLab"],
+  "license": "MIT",
+  "environment": "*",
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3"
+  },
+  "entrypoints": {
+    "main": ["com.generatorlab.standalone.GeneratorLabStandaloneMod"]
+  },
+  "mixins": [
+    "generatorlab-standalone.mixins.json"
+  ]
+}

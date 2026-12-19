@@ -53,6 +53,25 @@ function registerIpc(): void {
 
   ipcMain.handle('glab:materialize', (_event, input: unknown) => bridge.materialize(input));
 
+  ipcMain.handle('glab:export-mod', async (_event, project: { id?: string }) => {
+    const libs = path.join(rootDir, 'generatorlab-standalone', 'build', 'libs');
+    const names = (await fs.readdir(libs)).filter((name) => /^generatorlab-standalone-.*\.jar$/.test(name));
+    if (names.length === 0) {
+      throw new Error('内嵌 runtime 不存在：先构建 :generatorlab-standalone:build');
+    }
+    const runtimeJar = path.join(libs, names.sort().reverse()[0]);
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title: '导出独立 GeneratorLab 模组（Minecraft 26.3 · Fabric）',
+      defaultPath: (project.id ?? 'generator') + '-generatorlab-mc26.3.jar',
+      filters: [{ name: 'Fabric mod', extensions: ['jar'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { canceled: true };
+    }
+    const stdout = await bridge.exportMod(project, runtimeJar, result.filePath);
+    return { canceled: false, filePath: result.filePath, stdout };
+  });
+
   ipcMain.handle('glab:example', async (_event, which: string) => {
     const files: Record<string, string> = {
       graph: 'author_starter.graph.json',

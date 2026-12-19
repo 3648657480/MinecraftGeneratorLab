@@ -73,6 +73,7 @@ interface GlabApi {
   installWorld(instance: unknown): Promise<{ canceled: boolean; worldDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
   materialize(input: unknown): Promise<JavaDocument>;
   example(which: string): Promise<GraphProject | JavaDocument>;
+  exportMod(project: unknown): Promise<{ canceled: boolean; filePath?: string; stdout?: string }>;
 }
 
 interface GraphNode {
@@ -201,6 +202,7 @@ function wireStaticEvents(): void {
   byId<HTMLButtonElement>('btn-save').addEventListener('click', () => void saveCurrent());
   byId<HTMLButtonElement>('btn-compile').addEventListener('click', () => void compileCurrent());
   byId<HTMLButtonElement>('btn-promote').addEventListener('click', () => void promoteCurrent());
+  byId<HTMLButtonElement>('btn-export').addEventListener('click', () => void exportProject());
   byId<HTMLButtonElement>('btn-install').addEventListener('click', () => void installCurrent());
   byId<HTMLInputElement>('inst-name').addEventListener('input', () => {
     if (!current) {
@@ -761,6 +763,7 @@ function wireAuthorEvents(): void {
   byId<HTMLButtonElement>('author-save').addEventListener('click', () => void saveAuthor());
   byId<HTMLButtonElement>('author-compile').addEventListener('click', () => void compileAuthor());
   byId<HTMLButtonElement>('author-install').addEventListener('click', () => void installAuthor());
+  byId<HTMLButtonElement>('author-export').addEventListener('click', () => void exportProject());
   byId<HTMLButtonElement>('java-check').addEventListener('click', () => void compileAuthor());
   byId<HTMLInputElement>('author-name').addEventListener('input', () => {
     const project = authorProject();
@@ -989,6 +992,25 @@ async function installAuthor(): Promise<void> {
       + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
   } catch (error) {
     setStatus('安装失败：' + shortError(error), 'err');
+  }
+}
+
+async function exportProject(): Promise<void> {
+  const project = activeTab === 'author' ? authorProject() : current;
+  if (!project) {
+    setStatus('没有可导出的生成器：先打开/新建一个实例或 Author 项目', 'err');
+    return;
+  }
+  setStatus('正在编译并导出独立 Fabric 模组…', 'busy');
+  try {
+    const result = await window.glab.exportMod(project);
+    if (result.canceled) {
+      setStatus('已取消导出');
+      return;
+    }
+    setStatus('已导出独立模组：' + (result.filePath ?? ''), 'ok');
+  } catch (error) {
+    setStatus('导出失败：' + shortError(error), 'err');
   }
 }
 

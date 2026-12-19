@@ -1,0 +1,47 @@
+plugins {
+    id 'java'
+}
+
+apply plugin: 'fabric-loom'
+
+// Acceptance-only rig: no GeneratorLab source or H1 classes are on the
+// classpath. It loads ONE exported standalone jar from a throwaway local
+// Maven repository (Loom remaps the production intermediary jar to named).
+
+repositories {
+    mavenLocal()
+    maven { url 'https://maven.aliyun.com/repository/public' }
+    maven {
+        url = rootProject.layout.buildDirectory.dir('generatorlab/m5/localrepo').get().asFile.toURI()
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.layered { mappings file(rootProject.file('mappings.tiny')) }
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation 'com.generatorlab:rolling_hills:1.0.1'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+loom {
+    runConfigs {
+        server {
+            System.getProperties().each { key, value ->
+                String k = key.toString()
+                if (k == 'max.bg.threads') {
+                    property k, value.toString()
+                }
+            }
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

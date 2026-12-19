@@ -168,6 +168,49 @@ instance/graph/java 文档；`portable-check` 做显式 API 黑名单静态检�
   document 单向物化（升层）。边界：反解析只可能覆盖受限子集，完整 Java 不保证可还原为图。
   重启条件：给出受限 Java 子集语法与解析器验收用例后另开里程碑。GL.08b 安装包打包仍随 M5。
 
+GL.13–15（独立 Fabric 模组导出，完成）：新增 `generatorlab-standalone` 子项目（Fabric Loom，
+未打补丁的 MC 26.3 + Fabric Loader 0.19.5，mod id `generatorlab_export`）：读
+`/generatorlab-export.json`、实例化内置生成器、`MinecraftServer.createLevels` HEAD 绑定新世界
+并写 `<world>/generatorlab-export/binding.json`（id/documentHash/bundleHash）；已存在无 marker
+世界跳过（不写 marker、不注入），marker 不符则抛异常中止加载。mixin 在 `ChunkMap` 构造处替换
+主世界 `RandomState` 的 router，并在 `NoiseBasedChunkGenerator` 的 doFill/iterateNoiseColumn
+返回 standalone 密度函数；只替换 finalDensity，未打补丁 MC 无 H1 精确路径。核心新增 CLI
+`export <project> --runtime <jar> --out <jar>`：PortableGuard 检查 → 编译 → 生成
+`generatorlab.export/1` metadata/哈希 → 把 `generatorlab-api`/`generatorlab-core` 的 class
+**摊平进同一个 jar**（Fabric dev 环境不加载嵌套 jar；首次发现后改为自包含单 jar）并改
+fabric.mod.json 的 name/version。base runtime jar 94,995 字节 SHA-256
+`596801f8b2a77f2b142b405e4ad1a25a85a363c73cc26d8fd94f482c8fbf75b2`；导出
+`generatorlab-rolling_hills.jar` 99,692 字节 SHA-256
+`04cdf74292369e2808588fa89d88f1fae784aca8ee99d9f1a1080e7dadc43f1f`。
+
+- 干净运行验收使用 `generatorlab-clean-rig`（只把导出的生产 intermediary jar 经临时本地 Maven
+  仓库交给 Loom remap；无 GeneratorLab 源类、无 H1/G1/Fabric API）。服务端日志 mods 列表：
+  `fabricloader 0.19.5`、`generatorlab_export 1.1.0+c0deba0b`、`java 25`、`minecraft 26.3`、
+  `mixinextras`。启动日志含 `[GeneratorLab] generatorlab-standalone-v1 loaded id=rolling_hills ...
+  documentHash=c0deba0be51ac3b71f7e14f910c8c1aa04b1cd1248d9cc11c699e4ddec4b3589 bundleHash=6741cc…`、
+  `active=new-world`、`router seed=1729`、`Done (3.827s)!`。RCON `forceload add 48 -32 63 -17`
+  标记 chunk [3,−2]，`save-all flush`，`stop`。存档 98,304 格状态 SHA-256
+  `063b6b5a86f105144707dc586189162b347ec8785d6469866ea1e0dad9b3ee3d`，与 H1 专服 rolling_hills
+  **TSV 逐行相同 0/98,304**（non-air 34,329，最高 Y=71，DataVersion 5023）。
+  [clean-rig-server.log](../build/generatorlab/m5/clean-rig-server.log) ·
+  [rcon-run1.log](../build/generatorlab/m5/rcon-run1.log) ·
+  [clean-states/summary.json](../build/generatorlab/m5/clean-states/summary.json) ·
+  [export-rolling_hills.log](../build/generatorlab/m5/export-rolling_hills.log)。
+- 重启：同世界不删，`active=marker`（[clean-rig-server-reload.log](../build/generatorlab/m5/clean-rig-server-reload.log)），
+  RCON save/stop 后状态 SHA-256 仍为 `063b6b5a…`（
+  [clean-reload-states/summary.json](../build/generatorlab/m5/clean-reload-states/summary.json)）。
+- 旧世界不碰：把已生成世界的 `generatorlab-export/binding.json` 移除后重启，日志
+  `skip existing world without binding`，停止后 marker 仍不存在（
+  [clean-rig-existing-world.log](../build/generatorlab/m5/clean-rig-existing-world.log)）。
+  绑定篡改：把 binding 的 documentHash 改为 64 个 0 再启动，
+  `IllegalStateException: GeneratorLab: world is bound to a different generator build` 并生成 crash report
+  （[clean-rig-bad-binding-latest.log](../build/generatorlab/m5/clean-rig-bad-binding-latest.log)）。
+- **paused**：GL.08b Electron 安装包打包配置未做；当前编辑器用 `npm run build` + electron 启动。
+  GL.15b 错误 MC 版本与重复导出模组的独立双装试次未做（仅由 `fabric.mod.json` 的
+  `minecraft: 26.3`、固定 mod id `generatorlab_export` 与 Fabric Loader 标准校验保证，未声称已实测）。
+  干净环境是 Loom dev server（未打补丁 merged 26.3 + Loader 0.19.5，仅导出 mod），不是图形客户端。
+  重启条件：需要图形客户端/正式安装器分发时补装包与实机冒烟。
+
 ## 1.1.0 正式发布（REL.06–12）
 
 - **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)

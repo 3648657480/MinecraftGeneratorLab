@@ -7,6 +7,7 @@ import com.generatorlab.core.compile.CompiledGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
+import com.generatorlab.core.export.Exporter;
 import com.generatorlab.core.graph.GraphCodec;
 import com.generatorlab.core.graph.GraphMaterializer;
 import com.generatorlab.core.guard.PortableGuard;
@@ -68,6 +69,7 @@ public final class Main {
                 case "materialize" -> materialize(args, out);
                 case "preview" -> preview(args, out);
                 case "portable-check" -> portableCheck(args, out);
+                case "export" -> export(args, out);
                 case "selftest" -> selftest(out);
                 default -> {
                     err.println("unknown command: " + args[0]);
@@ -96,6 +98,7 @@ public final class Main {
         out.println("  preview <document.json|instance.json> --orientation xy|xz --x <bigint> --y <bigint> --z <bigint>");
         out.println("          --width <n> --height <n> [--step <n>] [--seed <long>] --out <preview.json>");
         out.println("  portable-check <document.json|instance.json|graph.json>");
+        out.println("  export <document.json|instance.json|graph.json> --runtime <standaloneRuntime.jar> --out <export.jar>");
         out.println("  selftest");
     }
 
@@ -226,6 +229,19 @@ public final class Main {
                     + "\nThis is a lint, not a sandbox.");
         }
         out.println("PORTABLE OK id=" + document.id() + " hash=" + document.documentHash());
+        return 0;
+    }
+
+    private static int export(String[] args, PrintStream out) throws IOException {
+        GeneratorDocument document = documentFromFile(requireDocument(args));
+        Map<String, String> options = options(args, 2);
+        Path runtime = Path.of(required(options, "--runtime"));
+        Path outJar = Path.of(required(options, "--out"));
+        JsonObject meta = Exporter.export(document, runtime, outJar);
+        out.println("OK exported id=" + meta.get("id").getAsString()
+                + " documentHash=" + meta.get("documentHash").getAsString()
+                + " bundleHash=" + meta.get("bundleHash").getAsString()
+                + " out=" + outJar.toAbsolutePath());
         return 0;
     }
 

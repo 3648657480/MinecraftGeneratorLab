@@ -42,6 +42,8 @@ opencode.json
 # rig runtime artifacts
 vanilla-rig/run/
 mod/run/
+generatorlab-standalone/run/
+generatorlab-clean-rig/run/
 
 # migration package (carry the folder, do not commit)
 G1-26.3-port/
