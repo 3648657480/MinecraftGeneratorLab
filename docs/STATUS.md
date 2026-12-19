@@ -3,7 +3,18 @@
 > 规则见 `AGENTS.md` R11：每条战线只能是 **closed / paused / in progress** 之一；
 > 状态变更与代码同一次提交；探针/调试渲染不是交付物。
 
-更新：2026-12-18
+更新：2026-12-19
+
+## GeneratorLab / H1（GL.00 立项，in progress）
+
+- **in progress（M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；
+  工作目录 `C:\Project-H1`。H1 是派生出的独立项目，用户功能名 **GeneratorLab**。
+  设计定稿见 [GENERATORLAB.md](GENERATORLAB.md)，本轮清单见 [TASK.md](TASK.md)。
+- 完成定义：清单 GL.00–GL.16 全勾；`generatorlab-api`/`generatorlab-core` 无头构建与测试通过；
+  H1 世界接入按 portable 语义产出可复现的 FULL 区块；Electron 编辑器（Tune/Template/Author）
+  可编辑、预览、保存；导出独立 Fabric 模组在干净 26.3 实例通过逐块验收；证据在本账本。
+- 当前边界：v1 只自定义主世界 `finalDensity`，只支持 portable 语义；H1-exact 用户生成器
+  不在 v1。旧 1.1.0 发布与更早各条记录保持原状。
 
 ## 1.1.0 正式发布（REL.06–12）
 
