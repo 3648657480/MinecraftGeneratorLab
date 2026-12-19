@@ -17,6 +17,10 @@ repositories {
 dependencies {
     implementation "com.scalarwide:scalarwide:1.0.5"
     include "com.scalarwide:scalarwide:1.0.5"
+    implementation project(':generatorlab-api')
+    implementation project(':generatorlab-core')
+    include project(':generatorlab-api')
+    include project(':generatorlab-core')
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.layered { mappings file(rootProject.file('mappings.tiny')) }
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -36,7 +40,7 @@ loom {
             // experiments can override config keys without editing files.
             System.getProperties().each { key, value ->
                 String k = key.toString()
-                if (k.startsWith('farlands.') || k.startsWith('MC_DEBUG_')) {
+                if (k.startsWith('farlands.') || k.startsWith('MC_DEBUG_') || k == 'max.bg.threads') {
                     property k, value.toString()
                 }
             }
@@ -44,7 +48,7 @@ loom {
         client {
             System.getProperties().each { key, value ->
                 String k = key.toString()
-                if (k.startsWith('farlands.') || k.startsWith('MC_DEBUG_')) {
+                if (k.startsWith('farlands.') || k.startsWith('MC_DEBUG_') || k == 'max.bg.threads') {
                     property k, value.toString()
                 }
             }

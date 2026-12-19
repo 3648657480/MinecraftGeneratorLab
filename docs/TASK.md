@@ -27,12 +27,12 @@
 
 ## M2 H1 世界接入
 
-- [ ] GL.05 H1 世界键 `noise=generatorlab` + `generatorlab.generator=<id>`；加载
+- [x] GL.05 H1 世界键 `noise=generatorlab` + `generatorlab.generator=<id>`；加载
       `<world>/generatorlab/<id>/` 冻结生成器包并校验文档/类/哈希；缺包、非法、哈希不符 →
       `POLICY VIOLATION` 拒绝世界加载；内置五种噪声不变。
-- [ ] GL.06 主世界密度接入：在 RandomState 构造处把 `finalDensity` 换成生成器采样器
+- [x] GL.06 主世界密度接入：在 RandomState 构造处把 `finalDensity` 换成生成器采样器
       （仅 portable，沿用 G1 的 CWG 接入层思路），不改变其他 router 字段。
-- [ ] GL.07 验收：种子 1729、新世界、专服生成指定区块 FULL；记录生成器哈希、版本行、
+- [x] GL.07 验收：种子 1729、新世界、专服生成指定区块 FULL；记录生成器哈希、版本行、
       `world-noise-v1`、`save-all flush`；逐格读出与 GeneratorLab 核心同坐标采样结果对比；
       重启读回一致；非法配置/缺包拒绝；内置四模式近域回归 0/98,304。
 - 判据：`gradlew --offline :mod:build :patcher-cli:build frameCoordinateCheck` 通过；

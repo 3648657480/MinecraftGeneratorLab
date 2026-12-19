@@ -76,8 +76,16 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
   （文档、编译后的 class、manifest 哈希）。H1 只读包，不修改；世界记录绑定
   的生成器 id + 哈希。缺包、哈希不符、非法 → `POLICY VIOLATION` 拒绝加载。
   生成器包更新等于换生成器，v1 要求新世界（避免旧区块接缝与不可复现）。
+- 已落地格式（M2）：`generator.json`（规范化文档）+ `manifest.json`
+  （`generatorlab.bundle/1`：id/apiVersion/capability/kind/entryClass/documentHash、
+  每个 class 的 SHA-256 `classHashes`、`bundleHash`）+ `classes/**.class`。
+  `bundleHash = SHA-256("generatorlab.bundle/1\n" + documentHash + "\n" +
+  按类名排序的 "name:classSha256" 行)`。世界首次成功加载写
+  `<world>/generatorlab/bound.json`（`generatorlab.binding/1`：id、documentHash、bundleHash）。
 - H1 世界配置：`noise=generatorlab` + `generatorlab.generator=<id>`（最终键名以实现
   和 CONFIG 为准）；五种内建噪声的设置与行为不变。
+  实现：`noise=generatorlab` 固定 mc263 折叠/采样，`exact_terrain=true` 拒绝；
+  JVM 覆盖不落盘，世界的持久配置必须写入 farlands.properties（编辑器安装时写）。
 
 ## 6. 模板（第 2 层）
 
@@ -93,6 +101,9 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
 ## 7. 预览
 
 - 使用与世界生成同一份编译后的采样器；不能另写近似实现。
+- v1 的 `GeneratorLabDensity` **不加插值包装**：生成器在每个绝对方块坐标返回的就是
+  该位置的 finalDensity（正=实心，非正=空气/流体由含水层决定）；预览与世界的
+  密度值逐点对应。以后若加插值必须作为版本化的语义变更并同步预览。
 - v1 预览至少提供：X–Y 竖直剖面（固定 Z）、X–Z 水平切片（固定 Y）、指定坐标的密度
   读数；可输入种子和坐标。
 - 密度图明确标注为“密度预览”，不等于最终方块；最终以 H1 世界试运行为准。
@@ -138,4 +149,3 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
 5. **M4 Author**：节点图 → Java；Java 源码编辑/安全提示/诊断；升层。
 6. **M5 独立模组导出**：standalone runtime、jar 组装、干净 26.3 Fabric 实例验收。
 7. **M6 文档同步与最终验收**：CONFIG/USAGE/README、STATUS 证据、最终提交。
-

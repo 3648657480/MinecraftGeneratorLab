@@ -2,13 +2,13 @@ package com.generatorlab.core.cli;
 
 import com.generatorlab.api.GeneratorLabApi;
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.bundle.GeneratorBundle;
 import com.generatorlab.core.compile.CompiledGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -16,8 +16,6 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,26 +106,9 @@ public final class Main {
         Map<String, String> options = options(args, 2);
         Path output = Path.of(required(options, "--out"));
         CompiledGenerator generator = JavaGeneratorCompiler.compile(document);
-        generator.writeClasses(output.resolve("classes"));
-        Files.createDirectories(output);
-        Files.writeString(output.resolve("generator.json"), DocumentCodec.canonicalJson(document) + "\n",
-                StandardCharsets.UTF_8);
-        JsonObject manifest = new JsonObject();
-        manifest.addProperty("schema", "generatorlab.bundle/1");
-        manifest.addProperty("id", document.id());
-        manifest.addProperty("apiVersion", document.apiVersion());
-        manifest.addProperty("capability", document.capability());
-        manifest.addProperty("kind", document.kind());
-        manifest.addProperty("entryClass", document.entryClass());
-        manifest.addProperty("documentHash", generator.documentHash());
-        JsonArray classNames = new JsonArray();
-        List<String> names = new ArrayList<>(generator.classFiles().keySet());
-        Collections.sort(names);
-        names.forEach(classNames::add);
-        manifest.add("classes", classNames);
-        Files.writeString(output.resolve("manifest.json"), GSON.toJson(manifest) + "\n", StandardCharsets.UTF_8);
+        GeneratorBundle.write(output, generator);
         out.println("OK compiled id=" + document.id() + " hash=" + generator.documentHash()
-                + " classes=" + names.size() + " out=" + output.toAbsolutePath());
+                + " classes=" + generator.classFiles().size() + " out=" + output.toAbsolutePath());
         return 0;
     }
 

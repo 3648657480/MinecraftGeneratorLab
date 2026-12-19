@@ -34,6 +34,63 @@ smoke sample=52.253788 deep=-137.74622）。测试覆盖非法 schema/id/路径/
 [compile](../build/generatorlab/m1/cli-compile.log) · [selftest](../build/generatorlab/m1/cli-selftest.log)。
 离线构建从缓存补 `error_prone_annotations:2.48.0`（Gson 2.13.2 声明的 2.41.0 不在缓存）。
 
+GL.05–07（H1 世界接入，完成）：`FarConfig.readNoise` 新增 `noise=generatorlab`（fold/sampling 固定
+mc263，`exact_terrain=true` 与 `-Dfarlands.noise.fold/sampling=mc262` 拒绝）；世界键
+`generatorlab.generator=<id>`。`GeneratorLabRuntime.activate` 读 `<world>/generatorlab/<id>/` 冻结包
+（`generator.json` + `manifest.json` `generatorlab.bundle/1` + `classes/` + `classHashes`/`bundleHash`，
+核心 `GeneratorBundle` 校验每个 class 哈希与文档哈希），首次成功加载写
+`generatorlab/bound.json`（id、documentHash、bundleHash）；之后缺包、非法值、class/文档哈希不符、
+绑定不符都在世界加载前抛 `POLICY VIOLATION`。`ChunkMapCwgNoiseMixin` 仅在主世界为 generatorlab
+构造 router，只替换 `finalDensity`（`GeneratorLabDensity` 经 `FarProjection.exactSamplerX/Y/Z` 取绝对
+坐标与 seed）；`NoiseGeneratorCwgDensityMixin` 的 doFill/iterateNoiseColumn 路由到它。不加插值包装，
+生成器返回值就是该绝对方块位置的 finalDensity；其他 router 字段、含水层/表层/地物仍为原版 26.3。
+
+- 正向验收：示例 `smoke_terrain`，种子 1729，新世界（farlands.properties 写入 `noise=generatorlab`、
+  `generatorlab.generator=smoke_terrain`），专服 `:mod:runServer`，`testgen=3,-2`，`-Dmax.bg.threads=1
+  -Dfarlands.worldgen.parallel=false`，FULL 区块 98,304 格。两次独立新世界（fresh）TSV SHA-256 均为
+  `64b2a61689015219a864750d03b28d789dae06452024818214da848f18ccdb4d`（0 差异）；同世界 reload 后
+  仍为 `64b2a616…`（0 差异）。non-air 33,075，最高 non-air Y=66，DataVersion 5023。日志含
+  `[FarLands-G1] 1.1.0 no-epoch build`、`[FarLands] generatorlab-v1 id=smoke_terrain
+  documentHash=4af194998bb10c51acab65a768de6873c54ea2aacbf9ced27ea1f67efb9f1e8b
+  bundleHash=e78ae61b589aeb7a801a18c67b26dbf43497a0e219c465484ca61c067457218d`、
+  `world-noise-v1 noise=generatorlab fold=mc263 sampling=mc263`、`generatorlab-noise-v1 seed=1729`、
+  `exact-terrain-v1 enabled=false pre118=false cwg=false`、`gen OK region (3,-2)+1x1`（wgHash
+  surf=57bf0a15f9be floor=d19bbf3d9d56）、`DONE saved`。
+  证据：[fresh run4](../build/generatorlab/m2/server-run4-fresh-bg1.log) ·
+  [fresh run5](../build/generatorlab/m2/server-run5-fresh-bg1-repeat.log) ·
+  [reload](../build/generatorlab/m2/server-run6-reload-bg1.log) ·
+  [run5 states](../build/generatorlab/m2/fresh-bg1-repeat-states/summary.json) ·
+  [reload states](../build/generatorlab/m2/reload-bg1-states/summary.json)。
+- 核心/世界对应：同一 bundle 在核心逐格采样 98,304 点：positive=33,065、nonPositive=65,239、NaN=0；
+  存档每 Y 的 non-air 数与 positive 数在 Y≤65 完全一致；Y=66 多出的 10 格全是 `minecraft:short_grass`
+  （地物），密度 non-positive。证据：[density-count.log](../build/generatorlab/m2/density-count.log)。
+- 非确定性观察：`max.bg.threads` 未限制的两次新世界试次（run1/run3）岩石/矿石等特征有 229/217 格
+  差异（如 diorite/andesite、coal_ore 与石头的互换），高度/群系 wgHash 一致；与账本既有
+  “FULL 特征差异早已存在”一致，**不作为验收**。正式验收使用单后台线程，两个 fresh 与 reload 均
+  0 差异。证据留存：[run1](../build/generatorlab/m2/server-run1.log)、
+  [run3](../build/generatorlab/m2/server-run3-fresh.log)。
+- 负向验收（均在加载前中止并打印 `Stopping server`）：缺包
+  `POLICY VIOLATION: noise=generatorlab: generator bundle directory does not exist`；篡改 class 一字节
+  `class hash mismatch for 'generatorlab.user.SmokeTerrain'`；同 id 改文档重编后装回已绑定世界
+  `world is bound to a different generator build (...)`。
+  [缺包](../build/generatorlab/m2/server-neg-missing.log) ·
+  [篡改 class](../build/generatorlab/m2/server-neg-tamper.log) ·
+  [绑定不符](../build/generatorlab/m2/server-neg-binding.log)。
+- 内置四模式回归：fresh 世界、种子 1729、同一取数，对照 1.1.0 归档近域 `states.txt`
+  （`C:\Project-G1.1-merge\build\exact-terrain\baseline\worlds\<mode>-near`）：pre118、post118、mc263、
+  cwg 各 **0／98,304** 格差异。[builtin-regression.json](../build/generatorlab/m2/builtin-regression.json)。
+- 构建：JDK25 离线 `:patcher-cli:build :mod:build frameCoordinateCheck` 首次在既有 Windows 临时
+  目录删除阶段 `DirectoryNotEmptyException`（PASS frame-change-payload-v1 后），原命令重跑
+  `BUILD SUCCESSFUL`，含 `PASS frame-change-payload-v1`、`PASS structure-wide-columns-v1`、
+  `PASS frame-bigint-v1`。mod jar `1,230,233` 字节 SHA-256
+  `f6d0dd15e1b4498d479d775f62b1631f68907431c47663012fecb56720189f40`，内含
+  `META-INF/jars/generatorlab-api-1.1.0.jar` 与 `generatorlab-core-1.1.0.jar`。
+  [build.log（首轮 flake）](../build/generatorlab/m2/build.log) ·
+  [build-retry.log](../build/generatorlab/m2/build-retry.log) ·
+  [mod-compile.log](../build/generatorlab/m2/mod-compile.log)。
+- GeneratorLab bundle 测试新增 3 个（完整读取/class 篡改/文档篡改+多余 class），core 共 14 tests
+  全过。
+
 ## 1.1.0 正式发布（REL.06–12）
 
 - **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)

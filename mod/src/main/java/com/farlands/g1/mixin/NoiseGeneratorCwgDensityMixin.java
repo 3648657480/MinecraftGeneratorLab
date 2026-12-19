@@ -1,6 +1,7 @@
 package com.farlands.g1.mixin;
 
 import com.farlands.g1.worldgen.cwg.CwgNoiseSystem;
+import com.farlands.g1.worldgen.generatorlab.GeneratorLabNoiseSystem;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -20,7 +21,13 @@ public class NoiseGeneratorCwgDensityMixin {
     private DensityFunction farlands$fillDensity(NoiseRouter vanilla, Operation<DensityFunction> original,
             @Local(argsOnly = true) NoiseChunk chunk) {
         RandomState state = ((NoiseChunkRandomStateAccessor) chunk).farlands$randomState();
-        return CwgNoiseSystem.uses(state) ? CwgNoiseSystem.router(state).finalDensity() : original.call(vanilla);
+        if (CwgNoiseSystem.uses(state)) {
+            return CwgNoiseSystem.router(state).finalDensity();
+        }
+        if (GeneratorLabNoiseSystem.uses(state)) {
+            return GeneratorLabNoiseSystem.router(state).finalDensity();
+        }
+        return original.call(vanilla);
     }
 
     @WrapOperation(method = "iterateNoiseColumn", at = @At(value = "INVOKE",
@@ -28,6 +35,12 @@ public class NoiseGeneratorCwgDensityMixin {
                     + "Lnet/minecraft/world/level/levelgen/densityfunction/DensityFunction;"))
     private DensityFunction farlands$columnDensity(NoiseRouter vanilla, Operation<DensityFunction> original,
             @Local(argsOnly = true) RandomState state) {
-        return CwgNoiseSystem.uses(state) ? CwgNoiseSystem.router(state).finalDensity() : original.call(vanilla);
+        if (CwgNoiseSystem.uses(state)) {
+            return CwgNoiseSystem.router(state).finalDensity();
+        }
+        if (GeneratorLabNoiseSystem.uses(state)) {
+            return GeneratorLabNoiseSystem.router(state).finalDensity();
+        }
+        return original.call(vanilla);
     }
 }

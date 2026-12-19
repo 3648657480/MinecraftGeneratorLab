@@ -126,6 +126,19 @@ public final class JavaGeneratorCompiler {
         return new CompiledGenerator(document, DocumentCodec.hash(document), classes, loader, generator);
     }
 
+    /**
+     * Instantiates a document from already compiled class bytes (used by the
+     * frozen generator bundle reader). The classes still go through the same
+     * interface, visibility and constructor checks as a fresh compilation.
+     */
+    public static CompiledGenerator load(GeneratorDocument document, Map<String, byte[]> classes) {
+        if (!classes.containsKey(document.entryClass())) {
+            throw new GeneratorLabException("compiled classes do not contain the entry class '"
+                    + document.entryClass() + "'");
+        }
+        return instantiate(document, classes);
+    }
+
     private static String apiLocation() {
         var source = DensityGenerator.class.getProtectionDomain().getCodeSource();
         if (source == null || source.getLocation() == null) {
