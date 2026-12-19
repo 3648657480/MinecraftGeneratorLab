@@ -13,14 +13,14 @@
 
 ## M1 generatorlab-core（无头、纯 Java）
 
-- [ ] GL.01 建立 `generatorlab-api`（纯 Java、无 Minecraft）与 `generatorlab-core` Gradle 子项目；
+- [x] GL.01 建立 `generatorlab-api`（纯 Java、无 Minecraft）与 `generatorlab-core` Gradle 子项目；
       `generatorlab-api` 含 `DensityGenerator`、`SamplePoint`（绝对 BigInteger 坐标 + double + seed）、
       API 版本常量与最小确定性数学/噪声原语。
-- [ ] GL.02 文档模型 `generatorlab.document/1`（v1 `kind: java`）：严格 JSON 校验、
+- [x] GL.02 文档模型 `generatorlab.document/1`（v1 `kind: java`）：严格 JSON 校验、
       源码文件相对路径与大小上限、id 规则、未知字段拒绝、规范化 JSON/SHA-256。
-- [ ] GL.03 Java 编译与加载：`javac --release 21`、classpath 仅 API、`-proc:none`；编译失败带
+- [x] GL.03 Java 编译与加载：`javac --release 21`、classpath 仅 API、`-proc:none`；编译失败带
       行列诊断；拒绝不实现接口/无无参构造的入口；编译产物可加载并按固定坐标逐位复现。
-- [ ] GL.04 CLI 与自检：`validate`、`sample`、`compile` 命令；Gradle `:generatorlab-core:check`
+- [x] GL.04 CLI 与自检：`validate`、`sample`、`compile` 命令；Gradle `:generatorlab-core:check`
       含正向/负向测试（非法 schema/id/路径/超限/编译错误/可复现）。
 - 判据：`gradlew --offline :generatorlab-api:build :generatorlab-core:check` 通过；日志写出
   `PASS generatorlab-core-v1` 与测试计数；固定样例两次采样哈希相同；证据留 `build/generatorlab/m1/`。

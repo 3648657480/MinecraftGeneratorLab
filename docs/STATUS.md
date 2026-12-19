@@ -5,7 +5,7 @@
 
 更新：2026-12-19
 
-## GeneratorLab / H1（GL.00 立项，in progress）
+## GeneratorLab / H1（GL.00–04 立项与 core，in progress）
 
 - **in progress（M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；
   工作目录 `C:\Project-H1`。H1 是派生出的独立项目，用户功能名 **GeneratorLab**。
@@ -15,6 +15,24 @@
   可编辑、预览、保存；导出独立 Fabric 模组在干净 26.3 实例通过逐块验收；证据在本账本。
 - 当前边界：v1 只自定义主世界 `finalDensity`，只支持 portable 语义；H1-exact 用户生成器
   不在 v1。旧 1.1.0 发布与更早各条记录保持原状。
+
+GL.00（closed）设计定稿 `08622fd`：新增 [GENERATORLAB.md](GENERATORLAB.md)，重写 [TASK.md](TASK.md)
+为 GL.00–16，账本标 in progress；开工前写定范围、三层编号、API/导出/兼容性契约与完成定义。
+
+GL.01–04（core 无头基线，完成）：新增 Gradle 子项目 `generatorlab-api`（纯 Java：`DensityGenerator`、
+`SamplePoint` 绝对 BigInteger + double + seed、`GenMath`、`PerlinNoise`）与 `generatorlab-core`
+（`generatorlab.document/1` 严格校验/规范化 SHA-256、`javac --release 21 -proc:none` 且 classpath
+仅 API 的内存编译、加载与求值、`validate|sample|compile|selftest` CLI）。示例文档
+`generatorlab-core/examples/smoke_terrain.json` 文档哈希
+`4af194998bb10c51acab65a768de6873c54ea2aacbf9ced27ea1f67efb9f1e8b`；同坐标两次 CLI 采样均为
+`density=52.253788`（x=4,y=10,z=7,seed=1729）。`:generatorlab-api:build :generatorlab-core:test
+:generatorlab-core:generatorlabCoreCheck` 通过（11 tests：1+5+5，0 failed；`PASS generatorlab-core-v1`，
+smoke sample=52.253788 deep=-137.74622）。测试覆盖非法 schema/id/路径/超限/未知字段、接口与构造器
+拒绝、带行列的 javac 诊断、非 API 包不可见、BigInteger 坐标与逐位复现。证据：
+[构建与测试](../build/generatorlab/m1/build.log) · [validate](../build/generatorlab/m1/cli-validate.log) ·
+[sample](../build/generatorlab/m1/cli-sample.log) · [重复采样](../build/generatorlab/m1/cli-sample-repeat.log) ·
+[compile](../build/generatorlab/m1/cli-compile.log) · [selftest](../build/generatorlab/m1/cli-selftest.log)。
+离线构建从缓存补 `error_prone_annotations:2.48.0`（Gson 2.13.2 声明的 2.41.0 不在缓存）。
 
 ## 1.1.0 正式发布（REL.06–12）
 

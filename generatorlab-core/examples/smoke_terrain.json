@@ -1,0 +1,15 @@
+{
+  "schema": "generatorlab.document/1",
+  "id": "smoke_terrain",
+  "name": "Smoke Terrain",
+  "description": "M1 example: fractal height field using the GeneratorLab Perlin primitive.",
+  "apiVersion": 1,
+  "capability": "portable",
+  "kind": "java",
+  "source": {
+    "entryClass": "generatorlab.user.SmokeTerrain",
+    "files": {
+      "generatorlab/user/SmokeTerrain.java": "package generatorlab.user;\n\nimport com.generatorlab.api.DensityGenerator;\nimport com.generatorlab.api.SamplePoint;\nimport com.generatorlab.api.noise.PerlinNoise;\n\n/** Example generator: a fractal height field sampled against absolute coordinates. */\npublic final class SmokeTerrain implements DensityGenerator {\n    private final PerlinNoise noise = new PerlinNoise(7L);\n\n    @Override\n    public float density(SamplePoint p) {\n        double hills = noise.fbm(p.xd() / 64.0, 0.0, p.zd() / 64.0, 3, 0.5, 2.0);\n        return (float) ((64.0 + 8.0 * hills) - p.yd());\n    }\n}\n"
+    }
+  }
+}

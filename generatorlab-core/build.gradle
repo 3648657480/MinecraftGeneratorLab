@@ -1,0 +1,52 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    mavenCentral()
+    maven { url 'https://maven.aliyun.com/repository/public' }
+}
+
+dependencies {
+    implementation project(':generatorlab-api')
+    implementation 'com.google.code.gson:gson:2.13.2'
+    // Gson 2.13.2 declares 2.41.0; that exact artifact is not in the offline cache.
+    // The annotations are compile-only and 2.48.0 is already cached for this repo.
+    implementation 'com.google.errorprone:error_prone_annotations:2.48.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+application {
+    mainClass = 'com.generatorlab.core.cli.Main'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        showStandardStreams = true
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.register('generatorlabCoreCheck', JavaExec) {
+    group = 'verification'
+    description = 'Runs the GeneratorLab core self-check CLI'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.generatorlab.core.cli.Main'
+    args 'selftest'
+}
+
+check.dependsOn generatorlabCoreCheck
