@@ -51,3 +51,7 @@ external/
 
 # local probe scratch
 frame-check-*/
+
+# Python bytecode from local probes
+__pycache__/
+*.pyc

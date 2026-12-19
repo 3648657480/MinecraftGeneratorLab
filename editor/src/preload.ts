@@ -1,0 +1,13 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+contextBridge.exposeInMainWorld('glab', {
+  info: () => ipcRenderer.invoke('glab:info'),
+  templates: () => ipcRenderer.invoke('glab:templates'),
+  presets: () => ipcRenderer.invoke('glab:presets'),
+  preview: (instance: unknown, view: unknown) => ipcRenderer.invoke('glab:preview', instance, view),
+  saveInstance: (instance: unknown, filePath: string | null) =>
+    ipcRenderer.invoke('glab:save-instance', instance, filePath),
+  openInstance: () => ipcRenderer.invoke('glab:open-instance'),
+  compile: (instance: unknown) => ipcRenderer.invoke('glab:compile', instance),
+  installWorld: (instance: unknown) => ipcRenderer.invoke('glab:install-world', instance),
+});

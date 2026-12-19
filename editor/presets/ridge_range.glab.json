@@ -1,0 +1,17 @@
+{
+  "schema": "generatorlab.instance/1",
+  "template": "mountain.ridged",
+  "templateVersion": 1,
+  "id": "ridge_range",
+  "name": "脊状山脉 Ridge Range",
+  "description": "脊状分形的官方预设。",
+  "parameters": {
+    "seedSalt": 0.0,
+    "baseHeight": 64.0,
+    "amplitude": 16.0,
+    "frequency": 0.0078125,
+    "octaves": 4.0,
+    "persistence": 0.5,
+    "lacunarity": 2.0
+  }
+}

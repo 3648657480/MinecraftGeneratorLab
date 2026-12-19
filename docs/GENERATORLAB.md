@@ -92,8 +92,9 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
 - 模板是官方预制的生成器骨架，带 schema 参数表；物化为完整密度生成器，不是裸噪声值。
 - 模板含：id、version、名称/分类/说明、参数 schema（double/int/枚举/seed，默认值、
   范围、步长、单位、提示）、能力标记、实现。参数表单从 schema 自动生成。
-- 首版模板 3～4 个：`heightfield.fbm`、`island.fbm3d`、`mountain.ridged`、
-  `terrain.cwg4`（最后一个是强验收：默认参数逐格对上内建 cwg 密度链）。
+- 已落地首版 3 个：`heightfield.fbm`、`island.fbm3d`、`mountain.ridged`。
+  `terrain.cwg4` **paused**：需要把 vanilla continents/erosion/ridges 与 TerrainProvider
+  spline 完整重写到纯 Java core；当前没有与内建 cwg 的逐位对照声明。
 - 实例只记录 `templateId@version + 参数值`，展开结果是同一份 `kind: java` 源码或
   `kind: graph` 文档；模板不是第二套引擎。
 - 参数校验：schema 类型/范围 + 语义检查；非法即拒。升层到第 3 层后可自由改结构。
@@ -101,6 +102,7 @@ G1 的五个内建噪声模式硬造参数面板。五个内建后端只作只�
 ## 7. 预览
 
 - 使用与世界生成同一份编译后的采样器；不能另写近似实现。
+- 已落地：`generatorlab.preview/1`（160×120 双画布 XY/XZ，鼠标悬停密度读数）；切片步长 1。
 - v1 的 `GeneratorLabDensity` **不加插值包装**：生成器在每个绝对方块坐标返回的就是
   该位置的 finalDensity（正=实心，非正=空气/流体由含水层决定）；预览与世界的
   密度值逐点对应。以后若加插值必须作为版本化的语义变更并同步预览。

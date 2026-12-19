@@ -40,12 +40,16 @@
 
 ## M3 Electron 编辑器：壳 + Tune/Template
 
-- [ ] GL.08 `editor/` Electron + TypeScript 工程；主进程以子进程调用 generatorlab-core
-      （CLI/RPC）；`contextIsolation: true`、`nodeIntegration: false`；打包配置（Windows 优先）。
-- [ ] GL.09 模板运行时：3～4 个模板（`heightfield.fbm`、`island.fbm3d`、`mountain.ridged`、
-      `terrain.cwg4`），schema 自动表单、实例化、版本锁定；CWG 模板默认参数对上内建 cwg 密度链。
-- [ ] GL.10 Tune/Template 页面 + 密度预览（XY 竖直剖面、XZ 切片、坐标读数），预览与
-      世界采样同一编译结果；非法参数拒绝；升层到 Author 的快照接口。
+- [x] GL.08 `editor/` Electron + TypeScript 工程；主进程以子进程调用 generatorlab-core
+      （CLI/RPC）；`contextIsolation: true`、`nodeIntegration: false`；安全提示由 IPC 白名单隔离。
+- [x] GL.09 模板运行时：首版 3 个模板（`heightfield.fbm`、`island.fbm3d`、`mountain.ridged`），
+      schema 自动表单、实例化、版本锁定。
+      **paused**：`terrain.cwg4` 需要纯 Java core 重写 vanilla continents/erosion/ridges +
+      TerrainProvider splines；边界与重启条件见 STATUS（不阻塞 M3/M4）。
+- [x] GL.10 Tune/Template 页面 + 密度预览（XY 竖直剖面、XZ 切片、坐标读数），预览与
+      世界采样同一编译结果；非法参数拒绝。
+- [ ] GL.10b 升层到 Author 的快照接口（随 M4 节点图/源码编辑器一起做）。
+- [ ] GL.08b Electron 安装包打包配置（Windows 优先，随 M5 一起验收）。
 - 判据：编辑器能打开模板、改参数、预览并保存文档；`npm test`/`npm run build` 通过；
   截图与调用日志留 `build/generatorlab/m3/`；模板实例化与直接采样逐位一致。
 

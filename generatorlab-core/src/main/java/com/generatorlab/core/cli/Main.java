@@ -7,9 +7,17 @@ import com.generatorlab.core.compile.CompiledGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
+import com.generatorlab.core.preview.PreviewSampler;
+import com.generatorlab.core.template.TemplateDefinition;
+import com.generatorlab.core.template.TemplateInstance;
+import com.generatorlab.core.template.TemplateInstanceCodec;
+import com.generatorlab.core.template.Templates;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.math.BigInteger;
@@ -31,6 +39,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // Windows consoles default to a legacy code page; the editor and the
+        // JSON CLI output expect UTF-8 on every platform.
+        System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8));
+        System.setErr(new PrintStream(System.err, true, StandardCharsets.UTF_8));
         int code = run(args, System.out, System.err);
         if (code != 0) {
             System.exit(code);
@@ -48,6 +60,10 @@ public final class Main {
                 case "validate" -> validate(args, out);
                 case "sample" -> sample(args, out);
                 case "compile" -> compile(args, out);
+                case "templates" -> templates(out);
+                case "instantiate" -> instantiate(args, out);
+                case "materialize" -> materialize(args, out);
+                case "preview" -> preview(args, out);
                 case "selftest" -> selftest(out);
                 default -> {
                     err.println("unknown command: " + args[0]);
@@ -67,9 +83,14 @@ public final class Main {
     private static void usage(PrintStream out) {
         out.println("generatorlab-core api=" + GeneratorLabApi.VERSION);
         out.println("  version");
-        out.println("  validate <document.json>");
-        out.println("  sample <document.json> --x <bigint> --y <bigint> --z <bigint> [--seed <long>]");
-        out.println("  compile <document.json> --out <dir>");
+        out.println("  validate <document.json|instance.json>");
+        out.println("  sample <document.json|instance.json> --x <bigint> --y <bigint> --z <bigint> [--seed <long>]");
+        out.println("  compile <document.json|instance.json> --out <bundleDir>");
+        out.println("  templates");
+        out.println("  instantiate --template <id> --id <id> --name <name> [--params <json>] [--description <text>] --out <instance.json>");
+        out.println("  materialize <instance.json> --out <document.json>");
+        out.println("  preview <document.json|instance.json> --orientation xy|xz --x <bigint> --y <bigint> --z <bigint>");
+        out.println("          --width <n> --height <n> [--step <n>] [--seed <long>] --out <preview.json>");
         out.println("  selftest");
     }
 
@@ -80,7 +101,7 @@ public final class Main {
     }
 
     private static int validate(String[] args, PrintStream out) throws IOException {
-        GeneratorDocument document = readDocument(requireDocument(args));
+        GeneratorDocument document = documentFromFile(requireDocument(args));
         out.println("OK id=" + document.id() + " hash=" + document.documentHash()
                 + " api=" + document.apiVersion() + " capability=" + document.capability()
                 + " kind=" + document.kind());
@@ -88,7 +109,7 @@ public final class Main {
     }
 
     private static int sample(String[] args, PrintStream out) throws IOException {
-        GeneratorDocument document = readDocument(requireDocument(args));
+        GeneratorDocument document = documentFromFile(requireDocument(args));
         Map<String, String> options = options(args, 2);
         BigInteger x = new BigInteger(required(options, "--x"));
         BigInteger y = new BigInteger(required(options, "--y"));
@@ -102,13 +123,95 @@ public final class Main {
     }
 
     private static int compile(String[] args, PrintStream out) throws IOException {
-        GeneratorDocument document = readDocument(requireDocument(args));
+        GeneratorDocument document = documentFromFile(requireDocument(args));
         Map<String, String> options = options(args, 2);
         Path output = Path.of(required(options, "--out"));
         CompiledGenerator generator = JavaGeneratorCompiler.compile(document);
         GeneratorBundle.write(output, generator);
         out.println("OK compiled id=" + document.id() + " hash=" + generator.documentHash()
                 + " classes=" + generator.classFiles().size() + " out=" + output.toAbsolutePath());
+        return 0;
+    }
+
+    private static int templates(PrintStream out) {
+        JsonArray array = new JsonArray();
+        for (TemplateDefinition definition : Templates.all()) {
+            array.add(definition.describe());
+        }
+        out.println(GSON.toJson(array));
+        return 0;
+    }
+
+    private static int instantiate(String[] args, PrintStream out) throws IOException {
+        Map<String, String> options = options(args, 1);
+        String templateId = required(options, "--template");
+        String id = required(options, "--id");
+        String name = required(options, "--name");
+        String description = options.getOrDefault("--description", "");
+        JsonObject overrides = new JsonObject();
+        String rawParams = options.get("--params");
+        if (rawParams != null) {
+            JsonElement parsed;
+            try {
+                parsed = JsonParser.parseString(rawParams);
+            } catch (RuntimeException e) {
+                throw new GeneratorLabException("--params is not valid JSON: " + e.getMessage(), e);
+            }
+            if (!(parsed instanceof JsonObject object)) {
+                throw new GeneratorLabException("--params must be a JSON object");
+            }
+            overrides = object;
+        }
+        TemplateInstance instance = Templates.get(templateId).instantiate(id, name, description, overrides);
+        Path output = Path.of(required(options, "--out"));
+        if (output.toAbsolutePath().getParent() != null) {
+            Files.createDirectories(output.toAbsolutePath().getParent());
+        }
+        Files.writeString(output, TemplateInstanceCodec.pretty(instance) + "\n", StandardCharsets.UTF_8);
+        out.println("OK instance id=" + instance.id() + " template=" + instance.templateId() + "@"
+                + instance.templateVersion() + " out=" + output.toAbsolutePath());
+        return 0;
+    }
+
+    private static int materialize(String[] args, PrintStream out) throws IOException {
+        String input = requireDocument(args);
+        Map<String, String> options = options(args, 2);
+        TemplateInstance instance = TemplateInstanceCodec.parse(
+                Files.readString(Path.of(input), StandardCharsets.UTF_8));
+        GeneratorDocument document = Templates.materialize(instance);
+        Path output = Path.of(required(options, "--out"));
+        if (output.toAbsolutePath().getParent() != null) {
+            Files.createDirectories(output.toAbsolutePath().getParent());
+        }
+        Files.writeString(output, DocumentCodec.prettyJson(document) + "\n", StandardCharsets.UTF_8);
+        out.println("OK materialized id=" + document.id() + " template=" + instance.templateId() + "@"
+                + instance.templateVersion() + " hash=" + document.documentHash()
+                + " out=" + output.toAbsolutePath());
+        return 0;
+    }
+
+    private static int preview(String[] args, PrintStream out) throws IOException {
+        GeneratorDocument document = documentFromFile(requireDocument(args));
+        Map<String, String> options = options(args, 2);
+        String orientation = required(options, "--orientation");
+        BigInteger x = new BigInteger(options.getOrDefault("--x", "0"));
+        BigInteger y = new BigInteger(options.getOrDefault("--y", "0"));
+        BigInteger z = new BigInteger(options.getOrDefault("--z", "0"));
+        int width = Integer.parseInt(options.getOrDefault("--width", "128"));
+        int height = Integer.parseInt(options.getOrDefault("--height", "128"));
+        int step = Integer.parseInt(options.getOrDefault("--step", "1"));
+        long seed = Long.parseLong(options.getOrDefault("--seed", "0"));
+        Path output = Path.of(required(options, "--out"));
+        CompiledGenerator generator = JavaGeneratorCompiler.compile(document);
+        JsonObject preview = PreviewSampler.sample(generator, orientation, x, y, z, width, height, step, seed);
+        if (output.toAbsolutePath().getParent() != null) {
+            Files.createDirectories(output.toAbsolutePath().getParent());
+        }
+        Files.writeString(output, GSON.toJson(preview) + "\n", StandardCharsets.UTF_8);
+        out.println("OK preview id=" + document.id() + " hash=" + generator.documentHash()
+                + " orientation=" + orientation + " " + width + "x" + height + " step=" + step
+                + " min=" + preview.get("min") + " max=" + preview.get("max")
+                + " nonFinite=" + preview.get("nonFinite") + " out=" + output.toAbsolutePath());
         return 0;
     }
 
@@ -191,6 +294,25 @@ public final class Main {
 
     private static GeneratorDocument readDocument(String path) throws IOException {
         return DocumentCodec.parse(Files.readString(Path.of(path), StandardCharsets.UTF_8));
+    }
+
+    /** Loads either a generator document or a template instance (materialized first). */
+    private static GeneratorDocument documentFromFile(String path) throws IOException {
+        String text = Files.readString(Path.of(path), StandardCharsets.UTF_8);
+        String schema = "";
+        try {
+            JsonElement root = JsonParser.parseString(text);
+            if (root.isJsonObject() && root.getAsJsonObject().get("schema") instanceof JsonElement value
+                    && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                schema = value.getAsString();
+            }
+        } catch (RuntimeException ignored) {
+            // fall through to the concrete parser for a useful diagnostic
+        }
+        if (TemplateInstanceCodec.SCHEMA.equals(schema)) {
+            return Templates.materialize(TemplateInstanceCodec.parse(text));
+        }
+        return DocumentCodec.parse(text);
     }
 
     private static Map<String, String> options(String[] args, int start) {

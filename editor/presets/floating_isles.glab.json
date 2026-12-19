@@ -1,0 +1,19 @@
+{
+  "schema": "generatorlab.instance/1",
+  "template": "island.fbm3d",
+  "templateVersion": 1,
+  "id": "floating_isles",
+  "name": "浮空岛群 Floating Isles",
+  "description": "三维密度场加垂直衰减的官方预设。",
+  "parameters": {
+    "seedSalt": 0.0,
+    "centerY": 64.0,
+    "amplitude": 1.0,
+    "frequencyXZ": 0.015625,
+    "frequencyY": 0.020833333333333332,
+    "verticalFalloff": 0.05,
+    "octaves": 4.0,
+    "persistence": 0.5,
+    "lacunarity": 2.0
+  }
+}

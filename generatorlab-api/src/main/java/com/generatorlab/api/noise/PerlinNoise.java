@@ -70,15 +70,7 @@ public final class PerlinNoise {
      * @param lacunarity frequency multiplier per octave, finite and > 0
      */
     public double fbm(double x, double y, double z, int octaves, double persistence, double lacunarity) {
-        if (octaves < 1 || octaves > 16) {
-            throw new IllegalArgumentException("octaves must be 1..16, got " + octaves);
-        }
-        if (!(persistence > 0.0 && persistence <= 1.0) || Double.isNaN(persistence)) {
-            throw new IllegalArgumentException("persistence must be in (0, 1], got " + persistence);
-        }
-        if (!(lacunarity > 0.0) || !Double.isFinite(lacunarity)) {
-            throw new IllegalArgumentException("lacunarity must be finite and > 0, got " + lacunarity);
-        }
+        checkShape(octaves, persistence, lacunarity);
         double sum = 0.0;
         double amplitude = 1.0;
         double totalAmplitude = 0.0;
@@ -90,6 +82,38 @@ public final class PerlinNoise {
             frequency *= lacunarity;
         }
         return sum / totalAmplitude;
+    }
+
+    /**
+     * Normalized ridged fractal sum: each octave contributes (1 - |sample|)^2.
+     * The result is in [0, 1]; 1 is a ridge crest.
+     */
+    public double ridged(double x, double y, double z, int octaves, double persistence, double lacunarity) {
+        checkShape(octaves, persistence, lacunarity);
+        double sum = 0.0;
+        double amplitude = 1.0;
+        double totalAmplitude = 0.0;
+        double frequency = 1.0;
+        for (int octave = 0; octave < octaves; octave++) {
+            double n = 1.0 - Math.abs(sample(x * frequency, y * frequency, z * frequency));
+            sum += n * n * amplitude;
+            totalAmplitude += amplitude;
+            amplitude *= persistence;
+            frequency *= lacunarity;
+        }
+        return sum / totalAmplitude;
+    }
+
+    private static void checkShape(int octaves, double persistence, double lacunarity) {
+        if (octaves < 1 || octaves > 16) {
+            throw new IllegalArgumentException("octaves must be 1..16, got " + octaves);
+        }
+        if (!(persistence > 0.0 && persistence <= 1.0) || Double.isNaN(persistence)) {
+            throw new IllegalArgumentException("persistence must be in (0, 1], got " + persistence);
+        }
+        if (!(lacunarity > 0.0) || !Double.isFinite(lacunarity)) {
+            throw new IllegalArgumentException("lacunarity must be finite and > 0, got " + lacunarity);
+        }
     }
 
     private static double fade(double t) {

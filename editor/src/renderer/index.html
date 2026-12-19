@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>GeneratorLab — H1</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Generator<span>Lab</span><small>H1 · Minecraft 26.3</small></div>
+    <nav class="tabs" aria-label="编辑层级">
+      <button class="tab active" data-tab="tune"><b>①</b> 调参 <span>Tune</span></button>
+      <button class="tab" data-tab="template"><b>②</b> 模板 <span>Template</span></button>
+      <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
+    </nav>
+    <div id="status" class="status" role="status">就绪</div>
+  </header>
+  <main class="app">
+    <aside class="sidebar">
+      <h1 id="side-title">预设</h1>
+      <p id="side-hint" class="hint"></p>
+      <div id="side-list" class="side-list"></div>
+      <div id="side-actions" class="side-actions"></div>
+    </aside>
+    <section class="content">
+      <div id="empty" class="empty">
+        <div class="empty-mark">GL</div>
+        <h2>从一个已有的生成器开始</h2>
+        <p>在左侧选择一个预设，或切换到「模板」从官方骨架新建一个密度生成器。</p>
+      </div>
+      <div id="editor" class="editor hidden">
+        <div class="editor-head">
+          <div class="field-inline">
+            <label for="inst-name">名称</label>
+            <input id="inst-name" type="text" maxlength="120" spellcheck="false">
+          </div>
+          <div class="field-inline">
+            <label for="inst-id">ID</label>
+            <input id="inst-id" type="text" maxlength="32" spellcheck="false" pattern="[a-z][a-z0-9_]{1,31}">
+          </div>
+          <span id="inst-template" class="pill"></span>
+          <span class="spacer"></span>
+          <button id="btn-save" class="btn">保存实例</button>
+          <button id="btn-compile" class="btn">编译为生成器包</button>
+          <button id="btn-install" class="btn primary">安装到世界…</button>
+        </div>
+        <div class="columns">
+          <div class="panel form-panel">
+            <div class="panel-head">参数 <span class="sub">由模板 schema 自动生成</span></div>
+            <div id="param-form" class="param-form"></div>
+            <div class="panel-head view-head">预览视图</div>
+            <div id="view-controls" class="view-controls"></div>
+          </div>
+          <div class="panel preview-panel">
+            <div class="preview-head">
+              <span>密度预览</span>
+              <span class="sub">正值偏实心（橙） · 负值偏向空气/流体（蓝）</span>
+            </div>
+            <div class="previews">
+              <div class="preview-card">
+                <div class="preview-title">X–Y 竖直剖面 <span id="xy-meta"></span></div>
+                <canvas id="canvas-xy" width="160" height="120"></canvas>
+                <div id="xy-readout" class="readout">把鼠标移到图上读取密度</div>
+              </div>
+              <div class="preview-card">
+                <div class="preview-title">X–Z 水平切片 <span id="xz-meta"></span></div>
+                <canvas id="canvas-xz" width="160" height="120"></canvas>
+                <div id="xz-readout" class="readout">把鼠标移到图上读取密度</div>
+              </div>
+            </div>
+            <div class="note">预览使用与 H1 世界生成相同的编译后密度采样器（v1 不加插值）。密度图不等于最终方块：表层、含水层、地物仍走 mc263。安装到世界只影响之后新生成的区块，请用新世界。</div>
+          </div>
+        </div>
+      </div>
+      <div id="author-panel" class="author hidden">
+        <h2>③ 编写 Author</h2>
+        <p>节点图与 Java 源码编辑器在下一里程碑接入。兼容层 API：<code>generatorlab-api</code>。</p>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

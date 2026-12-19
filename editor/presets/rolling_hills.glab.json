@@ -1,0 +1,17 @@
+{
+  "schema": "generatorlab.instance/1",
+  "template": "heightfield.fbm",
+  "templateVersion": 1,
+  "id": "rolling_hills",
+  "name": "起伏丘陵 Rolling Hills",
+  "description": "平缓的分形丘陵：默认高度场模板的官方预设。",
+  "parameters": {
+    "seedSalt": 0.0,
+    "baseHeight": 64.0,
+    "amplitude": 16.0,
+    "frequency": 0.0078125,
+    "octaves": 4.0,
+    "persistence": 0.5,
+    "lacunarity": 2.0
+  }
+}

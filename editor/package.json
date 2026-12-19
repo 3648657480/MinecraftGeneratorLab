@@ -1,0 +1,18 @@
+{
+  "name": "generatorlab-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GeneratorLab desktop editor for H1 / Minecraft 26.3",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "smoke": "npm run build && electron . --smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "45.8.2",
+    "typescript": "^5.9.0"
+  }
+}

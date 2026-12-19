@@ -91,6 +91,44 @@ mc263，`exact_terrain=true` 与 `-Dfarlands.noise.fold/sampling=mc262` 拒绝�
 - GeneratorLab bundle 测试新增 3 个（完整读取/class 篡改/文档篡改+多余 class），core 共 14 tests
   全过。
 
+GL.08–10（模板运行时 + Electron Tune/Template 编辑器，完成）：核心新增 `generatorlab.instance/1`
+模板实例（严格校验）、3 个官方模板 `heightfield.fbm` / `island.fbm3d` / `mountain.ridged`（参数
+schema + 默认值/区间/说明，自动发射纯 Java 兼容层生成器）、`generatorlab.preview/1` 密度切片
+（xy/xz，行=第二坐标递增）与 CLI `templates|instantiate|materialize|preview`，
+`validate|sample|compile` 现同时接受实例（先物化）。`:generatorlab-core:test` 19 tests 全过
+（新增 5 个模板/预览测试：目录/校验/全部模板编译/参数拒绝/预览确定性）；证据
+[core-test.log](../build/generatorlab/m3/core-test.log) ·
+[templates.json](../build/generatorlab/m3/templates.json) ·
+[my_hills 物化 hash e74aa5be…](../build/generatorlab/m3/materialize.log) ·
+[xy 预览 128×128 min=-3.6786041 max=134.97421 nonFinite=0](../build/generatorlab/m3/preview.log)。
+
+- Electron 编辑器 `editor/`：Electron 45.8.2 + TypeScript；主进程 `CoreBridge` 以 `child_process.spawn`
+  调 Java core（classpath 为 `generatorlab-core/build/install/generatorlab-core/lib/*`）；`contextIsolation:true`、
+  `nodeIntegration:false`，preload 仅暴露白名单 IPC `window.glab`。Tune 预载 3 个预设文件、
+  Template 列表从核心 `templates` 读取；参数表单完全由 schema 自动生成；可保存实例、编译生成器包、
+  “安装到世界…”（校验 level.dat/绑定哈希，复制到 `<world>/generatorlab/<id>/`，更新
+  `farlands.properties` 的 `noise=generatorlab` 与 `generatorlab.generator`；不编辑运行中的世界）。
+  预览双画布：XY 竖直剖面 + XZ 水平切片，鼠标悬停读密度；密度正负配色；同一编译结果同时供
+  核心/世界。`npm run build` 通过；`npm test` 3 pass；`editor-smoke` 截图与 JSON：
+  [editor-smoke.png](../build/generatorlab/m3/editor-smoke.png) ·
+  [editor-smoke.json](../build/generatorlab/m3/editor-smoke.json)（status=`预览就绪 · floating_isles · 70d0d63cc9fe…`，
+  sidebar 3 项，params 9）。注意：本机 DSH 环境自带 `ELECTRON_RUN_AS_NODE=1`，冒烟时清除了该环境变量；
+  普通桌面环境不需要。
+- 模板产物进入 H1 世界验收：预设 `rolling_hills`（heightfield.fbm@1）编译为 bundle，
+  documentHash `c0deba0be51ac3b71f7e14f910c8c1aa04b1cd1248d9cc11c699e4ddec4b3589`，bundleHash
+  `6741cc05c7d2e8f894fd56f7c8eb718e91cc9f5fb25ad1efa00debbef0d8f365`；专服种子 1729、区块 (3,−2)、
+  `-Dmax.bg.threads=1` 生成 FULL，日志 `generatorlab-noise-v1 ... id=rolling_hills`、gen OK topY=69、
+  `DONE saved`；存档 98,304 格状态 SHA-256
+  `063b6b5a86f105144707dc586189162b347ec8785d6469866ea1e0dad9b3ee3d`（non-air 34,329，最高
+  non-air Y=71，DataVersion 5023）。[log](../build/generatorlab/m3/server-run-rolling_hills.log) ·
+  [states summary](../build/generatorlab/m3/rolling_hills-states/summary.json)。
+- **paused**：`terrain.cwg4` 模板没有落地。边界：把 vanilla `continents/erosion/ridges` 与
+  `TerrainProvider.overworldOffset/overworldFactor` spline 完整搬到纯 Java core 才能逐位对上内建 cwg；
+  当前只做 3 个不依赖 Minecraft 的模板。重启条件：决定在 core 重写这些 vanilla density 组件，并有
+  固定种子/坐标的对照向量。**不声称任何模板与内建 cwg 逐位相等**。
+- **paused / 留待下一里程碑**：GL.10b 升层到 Author 的快照接口（随 M4）、GL.08b Electron 安装包
+  打包配置（随 M5）。编辑器目前通过 `npm run build` + 清除 `ELECTRON_RUN_AS_NODE` 后的 electron 启动。
+
 ## 1.1.0 正式发布（REL.06–12）
 
 - **closed（REL.06–12）**。起点 `d9f9171`，分支 `integration/2026-12-10`。用户确认把 1.1.0-beta.1 及其后的 CWG 高精度收尾定为正式版 1.1.0；代码自 1.1.0-beta.1 未变，仅版本字符串不同。 [清单](TASK.md) · [装机](../build/release-1.1.0/install.json) · [冒烟](../build/release-1.1.0/smoke.json)
