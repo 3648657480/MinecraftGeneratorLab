@@ -34,6 +34,44 @@ exact 不塌）；`ExactMath` 运算/窄化。证据：
 [gl2-01-tests.log](../build/generatorlab/v2/gl2-01-tests.log)（日志中 `EXACT_RESOLUTION`）。
 测试尚未接入 H1 世界（GL2.02/07）。
 
+GL2.02–03（provider 统一 + 版本库/世界快照，实现，收尾验收见 GL2.07）：`FarConfig` 的 `noise`
+现接受 `lab:<id>@<bundleHash>`（64 位小写 hex），拒绝 v1 `noise=generatorlab` 与旧的
+`generatorlab.generator` 键并提示迁移；内建 id 不变；lab 仍要求 fold/sampling=mc263。
+`noise=lab:...` 走同一个 provider 选择/日志/绑定路径（`[FarLands] lab-provider-v1 ...`），
+`exact_terrain=true` 不再被拒绝；`GeneratorLabDensity` 的 Y 改走 `exactCwgY`，且
+`NoiseBasedChunkGeneratorWideOriginMixin` 对 lab provider 也套 `withCwgSectionY`（与实际 Y 窗口
+验收见后续）。新增 `GeneratorLibrary`：默认从 Minecraft 类码源定位版本目录下的
+`generatorlab/packages/<id>/<hash>/`，或 `-Dfarlands.generatorlab.home`／`-Dgeneratorlab.home`
+直接指定 generatorlab 根；`GeneratorLabRuntime.activate(worldDir,id,hash)` 首次从库校验/复制
+快照到 `<world>/generatorlab/<id>/`，之后只认快照与 `bound.json`（id/documentHash/bundleHash）；
+库中同 id 新 hash 不影响旧世界；快照/绑定不符异常。新增 `farlands.exact_terrain` JVM 覆盖，
+且新世界会把有效 `noise` 选择持久化到 `farlands.properties`（修复 v1 JVM 覆盖不落盘）。
+
+- 实测 1：新世界 `world-v2-lab`、`noise=lab:rolling_hills@6741cc…`、库包由 core CLI
+  `compile` 生成（与 v1 相同 docHash `c0deba0b…`、bundleHash `6741cc05…`）。日志有
+  `lab-provider-v1 ... capability=portable`、`world-noise-v1 noise=lab:...`、
+  `generatorlab-noise-v2 seed=1729`。区块 (3,−2) 98,304 格状态 SHA-256
+  `063b6b5a86f105144707dc586189162b347ec8785d6469866ea1e0dad9b3ee3d`，与 v1 基线 **0 差异**；
+  [h1-portable-fresh.log](../build/generatorlab/v2/h1-portable-fresh.log) ·
+  [h1-portable-fresh-states/summary.json](../build/generatorlab/v2/h1-portable-fresh-states/summary.json)。
+- 实测 2：把 world-v2-lab 的 `farlands.properties` 改为同一 `noise=lab:...`、`exact_terrain=true`，
+  **把库路径指向空目录**后重启（不删世界）：仍只从世界快照加载成功；日志
+  `exact-terrain-v1 enabled=true`、`generatorlab-noise-v2`，保存后 (3,−2) 状态 SHA 仍为
+  `063b6b5a…`（0 差异）。证明世界快照独立于库且 `exact_terrain` 对 lab provider 放行。
+  [h1-portable-reload-exact.log](../build/generatorlab/v2/h1-portable-reload-exact.log) ·
+  [h1-portable-reload-states/summary.json](../build/generatorlab/v2/h1-portable-reload-states/summary.json)。
+- H1-exact 手写探针 `exact_hills`（build 内，非交付；docHash `c7589785…`、bundleHash `8ac04f55…`，
+  capability=h1-exact），用 `ExactGradientNoise.fbm` 对绝对 BigInteger X/Z 求值、BigDecimal 窄化。
+  在 1.6e15（区块绝对 100000000000000,0，origin section 10^14）跑 `testgen.grid=1` 生成 FULL，
+  日志有 `h1-exact`、`exact-terrain-v1 enabled=true`、`[Bench] frame origin=(100000000000000,0,0)`、
+  `center topY=63`。同种子同绝对区块换 origin 到 `100000000000010` 生成后：
+  地形/基底（石头、水、土等）相同，**411 行差异全部是树/草/花/叶/地表苔藓等 feature/地表装饰**
+  （B 有树、A 没有；均未见基底实心地形差异），地形-only 逐格验收与帧无关性仍在 GL2.07 紧接
+  核实；不能用这份结果声称“全方块状态 0/98,304”。证据：
+  [h1-exact-far15.log](../build/generatorlab/v2/h1-exact-far15.log)、
+  [h1-exact-far15-b.log](../build/generatorlab/v2/h1-exact-far15-b.log) 与
+  `build/generatorlab/v2/h1-exact-far15*-states/`。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

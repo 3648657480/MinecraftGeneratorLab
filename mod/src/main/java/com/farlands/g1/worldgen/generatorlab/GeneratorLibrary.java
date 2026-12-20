@@ -1,0 +1,141 @@
+package com.farlands.g1.worldgen.generatorlab;
+
+import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.bundle.GeneratorBundle;
+import com.generatorlab.core.bundle.LoadedGenerator;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Version-scoped GeneratorLab package library:
+ * {@code <versionDir>/generatorlab/packages/<id>/<bundleHash>/}.
+ *
+ * <p>The version directory is deliberately independent from the launcher's
+ * gameDir/version-isolation option. An explicit {@code -Dfarlands.generatorlab.home}
+ * (or {@code -Dgeneratorlab.home}) points directly at the {@code generatorlab}
+ * directory and is used for dedicated servers, tests and unusual launchers.</p>
+ */
+public final class GeneratorLibrary {
+    public static final String OVERRIDE = "farlands.generatorlab.home";
+    public static final String OVERRIDE_SHORT = "generatorlab.home";
+    private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
+    private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
+
+    private GeneratorLibrary() {
+    }
+
+    public static Path root() {
+        String override = System.getProperty(OVERRIDE);
+        if (override == null || override.isBlank()) {
+            override = System.getProperty(OVERRIDE_SHORT);
+        }
+        if (override != null && !override.isBlank()) {
+            return Path.of(override.trim()).toAbsolutePath().normalize();
+        }
+        try {
+            // In a normal launcher installation the patched game jar and this mod
+            // live under versions/<id>/; walk from Minecraft's own code source so
+            // this does not depend on gameDir (and therefore not on isolation).
+            var location = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
+            Path path = Path.of(location.toURI()).toAbsolutePath().normalize();
+            Path directory = Files.isRegularFile(path) ? path.getParent() : path;
+            if (directory != null && directory.getParent() != null
+                    && "versions".equals(directory.getParent().getFileName().toString())) {
+                return directory.resolve("generatorlab");
+            }
+        } catch (RuntimeException | URISyntaxException ignored) {
+            // fall through to gameDir below
+        }
+        try {
+            Path gameDir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+            if (gameDir != null) {
+                return gameDir.toAbsolutePath().normalize().resolve("generatorlab");
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // fall through to cwd
+        }
+        return Path.of("generatorlab").toAbsolutePath().normalize();
+    }
+
+    public static Path packageDir(String id, String bundleHash) {
+        validate(id, bundleHash);
+        return root().resolve("packages").resolve(id).resolve(bundleHash);
+    }
+
+    /** Loads and verifies an installed package; does not modify any world. */
+    public static LoadedGenerator loadVerified(String id, String bundleHash) {
+        Path directory = packageDir(id, bundleHash);
+        if (!Files.isDirectory(directory)) {
+            throw new GeneratorLabException("generator package is not installed: " + id + "@" + bundleHash
+                    + " (expected " + directory + ")");
+        }
+        LoadedGenerator loaded = GeneratorBundle.read(directory);
+        verify(id, bundleHash, loaded);
+        return loaded;
+    }
+
+    /** Copies a verified library package into the world's frozen snapshot. */
+    public static LoadedGenerator snapshot(String id, String bundleHash, Path destination) {
+        LoadedGenerator sourceLoaded = loadVerified(id, bundleHash);
+        if (Files.exists(destination)) {
+            throw new GeneratorLabException("world generator snapshot already exists: " + destination);
+        }
+        Path source = sourceLoaded.directory();
+        try {
+            Files.createDirectories(destination);
+            try (Stream<Path> walk = Files.walk(source)) {
+                List<Path> entries = walk.sorted().toList();
+                for (Path entry : entries) {
+                    if (entry.equals(source)) {
+                        continue;
+                    }
+                    Path relative = source.relativize(entry);
+                    Path target = destination.resolve(relative.toString());
+                    if (Files.isSymbolicLink(entry)) {
+                        throw new IOException("generator package contains a symbolic link: " + relative);
+                    }
+                    if (Files.isDirectory(entry)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.createDirectories(target.getParent());
+                        Files.copy(entry, target, StandardCopyOption.COPY_ATTRIBUTES);
+                    }
+                }
+            }
+            LoadedGenerator copied = GeneratorBundle.read(destination);
+            verify(id, bundleHash, copied);
+            return copied;
+        } catch (IOException e) {
+            throw new GeneratorLabException("cannot snapshot generator package " + id + "@" + bundleHash
+                    + " from " + source + " to " + destination + ": " + e.getMessage(), e);
+        }
+    }
+
+    public static void verify(String id, String bundleHash, LoadedGenerator loaded) {
+        if (!id.equals(loaded.document().id())) {
+            throw new GeneratorLabException("generator package directory '" + id + "' contains generator '"
+                    + loaded.document().id() + "'");
+        }
+        if (!bundleHash.equals(loaded.bundleHash())) {
+            throw new GeneratorLabException("generator package " + id + " expected bundleHash " + bundleHash
+                    + " but contents are " + loaded.bundleHash());
+        }
+    }
+
+    private static void validate(String id, String bundleHash) {
+        if (id == null || !ID.matcher(id).matches()) {
+            throw new GeneratorLabException("invalid generator id '" + id
+                    + "' (must match [a-z][a-z0-9_]{1,31})");
+        }
+        if (bundleHash == null || !HASH.matcher(bundleHash).matches()) {
+            throw new GeneratorLabException("invalid generator bundleHash '" + bundleHash
+                    + "' (must be 64 lowercase hex digits)");
+        }
+    }
+}

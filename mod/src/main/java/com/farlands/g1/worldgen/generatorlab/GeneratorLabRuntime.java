@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.regex.Pattern;
 
 /**
  * Owns the frozen GeneratorLab bundle for the currently loaded world and
@@ -17,7 +16,6 @@ import java.util.regex.Pattern;
  */
 public final class GeneratorLabRuntime {
     public static final String BINDING_SCHEMA = "generatorlab.binding/1";
-    private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
 
     private static volatile LoadedGenerator active;
@@ -26,40 +24,53 @@ public final class GeneratorLabRuntime {
     }
 
     /**
-     * Loads and verifies {@code <world>/generatorlab/<id>/}. If this world has
-     * no binding yet it is created; an existing binding must match the bundle
-     * exactly (id, document hash and bundle hash).
+     * Loads and verifies the world's frozen snapshot for the selected
+     * {@code id@bundleHash}. The first use copies the immutable package from the
+     * version-scoped library into {@code <world>/generatorlab/<id>/}; later
+     * loads only use that snapshot. An existing binding must match the snapshot
+     * exactly (id, document hash and bundle hash) and cannot switch generator
+     * builds inside the same world.
      */
-    public static synchronized LoadedGenerator activate(Path worldDir, String id) {
-        if (!ID.matcher(id).matches()) {
-            throw new GeneratorLabException("invalid generator id '" + id
-                    + "' (must match [a-z][a-z0-9_]{1,31})");
-        }
+    public static synchronized LoadedGenerator activate(Path worldDir, String id, String bundleHash) {
         Path root = worldDir.resolve("generatorlab");
         Path bundleDir = root.resolve(id);
-        LoadedGenerator loaded = GeneratorBundle.read(bundleDir);
-        if (!id.equals(loaded.document().id())) {
-            throw new GeneratorLabException("bundle directory '" + id + "' contains generator '"
-                    + loaded.document().id() + "'");
-        }
         Path bindingFile = root.resolve("bound.json");
-        Binding expected = new Binding(BINDING_SCHEMA, id, loaded.documentHash(), loaded.bundleHash());
+        Binding bound = null;
         if (Files.isRegularFile(bindingFile)) {
-            Binding bound;
             try {
                 bound = GSON.fromJson(Files.readString(bindingFile, StandardCharsets.UTF_8), Binding.class);
             } catch (Exception e) {
                 throw new GeneratorLabException("world generator binding is unreadable: " + bindingFile
                         + " (" + e.getMessage() + ")");
             }
-            if (bound == null || !BINDING_SCHEMA.equals(bound.schema()) || !id.equals(bound.id())
-                    || !loaded.documentHash().equals(bound.documentHash())
-                    || !loaded.bundleHash().equals(bound.bundleHash())) {
+            if (bound == null || !BINDING_SCHEMA.equals(bound.schema())) {
+                throw new GeneratorLabException("world generator binding is invalid: " + bindingFile);
+            }
+            if (!id.equals(bound.id()) || !bundleHash.equals(bound.bundleHash())) {
                 throw new GeneratorLabException("world is bound to a different generator build ("
-                        + (bound == null ? "null" : bound.id() + " document=" + bound.documentHash()
-                                + " bundle=" + bound.bundleHash())
-                        + "); installed bundle is " + id + " document=" + loaded.documentHash()
-                        + " bundle=" + loaded.bundleHash() + ". Use a new world for a new generator build.");
+                        + bound.id() + " document=" + bound.documentHash() + " bundle=" + bound.bundleHash()
+                        + "); selected provider is " + id + " bundle=" + bundleHash
+                        + ". Use a new world for a new generator build.");
+            }
+        }
+
+        LoadedGenerator loaded;
+        if (Files.isDirectory(bundleDir)) {
+            loaded = GeneratorBundle.read(bundleDir);
+            GeneratorLibrary.verify(id, bundleHash, loaded);
+        } else if (bound != null) {
+            loaded = GeneratorLibrary.snapshot(bound.id(), bound.bundleHash(), bundleDir);
+        } else {
+            loaded = GeneratorLibrary.snapshot(id, bundleHash, bundleDir);
+        }
+
+        Binding expected = new Binding(BINDING_SCHEMA, id, loaded.documentHash(), loaded.bundleHash());
+        if (bound != null) {
+            if (!expected.documentHash().equals(bound.documentHash())
+                    || !expected.bundleHash().equals(bound.bundleHash())) {
+                throw new GeneratorLabException("world generator snapshot does not match its binding: "
+                        + bindingFile + " (bound=" + bound.documentHash() + "/" + bound.bundleHash()
+                        + ", snapshot=" + loaded.documentHash() + "/" + loaded.bundleHash() + ")");
             }
         } else {
             try {

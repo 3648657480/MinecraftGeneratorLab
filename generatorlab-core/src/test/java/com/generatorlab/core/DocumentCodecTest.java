@@ -102,8 +102,8 @@ class DocumentCodecTest {
         assertRejected(root, "unsupported version");
 
         root = baseJson();
-        root.addProperty("capability", "h1-exact");
-        assertRejected(root, "only 'portable'");
+        root.addProperty("capability", "far-domain-only");
+        assertRejected(root, "expected 'portable' or 'h1-exact'");
 
         root = baseJson();
         root.addProperty("kind", "graph");

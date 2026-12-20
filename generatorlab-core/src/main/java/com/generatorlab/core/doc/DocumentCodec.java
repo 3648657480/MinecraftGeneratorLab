@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
 public final class DocumentCodec {
     public static final String SCHEMA = "generatorlab.document/1";
     public static final String CAPABILITY_PORTABLE = "portable";
+    public static final String CAPABILITY_H1_EXACT = "h1-exact";
     public static final String KIND_JAVA = "java";
     public static final int MAX_FILES = 32;
     public static final int MAX_FILE_BYTES = 64 * 1024;
@@ -92,8 +93,8 @@ public final class DocumentCodec {
                     + " (this core supports " + GeneratorLabApi.VERSION + ")");
         }
         String capability = requiredString(root, "capability", "document", 64);
-        if (!CAPABILITY_PORTABLE.equals(capability)) {
-            throw new GeneratorLabException("document.capability: v1 supports only 'portable', got '"
+        if (!CAPABILITY_PORTABLE.equals(capability) && !CAPABILITY_H1_EXACT.equals(capability)) {
+            throw new GeneratorLabException("document.capability: expected 'portable' or 'h1-exact', got '"
                     + capability + "'");
         }
         String kind = requiredString(root, "kind", "document", 32);

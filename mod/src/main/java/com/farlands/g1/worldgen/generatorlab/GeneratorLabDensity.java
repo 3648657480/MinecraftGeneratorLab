@@ -35,7 +35,7 @@ final class GeneratorLabDensity implements DensityFunction {
 
             @Override
             public float sampleValue(SamplerContext context, int x, int y, int z) {
-                return generator.sample(FarProjection.exactSamplerX(x), FarProjection.exactSamplerY(y),
+                return generator.sample(FarProjection.exactSamplerX(x), FarProjection.exactCwgY(y),
                         FarProjection.exactSamplerZ(z), seed);
             }
         };

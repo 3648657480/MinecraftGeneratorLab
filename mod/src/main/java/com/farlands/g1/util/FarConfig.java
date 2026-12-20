@@ -42,7 +42,6 @@ public final class FarConfig {
     public static final String DISABLED_STRUCTURE_SPAWN = "disabledStructureSpawn";
     public static final String DISABLED_ENTITY_SPAWN = "disabledEntitySpawn";
     public static final String EXACT_TERRAIN = "exact_terrain";
-    public static final String GENERATORLAB_GENERATOR = "generatorlab.generator";
     private static final String AIR_ID = "minecraft:air";
     private static final String[] GENERATION_KEYS = {
         REPLACE_DEFAULT_FLUID, DEFAULT_FLUID_BLOCK, REPLACE_UNDERGROUND_LAVA, UNDERGROUND_LAVA_BLOCK,
@@ -55,11 +54,10 @@ public final class FarConfig {
     private static volatile GenerationOptions generation = new GenerationOptions(null, null, false, false, false);
     private static Properties configuredWorld = worldDefaults();
 
-    private record NoiseSettings(String mode, String fold, String sampling) {}
+    private record NoiseSettings(String mode, String fold, String sampling, String labId, String labHash) {}
 
-    private static volatile NoiseSettings noise = new NoiseSettings(DEFAULT_NOISE, DEFAULT_NOISE, DEFAULT_NOISE);
+    private static volatile NoiseSettings noise = new NoiseSettings(DEFAULT_NOISE, DEFAULT_NOISE, DEFAULT_NOISE, "", "");
     private static String configuredNoise = DEFAULT_NOISE;
-    private static volatile String generatorLabGenerator = "";
 
     private static final String TERRAIN_MODE = "terrain.mode";
     private static final String TERRAIN_CACHE_KEYS = "terrain.cacheKeys";
@@ -102,7 +100,6 @@ public final class FarConfig {
     private static final String[] WORLD_KEYS = {
         "mode",
         NOISE,
-        GENERATORLAB_GENERATOR,
         TERRAIN_MODE,
         TERRAIN_CACHE_KEYS,
         "fluid_tick_limit",
@@ -158,7 +155,6 @@ public final class FarConfig {
         farAttackFallback = true;
         farItemPickup = true;
         farBorderFix = true;
-        generatorLabGenerator = "";
         GeneratorLabRuntime.clear();
         file = worldDir.resolve("farlands.properties");
 
@@ -191,6 +187,10 @@ public final class FarConfig {
                             + file + " (old worlds are not migrated).");
                     }
                 }
+                if (loaded.containsKey("generatorlab.generator")) {
+                    policyViolation("configuration key 'generatorlab.generator' is retired; use "
+                            + "noise=lab:<id>@<bundleHash> and remove the old key from " + file);
+                }
                 for (String k : globalDefaults().stringPropertyNames()) {
                     if (loaded.containsKey(k)) {
                         staleGlobalKeys = true;
@@ -205,19 +205,9 @@ public final class FarConfig {
         }
 
         override(world, "farlands.mode", "mode");
-        override(world, "farlands.generatorlab.generator", GENERATORLAB_GENERATOR);
+        override(world, "farlands.exact_terrain", EXACT_TERRAIN);
         NoiseSettings selectedNoise = readNoise(world);
         GenerationOptions selectedGeneration = readGenerationOptions(world);
-        if ("generatorlab".equals(selectedNoise.mode())) {
-            if (selectedGeneration.exactTerrain()) {
-                throw configViolation("noise=generatorlab supports portable only; set exact_terrain=false");
-            }
-            String generatorId = world.getProperty(GENERATORLAB_GENERATOR, "").trim();
-            if (!generatorId.matches("[a-z][a-z0-9_]{1,31}")) {
-                throw configViolation("noise=generatorlab requires generatorlab.generator=<id> "
-                        + "([a-z][a-z0-9_]{1,31}), got '" + generatorId + "'");
-            }
-        }
         override(world, "farlands.fluid_tick_limit", "fluid_tick_limit");
         override(world, "farlands.wide_chunk_save", "wide_chunk_save");
         configuredTerrainMode = world.getProperty(TERRAIN_MODE);
@@ -305,16 +295,17 @@ public final class FarConfig {
         noise = selectedNoise;
         generation = selectedGeneration;
         configuredWorld = world;
-        generatorLabGenerator = world.getProperty(GENERATORLAB_GENERATOR, "").trim();
-        if ("generatorlab".equals(selectedNoise.mode())) {
+        if (!selectedNoise.labId().isEmpty()) {
             try {
-                LoadedGenerator loaded = GeneratorLabRuntime.activate(worldDir, generatorLabGenerator);
-                System.out.println("[FarLands] generatorlab-v1 id=" + loaded.document().id()
+                LoadedGenerator loaded = GeneratorLabRuntime.activate(worldDir,
+                        selectedNoise.labId(), selectedNoise.labHash());
+                System.out.println("[FarLands] lab-provider-v1 id=" + loaded.document().id()
                         + " documentHash=" + loaded.documentHash()
                         + " bundleHash=" + loaded.bundleHash()
+                        + " capability=" + loaded.document().capability()
                         + " entryClass=" + loaded.document().entryClass());
             } catch (GeneratorLabException e) {
-                policyViolation("noise=generatorlab: " + e.getMessage());
+                policyViolation("noise=" + selectedNoise.mode() + ": " + e.getMessage());
             }
         }
         System.out.println("[FarLands] world-generation-options-v1 " + generation);
@@ -322,6 +313,9 @@ public final class FarConfig {
             System.out.println("[FarLands] unlock-v1 fluid_tick_limit=" + fluidTickLimit);
         }
         if (fresh) {
+            // Persist the effective provider (including a JVM override used to
+            // create the world) so a reload selects the same provider.
+            world.setProperty(NOISE, selectedNoise.mode());
             writeWorldConfig(world);
             draft = null;
         } else if (staleGlobalKeys) {
@@ -400,12 +394,38 @@ public final class FarConfig {
 
     private static NoiseSettings readNoise(Properties world) {
         String selection = System.getProperty("farlands.noise", world.getProperty(NOISE, DEFAULT_NOISE)).trim();
-        String base = switch (selection) {
-            case "post118" -> "mc262";
-            case DEFAULT_NOISE, "mc263_debug", "pre118", "cwg", "generatorlab" -> DEFAULT_NOISE;
-            default -> throw configViolation("invalid noise mode '" + selection
-                    + "'. Choose pre118, post118, mc263, mc263_debug, cwg or generatorlab.");
-        };
+        String base;
+        String labId = "";
+        String labHash = "";
+        if (selection.startsWith("lab:")) {
+            String rest = selection.substring(4);
+            int at = rest.indexOf('@');
+            if (at <= 0 || at != rest.lastIndexOf('@')) {
+                throw configViolation("invalid lab provider '" + selection
+                        + "'; expected noise=lab:<id>@<bundleHash>");
+            }
+            labId = rest.substring(0, at);
+            labHash = rest.substring(at + 1);
+            if (!labId.matches("[a-z][a-z0-9_]{1,31}")) {
+                throw configViolation("invalid lab provider id '" + labId
+                        + "' (must match [a-z][a-z0-9_]{1,31})");
+            }
+            if (!labHash.matches("[0-9a-f]{64}")) {
+                throw configViolation("invalid lab provider bundleHash '" + labHash
+                        + "' (must be 64 lowercase hex digits)");
+            }
+            base = DEFAULT_NOISE;
+        } else {
+            base = switch (selection) {
+                case "post118" -> "mc262";
+                case DEFAULT_NOISE, "mc263_debug", "pre118", "cwg" -> DEFAULT_NOISE;
+                case "generatorlab" -> throw configViolation(
+                        "noise=generatorlab is retired; use noise=lab:<id>@<bundleHash> "
+                                + "(remove generatorlab.generator)");
+                default -> throw configViolation("invalid noise mode '" + selection
+                        + "'. Choose pre118, post118, mc263, mc263_debug, cwg or lab:<id>@<bundleHash>.");
+            };
+        }
         boolean official = net.minecraft.SharedConstants.DEBUG_ENABLED
                 && net.minecraft.SharedConstants.DEBUG_ENABLE_FARLANDS;
         if ("mc263_debug".equals(selection) && !official) {
@@ -416,15 +436,15 @@ public final class FarConfig {
         if ("mc262".equals(sampling) && !"mc262".equals(fold)) {
             throw configViolation("farlands.noise.sampling=mc262 requires farlands.noise.fold=mc262");
         }
-        if ("generatorlab".equals(selection) && (!"mc263".equals(fold) || !"mc263".equals(sampling))) {
-            throw configViolation("noise=generatorlab requires mc263 noise folding and sampling");
+        if (!labId.isEmpty() && (!"mc263".equals(fold) || !"mc263".equals(sampling))) {
+            throw configViolation("noise=" + selection + " requires mc263 noise folding and sampling");
         }
         if (official && ("mc262".equals(fold)
                 || (!"mc263_debug".equals(selection)
                     && !"native".equals(System.getProperty("farlands.mode", world.getProperty("mode", "aligned")).trim())))) {
             throw configViolation("official Far Lands flags require noise=mc263_debug or mode=native, with mc263 folding");
         }
-        return new NoiseSettings(selection, fold, sampling);
+        return new NoiseSettings(selection, fold, sampling, labId, labHash);
     }
 
     private static String readNoiseBackend(String property, String fallback) {
@@ -448,11 +468,15 @@ public final class FarConfig {
     }
 
     public static boolean generatorLabNoise() {
-        return "generatorlab".equals(noise.mode());
+        return !noise.labId().isEmpty();
     }
 
     public static String generatorLabGenerator() {
-        return generatorLabGenerator;
+        return noise.labId();
+    }
+
+    public static String generatorLabBundleHash() {
+        return noise.labHash();
     }
 
     public static boolean legacyNoiseSampling() {
@@ -460,7 +484,7 @@ public final class FarConfig {
     }
 
     public static boolean exactTerrain() {
-        return generation.exactTerrain() && !pre118Noise() && !cwgNoise() && !generatorLabNoise();
+        return generation.exactTerrain() && !pre118Noise() && !cwgNoise();
     }
 
     public static boolean exactPre118Terrain() {
@@ -561,7 +585,6 @@ public final class FarConfig {
         Properties p = new Properties();
         p.setProperty("mode", "aligned");
         p.setProperty(NOISE, DEFAULT_NOISE);
-        p.setProperty(GENERATORLAB_GENERATOR, "");
         p.setProperty(TERRAIN_MODE, VANILLA_TERRAIN);
         p.setProperty(TERRAIN_CACHE_KEYS, VANILLA_TERRAIN);
         p.setProperty("fluid_tick_limit", Unlock.enabled() ? "0" : "2000");

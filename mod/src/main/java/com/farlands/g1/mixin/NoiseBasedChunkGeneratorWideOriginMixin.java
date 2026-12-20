@@ -61,7 +61,7 @@ public abstract class NoiseBasedChunkGeneratorWideOriginMixin {
                     absolute.x().shiftLeft(SectionPos.SECTION_BITS), absolute.z().shiftLeft(SectionPos.SECTION_BITS),
                     () -> Pre118TerrainProvider.fillTerrain(seed, absolute, chunk, frame.sectionOrigin().y().shiftLeft(4))), executor);
         }
-        if (CwgNoiseSystem.uses(randomState)) {
+        if (CwgNoiseSystem.uses(randomState) || com.farlands.g1.worldgen.generatorlab.GeneratorLabNoiseSystem.uses(randomState)) {
             FarProjection.countTestgenInterpolation();
             return CompletableFuture.supplyAsync(() -> FarRandom.inFrame(frame,
                     () -> FarProjection.withGenerationFrame(frame, local,

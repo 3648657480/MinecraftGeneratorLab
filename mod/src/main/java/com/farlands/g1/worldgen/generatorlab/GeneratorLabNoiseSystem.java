@@ -7,7 +7,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 
 /** Replaces only the overworld {@code finalDensity} with a GeneratorLab generator. */
 public final class GeneratorLabNoiseSystem {
-    public static final String VERSION = "generatorlab-noise-v1";
+    public static final String VERSION = "generatorlab-noise-v2";
 
     private GeneratorLabNoiseSystem() {
     }
