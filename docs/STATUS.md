@@ -167,6 +167,33 @@ GL2.06 后续：`generatorlab-standalone/src/main/resources/fabric.mod.json` 的
 `generatorlab_runtime`，与“每实例一份 runtime”一致；未重跑旧 clean-rig 分享 jar 验收）。
 `generatorlab-runtime-rig/run/` 已加入 `.gitignore`。
 
+GL2.06 多包正向：`runtime-library-multi` 同时有 `rolling_hills` 与 `exact_hills`，在
+`run/config/generatorlab.properties` 写 `generator=rolling_hills`，新世界 `world-runtime-multi-config`
+运行：日志 `loaded-external id=rolling_hills ... capability=portable`、`active=new-world`，
+RCON 保存后状态 SHA `063b6b5a…`，与 H1 基线 **0 差异**。证据：
+[runtime-rig-multi-config.log](../build/generatorlab/v2/runtime-rig-multi-config.log)、
+[runtime-rig-multi-config-dump.log](../build/generatorlab/v2/runtime-rig-multi-config-dump.log)。
+
+**未通过/性能边界**：把 `capability=h1-exact` 的 `exact_hills`（4 八度 fBm，BigDecimal 每样本实时算）
+作为中性包放原版 runtime，单包加载成功（`loaded-external ... capability=h1-exact`、
+`active=new-world`）；但 RCON `forceload` 在服务器线程上生成这一区块超过 60 s，被 vanilla
+Server Watchdog 以 `Watchdog (Watching Server)` 杀掉，未保存 FULL，**没有**完成“同一 exact 包在
+原版普通坐标域”的逐格验收。`exact_hills` 是 build 内探针，不优化、不代表模板性能；这条只说明
+4 八度 BigDecimal 生成器目前很慢，原版 runtime 的 exact 包支持未实测通过。证据：
+[runtime-rig-exact.log](../build/generatorlab/v2/runtime-rig-exact.log)、
+[crash-2026-12-20_11.37.14-server.txt](../generatorlab-runtime-rig/run/crash-reports/crash-2026-12-20_11.37.14-server.txt)
+（run dir 忽略，仅本机可读；日志同样记录了该崩溃）。
+
+GL2.07（终验/文档，进行中）：本轮把 v2 显著变化写入 `USAGE.md`、`CONFIG.md`、`README.zh-CN.md`、
+`CHANGELOG.md`、`AGENTS.md` 顶部/对应段（v2 定稿链接、`noise=lab:<id>@<bundleHash>`、旧键退役、
+exact/portable、版本库、`generatorlab_runtime`、已知边界）。离线构建
+`:generatorlab-api:build :generatorlab-core:test :generatorlab-core:installDist :generatorlab-standalone:build :mod:build frameCoordinateCheck`
+→ `BUILD SUCCESSFUL`（36s；frame 检查 PASS；log：
+[final-build-round2.log](../build/generatorlab/v2/final-build-round2.log)）。本轮已完成但**未全部
+通过**：负坐标/移动 Y 窗口密度帧无关、世界快照缺包/篡改/API 不符等负向、普通原版 runtime 的
+exact 包逐格验收、编辑器 UI 端到端点击、最终全量离线构建与本账本 closed 标记仍未完成；
+v2 保持 in progress，不把上述边界写成已通过。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

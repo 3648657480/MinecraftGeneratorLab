@@ -109,6 +109,12 @@ the half-built pieces stacked into a mess. This is binding:
   独立导出 `generatorlab-standalone`/`generatorlab-clean-rig`。设计见 `docs/GENERATORLAB.md`，
   状态与证据见 `docs/STATUS.md` GL.*；v1 只做 density/portable，paused 项（CWG 模板、黑盒节点、
   安装包、错误版本/重复模组试次）边界写在 STATUS。
+- **H1 v2（2026-12-20，in progress）**：`noise=lab:<id>@<bundleHash>` 统一 provider；exact/portable
+  并行精度（`ExactGradientNoise`/`ExactMath`，模板与节点图 exact）；版本库
+  `<versionDir>/generatorlab/packages/<id>/<hash>/` + 世界快照；通用 `generatorlab_runtime`
+  1.1.0 读取同一 neutral 包。定稿 `docs/GENERATORLAB-V2.md`，清单 `docs/TASK.md` GL2.*，证据
+  `docs/STATUS.md` GL2.*。边界：H1 1e307 全方块状态非帧无关（其他世界生成阶段）；exact 4 八度
+  probe 在原版 runtime 因慢被 watchdog 杀，未完成普通坐标域逐格验收。
 - Push only when the user's proxy is on; the user controls it.
 - Chinese files: use read/write/edit tools, never PowerShell
   Get-Content/Set-Content. Fork copies need UTF-8 BOM.

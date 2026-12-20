@@ -4,6 +4,16 @@
 > 安装：[INSTALL.md](../INSTALL.md)　配置：[CONFIG.md](CONFIG.md)　台账：[STATUS.md](STATUS.md)
 > 原则（R8）：先写预期再看结果；不验证的结论不算数。本文所有“已验证”项的证据都在 `STATUS.md`。
 
+> **H1 v2（2026-12-20，in progress，部分覆盖本文旧 §5.1）**：v2 定稿见
+> [GENERATORLAB-V2.md](GENERATORLAB-V2.md)，证据见 `STATUS.md` 的 `GL2.*`。变化：`noise` 统一为
+> provider，`pre118/post118/mc263/mc263_debug/cwg` 与自定义生成器同级；自定义生成器选择用
+> `noise=lab:<id>@<bundleHash>`（不再用 `noise=generatorlab` + `generatorlab.generator`）；
+> `generatorlab_runtime` 1.1.0 是原版 26.3 Fabric 通用 runtime，读
+> `<版本目录>/generatorlab/packages/<id>/<bundleHash>/`（或 `-Dfarlands.generatorlab.home`），
+> 单包自动、多包用 `config/generatorlab.properties` 的 `generator=<id>`；编辑器模板/节点图有
+> `exact|portable` 两套并行精度、模板可成对创建，预览坐标用 BigInt 十进制字符串。§5.1 的
+> 旧“只 portable / 旧配置键 / 独立导出 jar 主路径”描述以 v2 为准。
+
 ## 1. 安装
 
 完整步骤见 [INSTALL.md](../INSTALL.md)，要点：

@@ -9,6 +9,11 @@
 > **这是 1.1.0 正式版。** 部分功能在 [CHANGELOG.md](CHANGELOG.md) 与手册中标为实验性。
 > 远离原点游玩前，请先读 [docs/USAGE.md](docs/USAGE.md)。
 
+> **H1 v2（in progress，2026-12-20）**：GeneratorLab 已按 [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md)
+> 改造：`noise=lab:<id>@<bundleHash>` 与内建噪声同层；`exact`/`portable` 并行精度覆盖 Java、节点图、
+> 模板；版本目录包库 `<versionDir>/generatorlab/packages`；通用 `generatorlab_runtime` 1.1.0
+> 可在未打补丁 MC 26.3 Fabric 读取同一 neutral 包。验收进行中，边界见 `docs/STATUS.md` GL2.*。
+
 **玩家手册**：[中文](docs/USAGE.md) | [English](docs/USAGE.en.md)
 **安装**：[INSTALL.md](INSTALL.md)（一页，中文 + English）
 

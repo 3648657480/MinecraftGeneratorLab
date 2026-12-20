@@ -4,6 +4,14 @@
 > 文体：严格尊重体。本文档是配置的唯一参考：全局模板、创建世界标签页、世界文件与逐项详解。
 > 每条后果均标注验证状态。未验证项按红线对待。
 > 文中的红线编号（R1-R6）见 [USAGE.md](USAGE.md)。
+
+> **H1 v2 配置变化（2026-12-20）**：`noise=lab:<id>@<bundleHash>` 是自定义生成器的新选择
+> （64 hex bundleHash）；`noise=generatorlab`、`generatorlab.generator` 已退役并拒绝。
+> `exact_terrain=true` 对 lab provider 允许。生成器包在
+> `<版本目录>/generatorlab/packages/<id>/<bundleHash>/`；`-Dfarlands.generatorlab.home=<dir>`
+> 直接指定 generatorlab 根；`-Dfarlands.exact_terrain=true` 可覆盖世界设置并在新世界落盘。
+> 原版 runtime 多包用 `<实例>/config/generatorlab.properties: generator=<id>`。详见
+> [GENERATORLAB-V2.md](GENERATORLAB-V2.md) 与 `STATUS.md` GL2.*。
 >
 > **当前阶段**：epoch 架构（本地域 / 真实原点 / 归档重定位）已整体退役。配置分成两套**互不重叠**的键：
 > - **世界键**（写入 `<世界>\farlands.properties`）：`mode`、`noise`、`terrain.mode`、`terrain.cacheKeys`、`fluid_tick_limit`、`wide_chunk_save`、`replaceDefaultFluid`、`replaceDefaultFluidBlock`、`replaceUndergroundLava`、`replaceUndergroundLavaBlock`、`disabledStructureSpawn`、`disabledEntitySpawn`、`exact_terrain`

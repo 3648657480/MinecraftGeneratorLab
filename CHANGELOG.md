@@ -2,6 +2,23 @@
 
 > Current version: see repo-root `VERSION` (the single authority).
 
+## H1 / GeneratorLab v2 — 2026-12-20 (unreleased, in progress)
+
+- Unified H1 `noise` provider selection: built-ins and lab generators; `noise=lab:<id>@<bundleHash>`;
+  retired `noise=generatorlab` / `generatorlab.generator`; `exact_terrain=true` allowed for lab.
+- GeneratorLab-owned exact profile (`ExactGradientNoise`, `ExactMath`; BigInteger lattice +
+  BigDecimal residual, unlimited-precision coordinate scaling) with portable/exact parallel
+  templates, graph codegen and Electron controls; core 33 tests pass.
+- Version-scoped immutable package library `generatorlab/packages/<id>/<bundleHash>/` with
+  world snapshot + `bound.json`; H1 copies snapshot, reload uses snapshot even if library is empty.
+- Generic vanilla runtime renamed `generatorlab_runtime` 1.1.0: external neutral package loading
+  (single auto, multi config), runtime rig (MC 26.3 + Fabric Loader only) matches H1 chunk
+  `063b6b5a…` 0/98,304 for portable; multi-package ambiguity rejected.
+- Known boundary: H1 exact generator density is frame-invariant at X≈1.6e307 (sampler == core),
+  but full chunk blockstate is not frame-invariant because H1 aquifers/carvers/features differ;
+  a 4-octave exact probe on vanilla runtime was too slow and hit the server watchdog (not passed).
+  Remaining GL2.07 validation/docwork tracked in `docs/TASK.md` / `docs/STATUS.md`.
+
 ## H1 / GeneratorLab — 2026-12-19 (unreleased)
 
 ### Added
