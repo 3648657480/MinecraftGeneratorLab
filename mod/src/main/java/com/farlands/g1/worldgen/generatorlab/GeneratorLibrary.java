@@ -69,6 +69,35 @@ public final class GeneratorLibrary {
         return root().resolve("packages").resolve(id).resolve(bundleHash);
     }
 
+    /** Selectable lab:<id>@<hash> values for the create-world noise picker. */
+    public static List<String> providerSelections() {
+        Path packages = root().resolve("packages");
+        if (!Files.isDirectory(packages)) {
+            return List.of();
+        }
+        try (Stream<Path> ids = Files.list(packages)) {
+            return ids.filter(Files::isDirectory)
+                    .filter(dir -> ID.matcher(dir.getFileName().toString()).matches())
+                    .flatMap(idDir -> {
+                        try (Stream<Path> hashes = Files.list(idDir)) {
+                            return hashes.filter(Files::isDirectory)
+                                    .filter(hashDir -> HASH.matcher(hashDir.getFileName().toString()).matches())
+                                    .filter(hashDir -> Files.isRegularFile(hashDir.resolve(GeneratorBundle.MANIFEST)))
+                                    .map(hashDir -> "lab:" + idDir.getFileName() + "@" + hashDir.getFileName())
+                                    .sorted()
+                                    .toList()
+                                    .stream();
+                        } catch (IOException e) {
+                            return Stream.empty();
+                        }
+                    })
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
     /** Loads and verifies an installed package; does not modify any world. */
     public static LoadedGenerator loadVerified(String id, String bundleHash) {
         Path directory = packageDir(id, bundleHash);

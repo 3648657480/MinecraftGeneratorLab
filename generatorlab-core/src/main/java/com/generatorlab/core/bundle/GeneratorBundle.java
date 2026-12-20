@@ -27,6 +27,7 @@ import java.util.stream.Stream;
  */
 public final class GeneratorBundle {
     public static final String SCHEMA = "generatorlab.bundle/1";
+    public static final String RUNTIME = "generatorlab-runtime/1";
     public static final String MANIFEST = "manifest.json";
     public static final String DOCUMENT = "generator.json";
     public static final String CLASSES = "classes";
@@ -48,6 +49,7 @@ public final class GeneratorBundle {
         Map<String, String> classHashes = hashes(generator.classFiles());
         JsonObject manifest = new JsonObject();
         manifest.addProperty("schema", SCHEMA);
+        manifest.addProperty("runtime", RUNTIME);
         manifest.addProperty("id", document.id());
         manifest.addProperty("apiVersion", document.apiVersion());
         manifest.addProperty("capability", document.capability());
@@ -83,6 +85,10 @@ public final class GeneratorBundle {
             String schema = string(manifest, "schema");
             if (!SCHEMA.equals(schema)) {
                 throw new GeneratorLabException("manifest.json: unsupported schema '" + schema + "'");
+            }
+            if (manifest.has("runtime") && !RUNTIME.equals(string(manifest, "runtime"))) {
+                throw new GeneratorLabException("manifest.json: unsupported runtime '"
+                        + manifest.get("runtime").getAsString() + "', expected '" + RUNTIME + "'");
             }
             if (!document.id().equals(string(manifest, "id"))) {
                 throw new GeneratorLabException("manifest.json: id does not match generator.json");

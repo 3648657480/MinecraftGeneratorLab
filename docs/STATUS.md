@@ -325,10 +325,18 @@ GL2.08 P1 进展：
   `npm test` **4 项全过**（[editor-test5.log](../build/generatorlab/v2/editor-test5.log)），
   Electron smoke 仍通过（[editor-smoke5.log](../build/generatorlab/v2/editor-smoke5.log)）。
 
-**仍待**：H1 创建世界只列内建 provider；包清单 runtime 兼容版本字段；exact 性能（约 24s/区块）；
-seed 大整数的 UI 实点回归未加；并发的同进程 IPC 实跑未做（唯一 staging 与幂等已实现）。
-GL2.08 继续 active。
-GL2.08 继续 active。
+- **H1 创建世界 provider 选择**：`GeneratorLibrary.providerSelections()` 扫描版本库里合法的
+  `packages/<id>/<hash>/manifest.json`，返回 `lab:<id>@<hash>`；`FarLandsWorldTab` 的 noise
+  CycleButton 在内建五项后追加这些 lab 选择。`:mod:compileJava` 通过；创建世界页只做过编译
+  未做图形界面实点（重启条件：有 GUI 会话时验证选择写入 draft 与 `noise=lab:...` 配置）。
+- **包 runtime 兼容字段**：`GeneratorBundle.write` 在 manifest 写 `runtime:
+  generatorlab-runtime/1`；`GeneratorBundle.read` 遇到该字段不等于此值就拒绝，缺失该字段的
+  旧 bundle 按 legacy 接受（不更改旧 documentHash/bundleHash）。core 测试与 mod 编译通过
+  （[p1-runtime-compat-tests.log](../build/generatorlab/v2/p1-runtime-compat-tests.log)）。
+
+**仍待**：exact 性能（约 24s/区块）；seed 大整数的 UI 实点回归未加；并发的同进程 IPC 实跑
+未做（唯一 staging 与幂等已实现）；H1 创建世界 provider 选择的 GUI 实点未做；runtime 字段
+未加入独立 `generatorlab.export/1` metadata（只约束 neutral manifest）。GL2.08 继续 active。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
