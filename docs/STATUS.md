@@ -184,6 +184,23 @@ Server Watchdog 以 `Watchdog (Watching Server)` 杀掉，未保存 FULL，**没
 [crash-2026-12-20_11.37.14-server.txt](../generatorlab-runtime-rig/run/crash-reports/crash-2026-12-20_11.37.14-server.txt)
 （run dir 忽略，仅本机可读；日志同样记录了该崩溃）。
 
+**补测通过（轻量 exact_slab）**：新增 build 内探针 `exact_slab`（`ExactGradientNoise.sample`
+1 八度、BigDecimal，capability=h1-exact；docHash `f0fb3d1a…`、bundleHash `2e3862cd…`），证明
+capability=h1-exact 的 neutral 包在原版普通坐标域可继续验证。H1 新世界
+`world-v2-exact-slab`（`noise=lab:exact_slab@2e3862cd…`、`exact_terrain=true`）与 vanilla
+`generatorlab_runtime` runtime-rig（只装 runtime，单包自动选中）分别经 RCON forceload (3,−2)
+生成并保存；两边的 98,304 格状态 SHA-256 **同为**
+`c0838c8e3e61574e126fbe05c4211aa6391c2fdb93bb0f15c5148549f0747a96`（0 差异；non_air 33,803、
+top 68）。日志 `loaded-external ... capability=h1-exact`（runtime）与 `lab-provider-v1 ...
+capability=h1-exact`、`exact-terrain-v1 enabled=true`（H1）。代价：单区块生成约 24 s，RCON 客户端
+等待会超时（需重连 save/stop；H1 无原版 Server Watchdog）。证据：
+[h1-exact-slab.log](../build/generatorlab/v2/h1-exact-slab.log)、
+[h1-exact-slab-dump.log](../build/generatorlab/v2/h1-exact-slab-dump.log)、
+[runtime-rig-exact-slab.log](../build/generatorlab/v2/runtime-rig-exact-slab.log)、
+[runtime-rig-exact-slab-dump.log](../build/generatorlab/v2/runtime-rig-exact-slab-dump.log)。
+结论更新：原版 runtime 的 exact 包普通坐标域**已通过**（轻量 1 八度包）；4 八度 `exact_hills`
+的 vanilla 失败单独保留为性能限制，不覆盖此结果。更早的 1e307 密度帧无关证据仍是 `exact_hills`。
+
 GL2.07（终验/文档，进行中）：本轮把 v2 显著变化写入 `USAGE.md`、`CONFIG.md`、`README.zh-CN.md`、
 `CHANGELOG.md`、`AGENTS.md` 顶部/对应段（v2 定稿链接、`noise=lab:<id>@<bundleHash>`、旧键退役、
 exact/portable、版本库、`generatorlab_runtime`、已知边界）。离线构建

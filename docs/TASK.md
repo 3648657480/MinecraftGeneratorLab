@@ -62,7 +62,7 @@
   包；读取同一版本目录约定；vanilla 驱动。
 - [x] H1 驱动：同一个包在 H1 下由 H1 provider/驱动使用（绝对坐标/exact）；有 H1 时 vanilla
   适配不注入；同一包两端运行，hash 一致。
-- [ ] 多包：世界 marker 优先；新世界单包自动、多包需 `config/generatorlab.properties`
+- [x] 多包：世界 marker 优先；新世界单包自动、多包需 `config/generatorlab.properties`
   `generator=<id>`，未配置拒绝。可选自包含分享 jar 保留。
 - 判据：干净未打补丁 26.3 Loom 环境同一包与 H1 portable/exact 普通坐标 chunk 0/98,304；
   H1 内部不重复 runtime；版本不符拒绝。
@@ -73,7 +73,7 @@
   （H1 sampler 与 core 相同的 raw float bits）；相邻方块有分辨率；exact_terrain 日志；
   portable 旧证据回归。全方块状态若因 H1 其它世界生成阶段（含水层/雕刻/地物）不同，单独记录，
   不冒充 GeneratorLab 密度差异。
-- [ ] 同一 exact 包原版 runtime 普通坐标域可用（不承诺原版到 1e307）。
+- [x] 同一 exact 包原版 runtime 普通坐标域可用（不承诺原版到 1e307）。
 - [ ] 世界快照/库更新/多包/缺包/篡改/API 版本不符的负向测试；冲突时明确拒绝。
 - [ ] 更新 USAGE/CONFIG/README/CHANGELOG/AGENTS、STATUS 全部 closed 或 paused；最终离线构建、
   测试、提交；不推 origin。
