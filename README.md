@@ -1,4 +1,18 @@
-# FarLands G1
+# MinecraftGeneratorLab
+
+> **GeneratorLab** is a Minecraft 26.3 world-generation studio: an Electron editor
+> with templates, node graphs and Java generators; portable and exact profiles;
+> neutral generator packages; the H1 patched-world runtime and a generic Fabric
+> runtime; version-library installs, world snapshots and a generator manager.
+> Design: [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md). Current scope,
+> verification evidence and paused boundaries: [docs/STATUS.md](docs/STATUS.md)
+> (`GL2.*` entries).
+
+This repository was split out of the FarLands G1.1 repository. It still contains
+the underlying H1 patcher and mod; the remainder of this README documents that
+foundation. GeneratorLab development happens on this repository only.
+
+## FarLands G1 foundation
 
 > [中文说明](README.zh-CN.md) | **English**
 > Version: see repo-root `VERSION` (currently `1.1.0`).
