@@ -154,6 +154,32 @@ public final class ExactGradientNoise {
         return sum / total;
     }
 
+    /**
+     * Opt-in binary64 ridged fBm, version 1. It uses the same exact octave
+     * coordinate splitting and lattice hash as {@link #ridged}, then binary64
+     * local arithmetic for (1 - |noise|)^2 and normalized accumulation.
+     * Results can differ from the DECIMAL128 {@link #ridged} at low bits.
+     */
+    public double ridgedBinary64V1(BigDecimal x, BigDecimal y, BigDecimal z, int octaves,
+                                   BigDecimal persistence, BigDecimal lacunarity) {
+        checkShape(octaves, persistence, lacunarity);
+        VolumeCache cache = VOLUME_CACHE.get();
+        BinaryAxis[] xs = binaryAxes(x, octaves, lacunarity, cache);
+        BinaryAxis[] ys = binaryAxes(y, octaves, lacunarity, cache);
+        BinaryAxis[] zs = binaryAxes(z, octaves, lacunarity, cache);
+        double sum = 0;
+        double total = 0;
+        double amplitude = 1;
+        double decay = persistence.doubleValue();
+        for (int octave = 0; octave < octaves; octave++) {
+            double n = 1.0 - Math.abs(sampleBinary(xs[octave], ys[octave], zs[octave]));
+            sum += (n * n) * amplitude;
+            total += amplitude;
+            amplitude *= decay;
+        }
+        return sum / total;
+    }
+
     private double sampleBinary(BinaryAxis x, BinaryAxis y, BinaryAxis z) {
         int hashes = cornerGradients(x.cell, y.cell, z.cell);
         double a = lerp(x.fade, grad(hashes, x.frac, y.frac, z.frac),

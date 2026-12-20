@@ -301,10 +301,10 @@ public final class GraphMaterializer {
                             .append(", ").append(octaves).append(", new BigDecimal(\"").append(persistenceText)
                             .append("\"), new BigDecimal(\"").append(lacunarityText).append("\")));\n");
                 } else {
-                    body.append("        BigDecimal ").append(var).append(" = n").append(index)
-                            .append(".ridged(").append(x).append(", ").append(y).append(", ").append(z)
+                    body.append("        BigDecimal ").append(var).append(" = BigDecimal.valueOf(n").append(index)
+                            .append(".ridgedBinary64V1(").append(x).append(", ").append(y).append(", ").append(z)
                             .append(", ").append(octaves).append(", new BigDecimal(\"").append(persistenceText)
-                            .append("\"), new BigDecimal(\"").append(lacunarityText).append("\"));\n");
+                            .append("\"), new BigDecimal(\"").append(lacunarityText).append("\")));\n");
                 }
             }
             case "output" -> body.append("        BigDecimal ").append(var).append(" = v")

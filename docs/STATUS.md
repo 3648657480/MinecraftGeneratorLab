@@ -268,6 +268,21 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.11 3D exact ridged（binary64 V1 接入 graph，closed）
+
+- `ExactGradientNoise` 新增 opt-in `ridgedBinary64V1(...)`：与 fbm V1 相同，octave 坐标缩放/
+  格点选择仍用精确 BigDecimal，格内计算与归一化用 binary64；默认 DECIMAL128 `ridged` 不动。
+- exact 节点图的 `noise.ridged` 改发射 `BigDecimal.valueOf(ridgedBinary64V1(...))`；`mountain.ridged`
+  模板仍是 DECIMAL128（2D，已有平面缓存）。新增 JUnit `ridgedBinary64V1StaysCloseAndKeepsFarResolution`：
+  近/远坐标与 DECIMAL128 偏差 ≤2e-14，x/y/z 各相邻格仍有差异；core tests 通过
+  （[perf3-ridged-tests.log](../build/generatorlab/v2/perf3-ridged-tests.log)）。
+- 微基准（98,304 个 4 八度 ridged 样本，seed 1729，含每样本 BigDecimal 坐标缩放）：
+  原点 2,444→79 ms；+1e307 2,617→690 ms；−1e307 2,593→748 ms；两版累计和一致到显示精度。
+  远域仍有约 0.7s/98,304 样本的坐标缩放 BigDecimal 开销（这是这个微基准里的剩余热点）。
+  证据 [perf3-ridge-bench.log](../build/generatorlab/v2/perf3-ridge-bench.log)。
+  未另跑 3D ridged 的 H1/vanilla 区块端到端（本轮只 microbench+单测）；如需再补。
+- 文档 [GENERATORLAB-V2.md](GENERATORLAB-V2.md) §7.1 已说明 binary64 语义差异同样适用于 ridged。
+
 ## GL2.10 3D exact 性能（binary64 V1 接入 island/fbm，closed）
 
 Codex CLI 第二轮（[Codex 报告](../build/generatorlab/v2/codex-perf2-final.md)）：

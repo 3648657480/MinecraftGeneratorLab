@@ -111,7 +111,8 @@ H1 的目的不只是“做一个地形编辑器”：**玩家在 H1 驱动下�
   振幅归一化用 IEEE 754 binary64。因此它可能与 DECIMAL128 的 `fbm` 有低位差异，且格点附近的
   极小噪声可能被舍入为 0。旧 `fbm` 仍保留 DECIMAL128，不被替换。
 - `island.fbm3d` 的 exact 模板与 exact 节点图的 `noise.fbm` 现在发射 `fbmBinary64V1(...)`；
-  exact 高度场模板、ridged 及其它原语仍是 DECIMAL128。一次 98,304 格 H1 区块对比（seed 1729,
+  exact 节点图的 `noise.ridged` 发射 `ridgedBinary64V1(...)`（同一 opt-in binary64 语义）。
+  exact 高度场模板与 `mountain.ridged` 模板及其它原语仍是 DECIMAL128。一次 98,304 格 H1 区块对比（seed 1729,
   chunk (3,−2), exact island 默认参数）在 binary64 与 DECIMAL128 下**保存方块状态全相同**，
   这只是该固定样例的结果，不是逐位等价承诺。需要严格 DECIMAL128 的旧生成器包/旧文档不自动
   改写；重新从模板生成会得到新的 documentHash/bundleHash。

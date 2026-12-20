@@ -163,6 +163,21 @@ class ExactPrimitivesTest {
     }
 
     @Test
+    void ridgedBinary64V1StaysCloseAndKeepsFarResolution() {
+        ExactGradientNoise noise = new ExactGradientNoise(1729);
+        BigDecimal far = new BigDecimal(BigInteger.TEN.pow(307)).multiply(FREQ);
+        BigDecimal y = new BigDecimal("0.3333");
+        BigDecimal persistence = new BigDecimal("0.613");
+        BigDecimal lacunarity = new BigDecimal("1.73");
+        double binary = noise.ridgedBinary64V1(far, y, far, 4, persistence, lacunarity);
+        double decimal = noise.ridged(far, y, far, 4, persistence, lacunarity).doubleValue();
+        assertEquals(decimal, binary, 2e-14);
+        assertNotEquals(binary, noise.ridgedBinary64V1(far.add(FREQ), y, far, 4, persistence, lacunarity));
+        assertNotEquals(binary, noise.ridgedBinary64V1(far, y.add(FREQ), far, 4, persistence, lacunarity));
+        assertNotEquals(binary, noise.ridgedBinary64V1(far, y, far.add(FREQ), 4, persistence, lacunarity));
+    }
+
+    @Test
     void binary64FbmKeepsExactLatticeCoordinatesAndItsOwnRounding() {
         ExactGradientNoise noise = new ExactGradientNoise(1729);
         BigDecimal persistence = new BigDecimal("0.613");
