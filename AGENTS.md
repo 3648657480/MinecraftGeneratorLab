@@ -116,6 +116,9 @@ the half-built pieces stacked into a mess. This is binding:
   `docs/STATUS.md` GL2.*。边界：H1 1e307 全方块状态非帧无关（其他世界生成阶段）；exact 4 八度
   probe 在原版 runtime 因慢被 watchdog 杀，未完成普通坐标域逐格验收。
 - Push only when the user's proxy is on; the user controls it.
+- Before any GPT/Codex call, verify TCP `127.0.0.1:17891` is reachable and use
+  `tools/run-codex.ps1`; if the proxy is down, do not invoke Codex or any external GPT endpoint
+  directly (the user's account-ban risk).
 - Chinese files: use read/write/edit tools, never PowerShell
   Get-Content/Set-Content. Fork copies need UTF-8 BOM.
 

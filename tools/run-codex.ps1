@@ -27,9 +27,15 @@ if (-not $proxyUp) {
 if (-not $Prompt -and -not $PromptFile) { throw 'need -Prompt or -PromptFile' }
 if ($PromptFile) { $Prompt = Get-Content -LiteralPath $PromptFile -Raw -Encoding UTF8 }
 
-$exe = (Get-ChildItem "$env:LOCALAPPDATA\OpenAI\Codex\bin" -Recurse -Filter 'codex.exe' |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-if (-not $exe) { throw 'codex.exe not found under LOCALAPPDATA\OpenAI\Codex\bin' }
+$exe = $null
+foreach ($dir in @("$env:LOCALAPPDATA\OpenAI\Codex\bin", "$env:USERPROFILE\.codex\.sandbox-bin")) {
+    if (Test-Path -LiteralPath $dir) {
+        $candidate = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'codex.exe' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($candidate) { $exe = $candidate.FullName; break }
+    }
+}
+if (-not $exe) { throw 'codex.exe not found under LOCALAPPDATA\OpenAI\Codex\bin or USERPROFILE\.codex\.sandbox-bin' }
 
 $env:HTTPS_PROXY = 'http://127.0.0.1:17891'
 $env:HTTP_PROXY = $env:HTTPS_PROXY
