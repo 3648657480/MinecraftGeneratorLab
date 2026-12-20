@@ -118,58 +118,37 @@ function registerIpc(): void {
     return { canceled: false, filePath, instance };
   });
 
-  ipcMain.handle('glab:install-world', async (_event, instance: Instance) => {
+  ipcMain.handle('glab:install-library', async (_event, instance: Instance) => {
     const picked = await dialog.showOpenDialog(mainWindow!, {
-      title: '选择 Minecraft 世界目录（包含 level.dat）',
+      title: '选择 H1 的 Minecraft 版本目录（versions/<版本>，包含版本 jar/json）',
       properties: ['openDirectory'],
     });
     if (picked.canceled || picked.filePaths.length === 0) {
       return { canceled: true };
     }
-    const worldDir = picked.filePaths[0];
-    await fs.access(path.join(worldDir, 'level.dat'));
+    const versionDir = picked.filePaths[0];
     const result = await bridge.compile(instance);
     try {
       const manifest = result.manifest;
       if (!/^[a-z][a-z0-9_]{1,31}$/.test(manifest.id)) {
         throw new Error('生成器 id 非法：' + manifest.id);
       }
-      const root = path.join(worldDir, 'generatorlab');
-      const boundFile = path.join(root, 'bound.json');
-      try {
-        const bound = JSON.parse(await fs.readFile(boundFile, 'utf8'));
-        if (bound.id !== manifest.id || bound.documentHash !== manifest.documentHash
-            || bound.bundleHash !== manifest.bundleHash) {
-          throw new Error('该世界已绑定到另一个生成器构建（id=' + bound.id + '）；请用新世界');
-        }
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code !== 'ENOENT') {
-          throw error;
-        }
+      if (!/^[0-9a-f]{64}$/.test(manifest.bundleHash)) {
+        throw new Error('bundleHash 非法：' + manifest.bundleHash);
       }
-      const target = path.join(root, manifest.id);
+      const root = path.join(versionDir, 'generatorlab', 'packages', manifest.id);
+      const target = path.join(root, manifest.bundleHash);
+      await fs.mkdir(root, { recursive: true });
+      const staging = target + '.tmp-' + process.pid;
+      await fs.rm(staging, { recursive: true, force: true });
+      await fs.cp(result.outDir, staging, { recursive: true });
       await fs.rm(target, { recursive: true, force: true });
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.cp(result.outDir, target, { recursive: true });
-      const configFile = path.join(worldDir, 'farlands.properties');
-      let text = '';
-      try {
-        text = await fs.readFile(configFile, 'latin1');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          throw error;
-        }
-      }
-      text = upsertProperty(text, 'noise', 'generatorlab');
-      text = upsertProperty(text, 'generatorlab.generator', manifest.id);
-      if (!text.endsWith('\n')) {
-        text += '\n';
-      }
-      await fs.writeFile(configFile, text, 'latin1');
+      await fs.rename(staging, target);
       return {
         canceled: false,
-        worldDir,
+        versionDir,
+        worldDir: versionDir,
+        packageDir: target,
         id: manifest.id,
         documentHash: manifest.documentHash,
         bundleHash: manifest.bundleHash,

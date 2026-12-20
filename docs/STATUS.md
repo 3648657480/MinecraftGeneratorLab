@@ -111,6 +111,19 @@ float raw bits 完全相同：`0, 1053752411, 1062462201, 1067654801`；且每�
 世界落地后其它 H1 阶段仍可能按帧不同，这不在本生成器/本轮可修范围；若用户要求全方块
 同帧一致，是另一个 H1 世界生成议题，不能算作 GeneratorLab 已通过。
 
+GL2.05（Electron 双精度/版本库，进行中）：`editor` 的类型与 `core.ts` 接入 precision；
+`TemplateInfo` 带 `precisions`；模板侧栏每个模板并列显示 `Exact（H1 极限）` 与
+`Portable（原版兼容）` 两个新建按钮，`newFromTemplate(template, precision)` 把 precision 写入
+instance；Author 节点图头部新增精度 `<select>`，切换写 `graph.precision` 并重新预览（Java 页禁用）。
+预览坐标 `xOrigin/zOrigin/verticalBottomY/sliceY` 从 number 改为 BigInt 十进制字符串输入
+（`type=text`，校验 `^[+-]?\\d+$`，不转 JS number）；hover 坐标用 `BigInt(base)+offset` 输出。
+“安装到世界…”改为“安装到 H1 版本库…”：选择 `versions/<版本>` 目录，core 编译后把 bundle 复制到
+`<versionDir>/generatorlab/packages/<id>/<bundleHash>/`（临时目录后 rename），不再改世界或
+写旧 `noise=generatorlab` 配置。已验证：`npm run build` 成功；`npm test` 3 pass；Electron smoke
+通过（输出同旧 smoke 字段，未新增 precision 断言）。**未完成**：模板“成对创建”（同时产
+exact+portable 两实例）、Tune 页 precision 只读显示、UI 级大坐标输入/预览与安装库端到端冒烟；
+这些留待本轮收尾。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

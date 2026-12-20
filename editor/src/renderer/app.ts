@@ -18,6 +18,7 @@ interface TemplateInfo {
   category: string;
   description: string;
   parameters: TemplateParameter[];
+  precisions?: string[];
 }
 
 interface Instance {
@@ -28,6 +29,7 @@ interface Instance {
   name: string;
   description?: string;
   parameters: Record<string, number>;
+  precision?: 'portable' | 'exact';
 }
 
 interface PresetInfo {
@@ -38,10 +40,10 @@ interface PresetInfo {
 
 interface PreviewView {
   seed: number;
-  xOrigin: number;
-  zOrigin: number;
-  verticalBottomY: number;
-  sliceY: number;
+  xOrigin: string;
+  zOrigin: string;
+  verticalBottomY: string;
+  sliceY: string;
   width: number;
   height: number;
 }
@@ -70,7 +72,7 @@ interface GlabApi {
   saveInstance(instance: Instance, filePath: string | null): Promise<{ canceled: boolean; filePath?: string }>;
   openInstance(): Promise<{ canceled: boolean; filePath?: string; instance?: Instance }>;
   compile(instance: unknown): Promise<{ manifest: { id: string; documentHash: string; bundleHash: string; classHashes: Record<string, string> } }>;
-  installWorld(instance: unknown): Promise<{ canceled: boolean; worldDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
+  installWorld(instance: unknown): Promise<{ canceled: boolean; versionDir?: string; worldDir?: string; packageDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
   materialize(input: unknown): Promise<JavaDocument>;
   example(which: string): Promise<GraphProject | JavaDocument>;
   exportMod(project: unknown): Promise<{ canceled: boolean; filePath?: string; stdout?: string }>;
@@ -90,6 +92,7 @@ interface GraphProject {
   id: string;
   name: string;
   description?: string;
+  precision?: 'portable' | 'exact';
   nodes: GraphNode[];
 }
 
@@ -135,10 +138,10 @@ let authorLastPreview: { xy: PreviewData; xz: PreviewData; view: PreviewView } |
 
 const initialView: PreviewView = {
   seed: 1729,
-  xOrigin: -80,
-  zOrigin: -60,
-  verticalBottomY: -16,
-  sliceY: 64,
+  xOrigin: '-80',
+  zOrigin: '-60',
+  verticalBottomY: '-16',
+  sliceY: '64',
   width: 160,
   height: 120,
 };
@@ -146,6 +149,10 @@ const view: PreviewView = { ...initialView };
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function bigAdd(base: string, offset: number): string {
+  return (BigInt(base) + BigInt(offset)).toString();
 }
 
 function shortError(error: unknown): string {
@@ -297,8 +304,8 @@ function renderSidebar(): void {
     title.textContent = '模板 · 新建';
     hint.textContent = '选一个官方模板，用 schema 默认值新建生成器实例；参数表单会自动生成。';
     for (const template of templates) {
-      const button = document.createElement('button');
-      button.className = 'side-item';
+      const card = document.createElement('div');
+      card.className = 'side-item';
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = template.name;
@@ -306,9 +313,17 @@ function renderSidebar(): void {
       desc.className = 'desc';
       desc.textContent = template.id + '@' + template.version + ' · ' + template.category
         + ' — ' + template.description.slice(0, 80);
-      button.append(name, desc);
-      button.addEventListener('click', () => newFromTemplate(template));
-      list.appendChild(button);
+      const row = document.createElement('div');
+      row.className = 'row';
+      for (const [precision, label] of [['exact', 'Exact（H1 极限）'], ['portable', 'Portable（原版兼容）']] as const) {
+        const pick = document.createElement('button');
+        pick.className = 'btn';
+        pick.textContent = label;
+        pick.addEventListener('click', () => newFromTemplate(template, precision));
+        row.appendChild(pick);
+      }
+      card.append(name, desc, row);
+      list.appendChild(card);
     }
   } else {
     title.textContent = '编写 · Author';
@@ -327,7 +342,7 @@ function renderSidebar(): void {
   }
 }
 
-function newFromTemplate(template: TemplateInfo): void {
+function newFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact'): void {
   let id = 'my_' + template.id.replace(/\./g, '_');
   if (id.length > 32) {
     id = id.slice(0, 32);
@@ -344,13 +359,14 @@ function newFromTemplate(template: TemplateInfo): void {
     name: template.name,
     description: template.description,
     parameters: params,
+    precision,
   };
   currentFile = null;
   currentTemplate = template;
   selectedPresetId = null;
   renderEditor();
   schedulePreview(20);
-  setStatus('已从模板新建：' + template.name, 'ok');
+  setStatus('已从模板新建：' + template.name + ' · ' + precision, 'ok');
 }
 
 function openInstance(instance: Instance, filePath: string | null): void {
@@ -453,35 +469,46 @@ function renderParamForm(): void {
 function renderViewControls(): void {
   const host = byId<HTMLDivElement>('view-controls');
   host.innerHTML = '';
-  const fields: Array<[keyof PreviewView, string, string]> = [
-    ['seed', '世界种子 (seed)', '1'],
-    ['xOrigin', 'X 原点', '1'],
-    ['zOrigin', 'Z 原点', '1'],
-    ['verticalBottomY', 'X–Y 剖面底部 Y', '1'],
-    ['sliceY', 'X–Z 切片高度 Y', '1'],
-  ];
-  for (const [key, labelText, step] of fields) {
-    if (key === 'width' || key === 'height') {
-      continue;
+  const seedLabel = document.createElement('label');
+  seedLabel.textContent = '世界种子 (seed)';
+  const seedInput = document.createElement('input');
+  seedInput.type = 'number';
+  seedInput.step = '1';
+  seedInput.value = String(view.seed);
+  seedInput.addEventListener('input', () => {
+    const value = Number(seedInput.value);
+    if (seedInput.value.trim() === '' || !Number.isFinite(value)) {
+      seedInput.classList.add('invalid');
+      return;
     }
+    seedInput.classList.remove('invalid');
+    view.seed = value;
+    schedulePreview();
+  });
+  seedLabel.appendChild(seedInput);
+  host.appendChild(seedLabel);
+  const fields: Array<['xOrigin' | 'zOrigin' | 'verticalBottomY' | 'sliceY', string]> = [
+    ['xOrigin', 'X 原点 (BigInt 十进制)'],
+    ['zOrigin', 'Z 原点 (BigInt 十进制)'],
+    ['verticalBottomY', 'X–Y 剖面底部 Y'],
+    ['sliceY', 'X–Z 切片高度 Y'],
+  ];
+  for (const [key, labelText] of fields) {
     const label = document.createElement('label');
     label.textContent = labelText;
     const input = document.createElement('input');
-    input.type = 'number';
-    input.step = step;
-    input.value = String(view[key]);
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.value = view[key];
     input.addEventListener('input', () => {
-      const value = Number(input.value);
-      if (input.value.trim() === '' || !Number.isFinite(value)) {
+      const text = input.value.trim();
+      if (!/^[+-]?\d+$/.test(text)) {
         input.classList.add('invalid');
         return;
       }
       input.classList.remove('invalid');
-      if (key === 'seed' || key === 'xOrigin' || key === 'zOrigin'
-        || key === 'verticalBottomY' || key === 'sliceY') {
-        view[key] = value;
-        schedulePreview();
-      }
+      view[key] = text;
+      schedulePreview();
     });
     label.appendChild(input);
     host.appendChild(label);
@@ -604,17 +631,17 @@ function setupHover(orientation: 'xy' | 'xz'): void {
     const row = orientation === 'xy' ? data.height - 1 - displayRow : displayRow;
     const value = data.values[row * data.width + column];
     const currentView = lastPreview.view;
-    let x: number;
-    let y: number;
-    let z: number;
+    let x: string;
+    let y: string;
+    let z: string;
     if (orientation === 'xy') {
-      x = currentView.xOrigin + column * data.step;
-      y = currentView.verticalBottomY + row * data.step;
+      x = bigAdd(currentView.xOrigin, column * data.step);
+      y = bigAdd(currentView.verticalBottomY, row * data.step);
       z = currentView.zOrigin;
     } else {
-      x = currentView.xOrigin + column * data.step;
+      x = bigAdd(currentView.xOrigin, column * data.step);
       y = currentView.sliceY;
-      z = currentView.zOrigin + row * data.step;
+      z = bigAdd(currentView.zOrigin, row * data.step);
     }
     byId(orientation + '-readout').textContent = '密度=' + (value === null ? 'NaN' : value.toFixed(4))
       + '  @ (' + x + ', ' + y + ', ' + z + ')';
@@ -658,21 +685,21 @@ async function installCurrent(): Promise<void> {
   if (!current) {
     return;
   }
-  const ok = window.confirm('把生成器安装到选中的 Minecraft 世界？\n\n'
-    + '· 世界目录必须包含 level.dat\n'
-    + '· 只影响之后新生成的区块，建议用新世界\n'
-    + '· 已绑定到不同生成器构建的世界会被拒绝\n\n继续？');
+  const ok = window.confirm('把生成器安装到 H1 的版本目录生成器库？\n\n'
+    + '· 请选择 versions/<版本> 目录（含版本 jar/json）\n'
+    + '· 包写入 generatorlab/packages/<id>/<bundleHash>/，不修改世界\n'
+    + '· 在 H1 world 的 noise 里用 lab:<id>@<bundleHash> 选择\n\n继续？');
   if (!ok) {
     return;
   }
-  setStatus('正在编译并安装到世界…', 'busy');
+  setStatus('正在编译并安装到 H1 版本库…', 'busy');
   try {
     const result = await window.glab.installWorld(clone(current));
     if (result.canceled) {
       setStatus('已取消安装');
       return;
     }
-    setStatus('已安装到 ' + result.worldDir + ' · ' + result.id + ' · '
+    setStatus('已安装到 H1 版本库 ' + result.versionDir + ' · ' + result.id + ' · '
       + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
   } catch (error) {
     setStatus('安装失败：' + shortError(error), 'err');
@@ -764,6 +791,12 @@ function wireAuthorEvents(): void {
   byId<HTMLButtonElement>('author-compile').addEventListener('click', () => void compileAuthor());
   byId<HTMLButtonElement>('author-install').addEventListener('click', () => void installAuthor());
   byId<HTMLButtonElement>('author-export').addEventListener('click', () => void exportProject());
+  byId<HTMLSelectElement>('author-precision').addEventListener('change', () => {
+    if (authorGraph && authorMode === 'graph') {
+      authorGraph.precision = byId<HTMLSelectElement>('author-precision').value as 'portable' | 'exact';
+      scheduleAuthorPreview(80);
+    }
+  });
   byId<HTMLButtonElement>('java-check').addEventListener('click', () => void compileAuthor());
   byId<HTMLInputElement>('author-name').addEventListener('input', () => {
     const project = authorProject();
@@ -864,6 +897,9 @@ function renderAuthor(): void {
     byId<HTMLInputElement>('author-name').value = project.name;
     byId<HTMLInputElement>('author-id').value = project.id;
     byId<HTMLInputElement>('author-id').classList.remove('invalid');
+    const precision = byId<HTMLSelectElement>('author-precision');
+    precision.disabled = authorMode !== 'graph';
+    precision.value = authorGraph?.precision ?? 'portable';
   }
   byId('graph-view').classList.toggle('hidden', authorMode !== 'graph');
   byId('java-view').classList.toggle('hidden', authorMode !== 'java');
@@ -975,20 +1011,21 @@ async function installAuthor(): Promise<void> {
   if (!project) {
     return;
   }
-  const ok = window.confirm('把 Author 生成器安装到选中的 Minecraft 世界？\n\n'
-    + '· 世界目录必须包含 level.dat；只影响之后新生成的区块\n'
-    + '· 已绑定到不同生成器构建的世界会被拒绝\n\n继续？');
+  const ok = window.confirm('把 Author 生成器安装到 H1 的版本目录生成器库？\n\n'
+    + '· 请选择 versions/<版本> 目录（含版本 jar/json）\n'
+    + '· 包写入 generatorlab/packages/<id>/<bundleHash>/，不修改世界\n'
+    + '· 在 H1 world 的 noise 里用 lab:<id>@<bundleHash> 选择\n\n继续？');
   if (!ok) {
     return;
   }
-  setStatus('正在编译并安装到世界…', 'busy');
+  setStatus('正在编译并安装到 H1 版本库…', 'busy');
   try {
     const result = await window.glab.installWorld(project);
     if (result.canceled) {
       setStatus('已取消安装');
       return;
     }
-    setStatus('已安装到 ' + result.worldDir + ' · ' + result.id + ' · '
+    setStatus('已安装到 H1 版本库 ' + result.versionDir + ' · ' + result.id + ' · '
       + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
   } catch (error) {
     setStatus('安装失败：' + shortError(error), 'err');
@@ -1077,17 +1114,17 @@ function setupAuthorHover(orientation: 'xy' | 'xz'): void {
     const row = orientation === 'xy' ? data.height - 1 - displayRow : displayRow;
     const value = data.values[row * data.width + column];
     const currentView = authorLastPreview.view;
-    let x: number;
-    let y: number;
-    let z: number;
+    let x: string;
+    let y: string;
+    let z: string;
     if (orientation === 'xy') {
-      x = currentView.xOrigin + column * data.step;
-      y = currentView.verticalBottomY + row * data.step;
+      x = bigAdd(currentView.xOrigin, column * data.step);
+      y = bigAdd(currentView.verticalBottomY, row * data.step);
       z = currentView.zOrigin;
     } else {
-      x = currentView.xOrigin + column * data.step;
+      x = bigAdd(currentView.xOrigin, column * data.step);
       y = currentView.sliceY;
-      z = currentView.zOrigin + row * data.step;
+      z = bigAdd(currentView.zOrigin, row * data.step);
     }
     byId('author-' + orientation + '-readout').textContent = '密度='
       + (value === null ? 'NaN' : value.toFixed(4)) + '  @ (' + x + ', ' + y + ', ' + z + ')';
@@ -1294,6 +1331,7 @@ function renderGraph(): void {
   renderGraphInspector();
   byId<HTMLInputElement>('author-name').value = graph.name;
   byId<HTMLInputElement>('author-id').value = graph.id;
+  byId<HTMLSelectElement>('author-precision').value = graph.precision ?? 'portable';
 }
 
 function drawGraphEdges(): void {

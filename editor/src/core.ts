@@ -21,6 +21,7 @@ export interface TemplateInfo {
   category: string;
   description: string;
   parameters: TemplateParameter[];
+  precisions?: string[];
 }
 
 export interface Instance {
@@ -31,6 +32,7 @@ export interface Instance {
   name: string;
   description?: string;
   parameters: Record<string, number>;
+  precision?: 'portable' | 'exact';
 }
 
 export interface PresetInfo {
@@ -41,10 +43,10 @@ export interface PresetInfo {
 
 export interface PreviewView {
   seed: number;
-  xOrigin: number;
-  zOrigin: number;
-  verticalBottomY: number;
-  sliceY: number;
+  xOrigin: string;
+  zOrigin: string;
+  verticalBottomY: string;
+  sliceY: string;
   width: number;
   height: number;
 }
