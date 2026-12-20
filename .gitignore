@@ -44,6 +44,7 @@ vanilla-rig/run/
 mod/run/
 generatorlab-standalone/run/
 generatorlab-clean-rig/run/
+generatorlab-runtime-rig/run/
 
 # migration package (carry the folder, do not commit)
 G1-26.3-port/

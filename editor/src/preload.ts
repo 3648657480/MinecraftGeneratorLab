@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('glab', {
   saveInstance: (instance: unknown, filePath: string | null) =>
     ipcRenderer.invoke('glab:save-instance', instance, filePath),
   openInstance: () => ipcRenderer.invoke('glab:open-instance'),
+  saveInstances: (instances: unknown[]) => ipcRenderer.invoke('glab:save-instances', instances),
   compile: (instance: unknown) => ipcRenderer.invoke('glab:compile', instance),
   materialize: (input: unknown) => ipcRenderer.invoke('glab:materialize', input),
   example: (which: string) => ipcRenderer.invoke('glab:example', which),

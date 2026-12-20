@@ -118,6 +118,23 @@ function registerIpc(): void {
     return { canceled: false, filePath, instance };
   });
 
+  ipcMain.handle('glab:save-instances', async (_event, instances: Instance[]) => {
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择成对实例的保存目录（exact 与 portable 两份 JSON）',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (picked.canceled || picked.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    const filePaths: string[] = [];
+    for (const instance of instances) {
+      const target = path.join(picked.filePaths[0], instance.id + '.glab.json');
+      await fs.writeFile(target, JSON.stringify(instance, null, 2) + '\n', 'utf8');
+      filePaths.push(target);
+    }
+    return { canceled: false, filePaths };
+  });
+
   ipcMain.handle('glab:install-library', async (_event, instance: Instance) => {
     const picked = await dialog.showOpenDialog(mainWindow!, {
       title: '选择 H1 的 Minecraft 版本目录（versions/<版本>，包含版本 jar/json）',

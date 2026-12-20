@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "generatorlab_export",
+  "id": "generatorlab_runtime",
   "version": "${version}",
-  "name": "GeneratorLab Export Runtime",
-  "description": "Standalone GeneratorLab generator runtime for vanilla Minecraft 26.3 (exported jar is patched with a generator).",
+  "name": "GeneratorLab Runtime",
+  "description": "Generic GeneratorLab runtime for vanilla Minecraft 26.3; loads neutral generator packages from the library. Exported share jars patch the same runtime with an embedded generator.",
   "authors": ["GeneratorLab"],
   "license": "MIT",
   "environment": "*",

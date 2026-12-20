@@ -70,6 +70,7 @@ interface GlabApi {
   presets(): Promise<PresetInfo[]>;
   preview(instance: unknown, view: PreviewView): Promise<{ xy: PreviewData; xz: PreviewData }>;
   saveInstance(instance: Instance, filePath: string | null): Promise<{ canceled: boolean; filePath?: string }>;
+  saveInstances(instances: Instance[]): Promise<{ canceled: boolean; filePaths?: string[] }>;
   openInstance(): Promise<{ canceled: boolean; filePath?: string; instance?: Instance }>;
   compile(instance: unknown): Promise<{ manifest: { id: string; documentHash: string; bundleHash: string; classHashes: Record<string, string> } }>;
   installWorld(instance: unknown): Promise<{ canceled: boolean; versionDir?: string; worldDir?: string; packageDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
@@ -322,6 +323,11 @@ function renderSidebar(): void {
         pick.addEventListener('click', () => newFromTemplate(template, precision));
         row.appendChild(pick);
       }
+      const pair = document.createElement('button');
+      pair.className = 'btn';
+      pair.textContent = '成对创建…';
+      pair.addEventListener('click', () => void saveTemplatePair(template));
+      row.appendChild(pair);
       card.append(name, desc, row);
       list.appendChild(card);
     }
@@ -342,8 +348,9 @@ function renderSidebar(): void {
   }
 }
 
-function newFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact'): void {
-  let id = 'my_' + template.id.replace(/\./g, '_');
+function makeInstanceFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact',
+    suffix = ''): Instance {
+  let id = 'my_' + template.id.replace(/\./g, '_') + suffix;
   if (id.length > 32) {
     id = id.slice(0, 32);
   }
@@ -351,7 +358,7 @@ function newFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact'
   for (const spec of template.parameters) {
     params[spec.key] = spec.defaultValue;
   }
-  current = {
+  return {
     schema: 'generatorlab.instance/1',
     template: template.id,
     templateVersion: template.version,
@@ -361,12 +368,31 @@ function newFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact'
     parameters: params,
     precision,
   };
+}
+
+function newFromTemplate(template: TemplateInfo, precision: 'portable' | 'exact'): void {
+  current = makeInstanceFromTemplate(template, precision);
   currentFile = null;
   currentTemplate = template;
   selectedPresetId = null;
   renderEditor();
   schedulePreview(20);
   setStatus('已从模板新建：' + template.name + ' · ' + precision, 'ok');
+}
+
+async function saveTemplatePair(template: TemplateInfo): Promise<void> {
+  const exact = makeInstanceFromTemplate(template, 'exact', '_exact');
+  const portable = makeInstanceFromTemplate(template, 'portable', '_portable');
+  try {
+    const result = await window.glab.saveInstances([exact, portable]);
+    if (result.canceled) {
+      setStatus('已取消成对创建');
+      return;
+    }
+    setStatus('已成对保存两个独立实例：' + (result.filePaths ?? []).join(' · '), 'ok');
+  } catch (error) {
+    setStatus('成对创建失败：' + shortError(error), 'err');
+  }
 }
 
 function openInstance(instance: Instance, filePath: string | null): void {
@@ -409,7 +435,8 @@ function renderEditor(): void {
   byId<HTMLInputElement>('inst-id').value = current.id;
   byId<HTMLInputElement>('inst-id').classList.remove('invalid');
   byId<HTMLSpanElement>('inst-template').textContent =
-    current.template + '@' + current.templateVersion + ' · ' + currentTemplate.category;
+    current.template + '@' + current.templateVersion + ' · ' + currentTemplate.category
+    + ' · ' + (current.precision ?? 'portable');
   renderParamForm();
   renderViewControls();
   byId('xy-readout').textContent = '把鼠标移到图上读取密度';

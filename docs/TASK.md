@@ -47,7 +47,7 @@
 
 ## GL2.05 Electron：双精度与 H1 版本库
 
-- [ ] Tune/Template/Author 显示 precision；模板/图新建时并列选 exact/portable；
+- [x] Tune/Template/Author 显示 precision；模板/图新建时并列选 exact/portable；
   支持成对创建（两个实例）。
 - [ ] BigInt 字符串坐标输入与预览（1e15/1e307），不能把大坐标转为 JS number。
 - [ ] “安装到 H1 版本库”写 `<versionDir>/generatorlab/packages/<id>/<hash>/`；
@@ -56,11 +56,11 @@
 
 ## GL2.06 neutral 包 + 通用 runtime（H1/vanilla 驱动）
 
-- [ ] Lab/core 导出 neutral generator package（generator.json/manifest/classes/source/元数据，
+- [x] Lab/core 导出 neutral generator package（generator.json/manifest/classes/source/元数据，
   不含 api/core/runtime/mixin）；H1 版本库可直接消费。
-- [ ] 新增通用 `generatorlab_runtime` Mod（MC 26.3 + Fabric Loader 0.19.5+）：原版实例只装它 +
+- [x] 新增通用 `generatorlab_runtime` Mod（MC 26.3 + Fabric Loader 0.19.5+）：原版实例只装它 +
   包；读取同一版本目录约定；vanilla 驱动。
-- [ ] H1 驱动：同一个包在 H1 下由 H1 provider/驱动使用（绝对坐标/exact）；有 H1 时 vanilla
+- [x] H1 驱动：同一个包在 H1 下由 H1 provider/驱动使用（绝对坐标/exact）；有 H1 时 vanilla
   适配不注入；同一包两端运行，hash 一致。
 - [ ] 多包：世界 marker 优先；新世界单包自动、多包需 `config/generatorlab.properties`
   `generator=<id>`，未配置拒绝。可选自包含分享 jar 保留。

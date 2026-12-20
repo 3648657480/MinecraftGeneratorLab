@@ -120,9 +120,14 @@ instance；Author 节点图头部新增精度 `<select>`，切换写 `graph.prec
 “安装到世界…”改为“安装到 H1 版本库…”：选择 `versions/<版本>` 目录，core 编译后把 bundle 复制到
 `<versionDir>/generatorlab/packages/<id>/<bundleHash>/`（临时目录后 rename），不再改世界或
 写旧 `noise=generatorlab` 配置。已验证：`npm run build` 成功；`npm test` 3 pass；Electron smoke
-通过（输出同旧 smoke 字段，未新增 precision 断言）。**未完成**：模板“成对创建”（同时产
-exact+portable 两实例）、Tune 页 precision 只读显示、UI 级大坐标输入/预览与安装库端到端冒烟；
-这些留待本轮收尾。
+通过（输出同旧 smoke 字段，未新增 precision 断言）。后续补齐：模板卡新增“成对创建…”，
+经新 IPC `glab:save-instances` 让用户选目录后写两份独立 JSON（`<base>_exact.glab.json` /
+`<base>_portable.glab.json`，同参数、不同 id/precision）；Tune 编辑器 `inst-template` 行追加
+`portable|exact` 显示。再次 `npm run build` 成功、`npm test` 3 pass、Electron smoke 通过
+（[editor-build2.log](../build/generatorlab/v2/editor-build2.log)、
+[editor-test2.log](../build/generatorlab/v2/editor-test2.log)、
+[editor-smoke2.log](../build/generatorlab/v2/editor-smoke2.log)）。
+**仍未完成**：UI 级大坐标输入/预览与安装库端到端冒烟（renderer/IPC 已实现但未自动化点击验证）。
 
 GL2.06（neutral 包 + 通用 runtime，进行中）：`generatorlab-standalone` 的 runtime 现在在
 没有 `/generatorlab-export.json` 时进入**外部包模式**：从 `generatorlab/packages/<id>/<hash>/`
@@ -145,6 +150,22 @@ jar）；本次产出 `build/generatorlab/v2/runtime/generatorlab-runtime-flat.j
 **仍待完成**：把 runtime 作为真正共享 Mod 的稳定 mod id/发布名（当前沿用 `generatorlab_export`
 1.1.0）、多个包冲突的 runtime 实跑负向、H1 里同一 neutral 包的实跑（H1 库已读同一格式，但
 exact_hills 探针不是模板输出）、编辑器“导出 neutral 包”UI 与旧 `export` fat jar 的定位、成对创建。
+
+GL2.06 后续：`generatorlab-standalone/src/main/resources/fabric.mod.json` 的 mod id 改为
+**`generatorlab_runtime`**（name `GeneratorLab Runtime`）；重建 `:generatorlab-standalone:build`
+并用 `tools/build-generatorlab-runtime.py` 重新摊平（115,746 字节）→ runtime-rig 改依赖本地 Maven
+`com.generatorlab:runtime:1.0.1`。新世界 `world-runtime2` 实跑：mods 列表
+`generatorlab_runtime 1.1.0`，日志 `loaded-external id=rolling_hills ... capability=portable`、
+`active=new-world`、RCON 保存后状态 SHA `063b6b5a…` 与 H1 基线 **0 差异**
+（[runtime-rig2-server.log](../build/generatorlab/v2/runtime-rig2-server.log)、
+[runtime-rig2-rcon.log](../build/generatorlab/v2/runtime-rig2-rcon.log)、
+[runtime-rig2-dump.log](../build/generatorlab/v2/runtime-rig2-dump.log)）。
+多包负向实跑：库同时有 `rolling_hills` 与 `exact_hills`、无 `config/generatorlab.properties`
+时启动失败，`multiple generator packages ... set generator=<id> ...`（
+[runtime-rig-multi.log](../build/generatorlab/v2/runtime-rig-multi.log)）。旧 M5 fallback 的
+自包含 fat jar 仍由 `Exporter` 用 runtime jar 生成（其 mod id 现在也随 runtime 为
+`generatorlab_runtime`，与“每实例一份 runtime”一致；未重跑旧 clean-rig 分享 jar 验收）。
+`generatorlab-runtime-rig/run/` 已加入 `.gitignore`。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
