@@ -2,6 +2,7 @@ package com.generatorlab.standalone;
 
 import com.generatorlab.api.DensityGenerator;
 import com.generatorlab.api.SamplePoint;
+import com.generatorlab.api.exact.ExactGradientNoise;
 import com.mojang.serialization.MapCodec;
 import java.math.BigInteger;
 import net.minecraft.util.Interval;
@@ -27,7 +28,7 @@ final class StandaloneGeneratorDensity implements DensityFunction {
         return new DensitySampler() {
             @Override
             public void sampleVolume(SamplerContext context, DensityBuffer buffer, DensityVolume volume) {
-                DensitySampler.sampleVolumeNaive(context, buffer, volume, this);
+                ExactGradientNoise.sampleVolume(() -> DensitySampler.sampleVolumeNaive(context, buffer, volume, this));
             }
 
             @Override

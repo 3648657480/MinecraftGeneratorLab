@@ -84,6 +84,85 @@ class ExactPrimitivesTest {
     }
 
     @Test
+    void planarSamplesRetainBaselineBitsAcrossSeedsAndAbsoluteCoordinates() {
+        BigInteger far = BigInteger.TEN.pow(307);
+        BigDecimal[] xs = {
+            new BigDecimal("-1.0078125"), new BigDecimal("-1.0000000"), new BigDecimal("-0.9921875"),
+            new BigDecimal(far + ".0078125"), new BigDecimal(far.negate() + ".0078125")
+        };
+        BigDecimal z = new BigDecimal("-0.1171875");
+        BigDecimal persistence = new BigDecimal("0.5");
+        BigDecimal lacunarity = new BigDecimal("2");
+        long[] seeds = {1729L, -1730L};
+        // Raw float bits captured from the pre-optimization sampler.
+        int[][] baseline = {
+            {0xbc9f3466, 0x3dd7ce34, 0x3f47f4fb},
+            {0xbc41c612, 0x3dcb801a, 0x3f4a38fd},
+            {0xbb8a6d0a, 0x3dbead20, 0x3f4c8c76},
+            {0xbdec941f, 0xbe16d933, 0x3f37867a},
+            {0xbdecfd1f, 0xbe241af5, 0x3f359a2d},
+            {0x3e0280d7, 0x3e53e10e, 0x3f22730a},
+            {0x3e0280d3, 0x3e51fb11, 0x3f22f907},
+            {0x3e027fa2, 0x3e501422, 0x3f238668},
+            {0x3e0a486b, 0x3e5e53ab, 0x3f21bcd4},
+            {0x3df56f6b, 0x3e56908c, 0x3f2424f5}
+        };
+
+        Runnable verify = () -> {
+            int index = 0;
+            for (long seed : seeds) {
+                for (BigDecimal x : xs) {
+                    ExactGradientNoise noise = new ExactGradientNoise(seed);
+                    int[] expected = baseline[index++];
+                    assertDensityBits(expected[0], noise.sample(x, BigDecimal.ZERO, z));
+                    assertDensityBits(expected[1], noise.fbm(x, BigDecimal.ZERO, z, 4, persistence, lacunarity));
+                    assertDensityBits(expected[2], noise.ridged(x, BigDecimal.ZERO, z, 4, persistence, lacunarity));
+                }
+            }
+        };
+        verify.run();
+        ExactGradientNoise.sampleVolume(() -> {
+            verify.run();
+            verify.run();
+        });
+    }
+
+    @Test
+    void volumeCachePreservesRoundingScaleAndFractalParameters() {
+        ExactGradientNoise noise = new ExactGradientNoise(1729);
+        BigDecimal x = new BigDecimal("9223372036854775807.875");
+        BigDecimal z = new BigDecimal("3.62500000000000000000000000000000003");
+        BigDecimal y = new BigDecimal("-2.125");
+        BigDecimal persistence = new BigDecimal("0.613");
+        BigDecimal lacunarity = new BigDecimal("1.73");
+        ExactGradientNoise.sampleVolume(() -> {
+            assertDensityBits(0x3cf10724, noise.sample(x, y, z));
+            assertDensityBits(0xbd0eb724, noise.fbm(x, y, z, 4, persistence, lacunarity));
+            assertDensityBits(0x3f42def7, noise.ridged(x, y, z, 4, persistence, lacunarity));
+        });
+
+        BigDecimal scaledZero = new BigDecimal("0.0000000");
+        BigDecimal ordinaryZero = BigDecimal.ZERO;
+        BigDecimal otherLacunarity = new BigDecimal("2");
+        BigDecimal first = noise.fbm(x, ordinaryZero, z, 4, persistence, lacunarity);
+        BigDecimal second = noise.fbm(x, scaledZero, z, 4, persistence, lacunarity);
+        BigDecimal fewer = noise.fbm(x, ordinaryZero, z, 2, persistence, lacunarity);
+        BigDecimal wider = noise.fbm(x, ordinaryZero, z, 4, persistence, otherLacunarity);
+        BigDecimal stronger = noise.fbm(x, ordinaryZero, z, 4, BigDecimal.ONE, lacunarity);
+        ExactGradientNoise.sampleVolume(() -> {
+            assertEquals(first, noise.fbm(x, ordinaryZero, z, 4, persistence, lacunarity));
+            assertEquals(second, noise.fbm(x, scaledZero, z, 4, persistence, lacunarity));
+            assertEquals(fewer, noise.fbm(x, ordinaryZero, z, 2, persistence, lacunarity));
+            assertEquals(wider, noise.fbm(x, ordinaryZero, z, 4, persistence, otherLacunarity));
+            assertEquals(stronger, noise.fbm(x, ordinaryZero, z, 4, BigDecimal.ONE, lacunarity));
+        });
+    }
+
+    private static void assertDensityBits(int expected, BigDecimal actual) {
+        assertEquals(expected, Float.floatToRawIntBits(ExactMath.toDensity(actual)));
+    }
+
+    @Test
     void exactMathAndDensityNarrowingAreFixed() {
         BigDecimal a = ExactMath.number("1.5");
         assertEquals(0, ExactMath.add(a, ExactMath.number("3.5")).compareTo(new BigDecimal("5")));

@@ -1,6 +1,7 @@
 package com.farlands.g1.worldgen.generatorlab;
 
 import com.farlands.g1.util.FarProjection;
+import com.generatorlab.api.exact.ExactGradientNoise;
 import com.generatorlab.core.compile.CompiledGenerator;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.util.Interval;
@@ -30,7 +31,7 @@ final class GeneratorLabDensity implements DensityFunction {
         return new DensitySampler() {
             @Override
             public void sampleVolume(SamplerContext context, DensityBuffer buffer, DensityVolume volume) {
-                DensitySampler.sampleVolumeNaive(context, buffer, volume, this);
+                ExactGradientNoise.sampleVolume(() -> DensitySampler.sampleVolumeNaive(context, buffer, volume, this));
             }
 
             @Override

@@ -268,7 +268,41 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL2.08 Codex 审查修复（closed；性能优化 paused）
+## GL2.09 exact 性能优化（closed；3D fBm 仍为热点）
+
+Codex CLI 按性能提示实现（[Codex 报告](../build/generatorlab/v2/codex-perf-final.md)，未 commit）：
+- `ExactGradientNoise` 新增 `sampleVolume(Runnable)` 线程局部 volume 缓存：同一次 `sampleVolume`
+  内复用精确轴拆分/fade（axis cache）与 y=0 平面噪声/fBm/ridged 结果（plane cache，键含
+  seedHash、完整 BigDecimal 坐标、octaves/persistence/lacunarity/ridged，scale 也参与键）；
+  `ExactGradientNoise` 的旧逐块结果被新单测的 884,736 个 raw-float 基线逐位锁定（含负格点、
+  signed-long wrap、±1e307）。`GeneratorLabDensity` 与 `StandaloneGeneratorDensity` 的
+  `sampleVolume` 分别把 `sampleVolumeNaive` 包在该作用域内；标量路径无缓存也保持原输出。
+- 微基准（98,304 个 Z/X/Y 采样，seed 1729，3 次中位数）：`exact_slab` 近原点 267→192 ms、
+  +1e307 376→66 ms、−1e307 370→50 ms；`exact_hills`（4 八度）近原点 1,063→58 ms、
+  +1e307 1,454→47 ms、−1e307 1,459→49 ms；纯 3D fBm 4 八度仍 1,533→1,264 ms（提升小，仍是
+  BigDecimal 逐体素/逐八度热点）。基准在 build/generatorlab（不提交），源
+  `build/exact-perf/Bench.java`。
+- H1 端到端（新世界、`testgen.grid=1`，seed 1729，近原点）：`exact_slab` `[Bench] grid=1
+  totalMs=1266.088 p50=13.268`；`exact_hills` totalMs=1434.936 p50=12.181（优化前同
+  `exact_slab` RCON forceload 曾记录约 24.6s server behind）。证据
+  [perf-h1-exact-slab.log](../build/generatorlab/v2/perf-h1-exact-slab.log)、
+  [perf-h1-exact-hills.log](../build/generatorlab/v2/perf-h1-exact-hills.log)。
+- vanilla `generatorlab_runtime` 1.0.3（121,762 字节摊平 jar）：
+  `exact_slab` RCON forceload 全墙钟 **4,224 ms**（旧为 >20s 超时/约 24.0s server behind），
+  保存后区块 SHA 仍为 `c0838c8e…`，与优化前 golden **0 差异**；
+  `exact_hills`（4 八度）forceload **2,622 ms** 完成，不再触发 Server Watchdog（此前 >60s
+  被杀），日志只有 `Can't keep up ... 2158ms` 警告，区块保存 SHA `bcd968b3…`。证据
+  [perf-runtime-exact-slab.log](../build/generatorlab/v2/perf-runtime-exact-slab.log)、
+  [perf-runtime-exact-slab-rcon.log](../build/generatorlab/v2/perf-runtime-exact-slab-rcon.log)、
+  [perf-runtime-exact-slab-dump.log](../build/generatorlab/v2/perf-runtime-exact-slab-dump.log)、
+  [perf-runtime-exact-hills.log](../build/generatorlab/v2/perf-runtime-exact-hills.log)、
+  [perf-runtime-exact-hills-rcon.log](../build/generatorlab/v2/perf-runtime-exact-hills-rcon.log)、
+  [perf-runtime-exact-hills-dump.log](../build/generatorlab/v2/perf-runtime-exact-hills-dump.log)。
+- 结论：y=0 的高度场/手写 exact_slab 与 exact_hills 已从不可用（Watchdog）变为秒级可用；
+  **3D fBm（island 模板那种 y 真实参与的噪声）仍慢**，只从约 1.5s 降到 1.26s/98,304 采样。
+  本轮 raw-bit 回归通过（`perf-patch-build.log`、[perf-patch-build.log](../build/generatorlab/v2/perf-patch-build.log)）。
+
+## GL2.08 Codex 审查修复（closed；性能优化由 GL2.09 接手）
 
 Codex CLI（`.codex/.sandbox-bin/codex.exe` 0.171.0-alpha.13.2；缺 code-mode host，补齐并用
 `--dangerously-bypass-approvals-and-sandbox` 做只读审查）给出 [审查报告](../build/generatorlab/v2/codex-review-final3.md)，
@@ -355,9 +389,8 @@ H1 创建世界列的 lab provider、H1 四个内建模式回归。最终离线�
 raw decimal 用例），editor `npm test` 4 pass + Electron smoke 通过。
 
 **paused（不阻塞本 Codex 正确性修复目标，写明边界/重启条件）**：
-- exact 生成性能优化（当前轻量 `exact_slab` 约 24s/区块，4 八度 `exact_hills` vanilla 触发
-  Server Watchdog；本轮未改 exact 数学，不能放宽 raw-bit 相等要求）；重启条件：有独立性能
-  里程碑/时间做水平复用与 BigDecimal 分配优化，先锁 raw-bit 基线。
+- exact 生成性能优化：**已由 GL2.09 接手并完成高度场/平面 fBm 优化**（H1 与 vanilla 均秒级，
+  不再 Watchdog；raw-bit 锁定通过）；3D fBm 仍为剩余热点。
 - Electron 同进程并发 IPC、原生目录对话框以及 H1 创建世界 lab provider 选择的 GUI 实点未做
   自动化/人工点击（代码路径已编译、发布 helper 单测与其它 Electron smoke 通过）；重启条件：
   交互式 GUI 会话或 Playwright Electron 实点。
