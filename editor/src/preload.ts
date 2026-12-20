@@ -13,5 +13,5 @@ contextBridge.exposeInMainWorld('glab', {
   materialize: (input: unknown) => ipcRenderer.invoke('glab:materialize', input),
   example: (which: string) => ipcRenderer.invoke('glab:example', which),
   exportMod: (project: unknown) => ipcRenderer.invoke('glab:export-mod', project),
-  installWorld: (instance: unknown) => ipcRenderer.invoke('glab:install-library', instance),
+  installGenerator: (instance: unknown) => ipcRenderer.invoke('glab:install-generator', instance),
 });

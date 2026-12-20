@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publishLibraryPackage, validateH1VersionDirectory } from '../dist/publish.js';
+import { publishLibraryPackage, validateFabric263VersionDirectory } from '../dist/publish.js';
 
 const HASH = 'a'.repeat(64);
 const DOC = 'b'.repeat(64);
@@ -34,22 +34,32 @@ test('publish is atomic-ish, idempotent for a verified hash, and replaces a corr
   }
 });
 
-test('version validation rejects arbitrary folders and accepts a version with H1 mod evidence', async () => {
+test('version validation accepts only Minecraft 26.3 + Fabric Loader 0.19.5 with a version jar', async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-version-'));
   try {
     const bad = path.join(temp, 'not-a-version');
     await fs.mkdir(bad, { recursive: true });
-    await assert.rejects(validateH1VersionDirectory(bad), /缺少有效版本 JSON/);
-    const version = path.join(temp, '26.3-H1 Test');
-    await fs.mkdir(path.join(version, 'mods'), { recursive: true });
-    const metadata = { id: '26.3-H1 Test', mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient', libraries: [{ name: 'x:y:1' }] };
-    await fs.writeFile(path.join(version, '26.3-H1 Test.json'), JSON.stringify(metadata));
-    await fs.writeFile(path.join(version, '26.3-H1 Test.jar'), 'jar');
-    await assert.rejects(validateH1VersionDirectory(version), /找不到 farlands-g1/);
-    await fs.writeFile(path.join(version, 'mods', 'farlands-g1-mod-1.1.0.jar'), 'mod');
-    const checked = await validateH1VersionDirectory(version);
-    assert.equal(checked.versionId, '26.3-H1 Test');
-    assert.match(checked.modJar, /farlands-g1-mod-1\.1\.0\.jar$/);
+    await assert.rejects(validateFabric263VersionDirectory(bad), /缺少有效版本 JSON/);
+    const version = path.join(temp, '26.3-Fabric 0.19.5');
+    await fs.mkdir(version, { recursive: true });
+    const metadata = {
+      id: '26.3-Fabric 0.19.5', clientVersion: '26.3',
+      mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+      libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.5' }],
+    };
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'), JSON.stringify(metadata));
+    await assert.rejects(validateFabric263VersionDirectory(version), /缺少版本 jar/);
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.jar'), 'jar');
+    const checked = await validateFabric263VersionDirectory(version);
+    assert.equal(checked.versionId, '26.3-Fabric 0.19.5');
+    assert.equal(checked.loaderVersion, '0.19.5');
+    assert.equal(checked.clientVersion, '26.3');
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({ ...metadata, clientVersion: '26.2' }));
+    await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Minecraft 26\.3/);
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({ ...metadata, libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.4' }] }));
+    await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Fabric Loader 0\.19\.5/);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }

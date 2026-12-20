@@ -89,3 +89,21 @@
 - 第三方坐标破限 Mod 兼容（包括 Ultimate Scaler）——暂缓，不为假设 API 写适配器。
 - `terrain.cwg4` 模板逐位对照；任意 Java→节点图反解析 / Java 黑盒节点；
   Electron 安装包打包；错误 MC 版本/重复 runtime 独立双装试次。
+
+## GL2.14 三种安装/导出模式（closed）
+
+> 用户 2026-12-20 新决定：不做 Lab 自带启动器；Lab 安装件按三种模式工作。
+> 验收仅做本地版本校验/文件写入/压缩包与 node 单测；不做游戏内启动验收。
+
+- [x] 版本识别：只接受 Minecraft 26.3 + Fabric Loader 0.19.5 + 版本 jar 的版本目录；
+  拒绝错 MC/错 Loader/缺 jar/普通文件夹。判据：新增 node 单测通过。
+- [x] H1 启动：识别通过后按宽坐标 + continuity 打补丁版本 jar（先备份原 jar、可重复调用不重打），
+  释放 `farlands-g1-mod` 与当前生成器包，并写 README（含法律声明、启动/选择方法、恢复方法）。
+  判据：stub patcher 流程单测验证备份/补丁 jar/模组/生成器/README；真实 patcher 参数由代码审查。
+- [x] 独立版本：识别通过（拒绝已带 H1 标记或 farlands-g1 的版本）后就地释放
+  `generatorlab-standalone` runtime 模组与生成器包，写独立版 README；判据：单测文件树/README。
+- [x] 导出压缩包：保存对话框 + 路径合法性检查（空/根/非法字符/保留名/目录/不存在父目录拒绝，
+  临时文件+原子替换），zip 内含 README、生成器包、H1 patcher/mod、standalone runtime；
+  判据：单测用合法路径生成 zip 并读回条目；非法路径全部被拒绝。
+- [x] 判据：editor `npm test`（8 项通过，含新增用例）、`npm run build`、Electron smoke 通过；
+  文档/STATUS 记录证据并提交；不碰既有用户版本/存档。

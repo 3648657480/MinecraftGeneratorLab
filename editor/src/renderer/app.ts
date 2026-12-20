@@ -73,7 +73,11 @@ interface GlabApi {
   saveInstances(instances: Instance[]): Promise<{ canceled: boolean; filePaths?: string[] }>;
   openInstance(): Promise<{ canceled: boolean; filePath?: string; instance?: Instance }>;
   compile(instance: unknown): Promise<{ manifest: { id: string; documentHash: string; bundleHash: string; classHashes: Record<string, string> } }>;
-  installWorld(instance: unknown): Promise<{ canceled: boolean; versionDir?: string; worldDir?: string; packageDir?: string; id?: string; documentHash?: string; bundleHash?: string }>;
+  installGenerator(instance: unknown): Promise<{
+    canceled: boolean; mode?: 'h1' | 'standalone' | 'export'; versionDir?: string; packageDir?: string;
+    id?: string; documentHash?: string; bundleHash?: string; filePath?: string; readmePath?: string;
+    patchedNow?: boolean; alreadyPatched?: boolean; modJar?: string; backupJar?: string; entries?: string[];
+  }>;
   materialize(input: unknown): Promise<JavaDocument>;
   example(which: string): Promise<GraphProject | JavaDocument>;
   exportMod(project: unknown): Promise<{ canceled: boolean; filePath?: string; stdout?: string }>;
@@ -709,29 +713,32 @@ async function compileCurrent(): Promise<void> {
   }
 }
 
+async function installProject(project: unknown): Promise<void> {
+  setStatus('正在准备安装/导出…', 'busy');
+  try {
+    const result = await window.glab.installGenerator(project);
+    if (result.canceled) {
+      setStatus('已取消安装/导出');
+      return;
+    }
+    if (result.mode === 'h1') {
+      setStatus('已在 H1 版本打好补丁并安装：' + (result.versionDir ?? '') + ' · ' + (result.id ?? '')
+        + ' · ' + (result.patchedNow ? 'jar 已打补丁' : '已有 H1 补丁（未重打）'), 'ok');
+    } else if (result.mode === 'standalone') {
+      setStatus('已安装独立 Fabric 版本：' + (result.versionDir ?? '') + ' · ' + (result.id ?? ''), 'ok');
+    } else {
+      setStatus('已导出 ZIP：' + (result.filePath ?? ''), 'ok');
+    }
+  } catch (error) {
+    setStatus('安装/导出失败：' + shortError(error), 'err');
+  }
+}
+
 async function installCurrent(): Promise<void> {
   if (!current) {
     return;
   }
-  const ok = window.confirm('把生成器安装到 H1 的版本目录生成器库？\n\n'
-    + '· 请选择 versions/<版本> 目录（含版本 jar/json）\n'
-    + '· 包写入 generatorlab/packages/<id>/<bundleHash>/，不修改世界\n'
-    + '· 在 H1 world 的 noise 里用 lab:<id>@<bundleHash> 选择\n\n继续？');
-  if (!ok) {
-    return;
-  }
-  setStatus('正在编译并安装到 H1 版本库…', 'busy');
-  try {
-    const result = await window.glab.installWorld(clone(current));
-    if (result.canceled) {
-      setStatus('已取消安装');
-      return;
-    }
-    setStatus('已安装到 H1 版本库 ' + result.versionDir + ' · ' + result.id + ' · '
-      + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
-  } catch (error) {
-    setStatus('安装失败：' + shortError(error), 'err');
-  }
+  await installProject(clone(current));
 }
 
 interface NodeParamSpec {
@@ -1039,25 +1046,7 @@ async function installAuthor(): Promise<void> {
   if (!project) {
     return;
   }
-  const ok = window.confirm('把 Author 生成器安装到 H1 的版本目录生成器库？\n\n'
-    + '· 请选择 versions/<版本> 目录（含版本 jar/json）\n'
-    + '· 包写入 generatorlab/packages/<id>/<bundleHash>/，不修改世界\n'
-    + '· 在 H1 world 的 noise 里用 lab:<id>@<bundleHash> 选择\n\n继续？');
-  if (!ok) {
-    return;
-  }
-  setStatus('正在编译并安装到 H1 版本库…', 'busy');
-  try {
-    const result = await window.glab.installWorld(project);
-    if (result.canceled) {
-      setStatus('已取消安装');
-      return;
-    }
-    setStatus('已安装到 H1 版本库 ' + result.versionDir + ' · ' + result.id + ' · '
-      + (result.bundleHash ?? '').slice(0, 12) + '…', 'ok');
-  } catch (error) {
-    setStatus('安装失败：' + shortError(error), 'err');
-  }
+  await installProject(project);
 }
 
 async function exportProject(): Promise<void> {

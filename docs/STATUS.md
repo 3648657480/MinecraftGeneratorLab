@@ -268,16 +268,51 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.14 三种本地安装/导出模式（closed）
+
+用户 2026-12-20 新方案：**不做 Lab 自带启动器**，Lab 只在本机选择已有版本目录，按三种模式
+安装或导出。编辑器入口按钮改为「安装 / 导出 ZIP…」，主进程弹三选一。
+
+- **版本识别（GL2.12 修订）**：`validateFabric263VersionDirectory` 要求版本 JSON 的
+  `mainClass` 是 Fabric Loader、`libraries` 有 `net.fabricmc:fabric-loader:0.19.5`、
+  `clientVersion`/`inheritsFrom`（或 id 前缀）为 `26.3`，并有 `<id>.jar` 或 `<目录名>.jar`。
+  错 MC、错 Loader、缺 jar、普通文件夹都拒绝，不写文件。
+- **H1 启动（就地打补丁）**：选择干净的 26.3 + Fabric 0.19.5 版本；先备份版本 jar 为
+  `<jar>.before-generatorlab`，用真实 `patcher-cli`（`-Dfarlands.wide=true
+  -Dfarlands.continuity=true`）输出到临时 jar；要求补丁报告 `patched > 0`；校验 zip 头后
+  替换版本 jar，写 `GENERATORLAB-H1-INSTALL.json`（原/补丁 SHA-256、备份、生成器 hash）。
+  再把 `farlands-g1-mod` 放进 `mods/`（旧 farlands 模组改名备份）、发布
+  `generatorlab/packages/<id>/<hash>/`，写 `GENERATORLAB-H1-README.md`（法律声明、启动/选择、
+  恢复方法）。有 marker 且版本 jar SHA 匹配时不重打补丁；hash 不匹配、已有 H1 模组却无 marker、
+  已装独立 runtime 等混装情况拒绝。真补丁器端到端冒烟：用缓存 26.3 Loom jar 在伪造版本目录跑
+  `installH1Version`，`patch 19 classes`，备份/标记/README/包均生成
+  （[install-smoke-real.log](../build/generatorlab/v2/install-smoke-real.log)）；没有做游戏内启动。
+- **独立版本（Fabric）**：验证同一 Fabric 条件；拒绝已有 H1 marker/farlands-g1；不碰版本 jar。
+  复制 `generatorlab-standalone-1.1.0.jar`（fabric id `generatorlab_runtime`）到 `mods/`
+  （旧 runtime 模组备份），发布生成器包，写 `GENERATORLAB-STANDALONE-README.md`（法律声明、
+  单包自动/多包 `config/generatorlab.properties`、卸载）。
+- **导出 ZIP**：保存对话框 + `validateExportPath` 拒绝空路径、盘根、Windows 非法字符/保留名、
+  目录目标、不存在父目录；写临时 zip 后 rename。zip 含 `README.md`、生成器包、
+  `standalone/mods` runtime、`h1/mods` farlands-g1、`h1/patcher-cli-*.jar`。自写 ZIP writer
+  （UTF-8 名、deflate/store、CRC32、中央目录）已用 Python `zipfile` 独立读回 7 个条目、
+  `testzip None`（[zip-smoke-entries.log](../build/generatorlab/v2/zip-smoke-entries.log)）。
+- **测试**：`editor/test/install.test.mjs` + `publish.test.mjs` 共 8 项通过（H1 stub patcher
+  备份/补丁/模组/包/README/幂等；独立版文件树/拒绝 H1 marker；ZIP 条目/非法路径拒绝），
+  日志 [editor-test8.log](../build/generatorlab/v2/editor-test8.log)；Electron smoke 通过
+  （[editor-smoke8.log](../build/generatorlab/v2/editor-smoke8.log)）。
+- **未验证边界**：三个原生对话框没有 GUI 实点；没有用真实 26.3 官方客户端完整启动 H1/独立版；
+  patcher/模组/运行时取的是 dev `build/libs` 产物（未做发行打包）。均不阻塞本轮文件链路验收。
+
 ## GL2.13 安装路线决定（paused：Lab 内嵌微型启动器）
 
-用户 2026-12-20 决定：不做 Lab 内嵌 H1/微型启动器，不在 Lab 内置 Minecraft 下载、不实现登录
-或免登录启动。用户自行用其他启动器下载 MC 26.3、打 H1 补丁；Lab 只保留“安装到 H1 版本库”
-并执行 GL2.12 的版本校验（必须已有合法的版本 JSON/jar 与 farlands-g1 模组）。此前讨论过的
-一键下载/打补丁/创建 H1 版本方案未实现、现停在方案阶段；重启条件：用户以后明确要做一键安装。
+用户 2026-12-20 决定：不做 Lab 内嵌微型启动器；不在 Lab 内置 Minecraft 下载、不实现登录/
+免登录启动。玩家仍用其他启动器准备版本；后续用户改为允许 Lab 在本地已有版本上打补丁和安装，
+已由 GL2.14 实现（不需要 Lab 启动器或下载游戏）。重启条件：用户以后明确要做内嵌下载/启动。
 本次用户误点导致的 `C:\Project-H1\generatorlab/` 误写目录已删除（该目录未跟踪、不是有效版本）。
 
-## GL2.12 Lab 版本目录校验（closed）
+## GL2.12 Lab 版本目录校验（closed；GL2.14 已修订为 Fabric 26.3 校验）
 
+（此节记录旧 H1-mod 校验；GL2.14 已改为 26.3 + Fabric Loader 0.19.5 + jar 的校验，见上。）
 用户实测发现“安装到 H1 版本库”会往任意选中目录写包。`editor/src/publish.ts` 新增
 `validateH1VersionDirectory`，`glab:install-library` 在编译/写包前强制检查：
 目录存在；其中存在带 `id/mainClass/libraries`（非空）的版本 JSON；版本目录中有

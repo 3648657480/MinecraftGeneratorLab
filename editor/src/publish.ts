@@ -9,14 +9,19 @@ export interface PublishManifest {
   [key: string]: unknown;
 }
 
+export interface Fabric263Version {
+  versionId: string;
+  versionJson: string;
+  jar: string;
+  loaderVersion: string;
+  clientVersion: string;
+}
+
 /**
- * Validate that a selected directory is a real, H1-capable Minecraft version
- * before writing GeneratorLab packages into it. This rejects arbitrary folders
- * (including mod/run dev folders) instead of silently polluting them.
+ * Validate a Minecraft 26.3 + Fabric Loader 0.19.5 version directory before
+ * Lab patches it or writes mods/packages into it.
  */
-export async function validateH1VersionDirectory(versionDir: string): Promise<{
-  versionId: string; versionJson: string; jar: string; modJar: string;
-}> {
+export async function validateFabric263VersionDirectory(versionDir: string): Promise<Fabric263Version> {
   const dir = path.resolve(versionDir);
   const stat = await fs.stat(dir);
   if (!stat.isDirectory()) {
@@ -26,7 +31,10 @@ export async function validateH1VersionDirectory(versionDir: string): Promise<{
   const names = await fs.readdir(dir);
   const jsonNames = names.filter((name) => name.toLowerCase().endsWith('.json'))
     .sort((a, b) => (a === base + '.json' ? -1 : b === base + '.json' ? 1 : a.localeCompare(b)));
-  let version: { id?: unknown; mainClass?: unknown; libraries?: unknown } | null = null;
+  let version: {
+    id?: unknown; mainClass?: unknown; libraries?: unknown;
+    clientVersion?: unknown; inheritsFrom?: unknown;
+  } | null = null;
   let versionJson: string | null = null;
   for (const name of jsonNames) {
     try {
@@ -46,6 +54,30 @@ export async function validateH1VersionDirectory(versionDir: string): Promise<{
     throw new Error('不是 Minecraft 版本目录：缺少有效版本 JSON（id/mainClass/libraries）' + dir);
   }
   const versionId = String(version.id);
+  const mainClass = String(version.mainClass);
+  if (!mainClass.startsWith('net.fabricmc.loader.')) {
+    throw new Error('不是 Fabric 版本：mainClass=' + mainClass);
+  }
+  const libraries = version.libraries as Array<{ name?: unknown }>;
+  const loader = libraries.find((entry) => typeof entry?.name === 'string'
+    && entry.name.startsWith('net.fabricmc:fabric-loader:'));
+  if (!loader) {
+    throw new Error('不是 Fabric 版本：版本 JSON 的 libraries 中没有 net.fabricmc:fabric-loader');
+  }
+  const loaderVersion = String(loader.name).split(':').pop() ?? '';
+  if (loaderVersion !== '0.19.5') {
+    throw new Error('仅支持 Fabric Loader 0.19.5，当前为 ' + (loaderVersion || '未知'));
+  }
+  let clientVersion = typeof version.clientVersion === 'string' ? version.clientVersion : undefined;
+  if (!clientVersion && typeof version.inheritsFrom === 'string') {
+    clientVersion = version.inheritsFrom;
+  }
+  if (!clientVersion) {
+    clientVersion = versionId.match(/^\d+\.\d+(?:\.\d+)?/)?.[0];
+  }
+  if (clientVersion !== '26.3') {
+    throw new Error('仅支持 Minecraft 26.3，当前为 ' + (clientVersion ?? '未知'));
+  }
   const jarCandidates = [path.join(dir, versionId + '.jar'), path.join(dir, base + '.jar')];
   let jar: string | null = null;
   for (const candidate of jarCandidates) {
@@ -61,25 +93,29 @@ export async function validateH1VersionDirectory(versionDir: string): Promise<{
   if (!jar) {
     throw new Error('不是有效的 Minecraft 版本目录：缺少版本 jar（需要 ' + versionId + '.jar 或 ' + base + '.jar）');
   }
-  const modsDirs = [path.join(dir, 'mods'), path.join(path.dirname(dir), 'mods'),
-    path.join(path.dirname(path.dirname(dir)), 'mods')];
-  let modJar: string | null = null;
-  for (const modsDir of modsDirs) {
-    try {
-      const entries = await fs.readdir(modsDir);
-      const hit = entries.find((name) => /farlands.*\.jar$/i.test(name));
-      if (hit) {
-        modJar = path.join(modsDir, hit);
-        break;
-      }
-    } catch {
-      // try next mods location (version-isolated, versions/mods, .minecraft/mods)
-    }
+  return { versionId, versionJson, jar, loaderVersion, clientVersion };
+}
+
+/** List version-local farlands-g1 mods (used to reject mixed H1/standalone installs). */
+export async function findFarlandsMods(versionDir: string): Promise<string[]> {
+  try {
+    const entries = await fs.readdir(path.join(path.resolve(versionDir), 'mods'));
+    return entries.filter((name) => /^farlands.*\.jar$/i.test(name)).map((name) =>
+      path.join(path.resolve(versionDir), 'mods', name));
+  } catch {
+    return [];
   }
-  if (!modJar) {
-    throw new Error('不是有效的 H1 版本：在版本目录及其 mods 目录中找不到 farlands-g1 模组 jar');
+}
+
+/** List version-local standalone runtime mods. */
+export async function findRuntimeMods(versionDir: string): Promise<string[]> {
+  try {
+    const entries = await fs.readdir(path.join(path.resolve(versionDir), 'mods'));
+    return entries.filter((name) => /^generatorlab-(?:standalone|runtime).*\.jar$/i.test(name))
+      .map((name) => path.join(path.resolve(versionDir), 'mods', name));
+  } catch {
+    return [];
   }
-  return { versionId, versionJson, jar, modJar };
 }
 
 /**

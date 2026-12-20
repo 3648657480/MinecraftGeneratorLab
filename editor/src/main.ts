@@ -2,13 +2,52 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
-import { publishLibraryPackage, validateH1VersionDirectory } from './publish';
+import { validateFabric263VersionDirectory } from './publish';
+import {
+  exportGeneratorZip,
+  installH1Version,
+  installStandaloneVersion,
+  type InstallArtifacts,
+  validateExportPath,
+} from './install';
 
 const rootDir = app.isPackaged
   ? process.resourcesPath
   : path.resolve(__dirname, '..', '..');
 const bridge = new CoreBridge(rootDir);
 let mainWindow: BrowserWindow | null = null;
+
+async function resolveInstallArtifacts(): Promise<InstallArtifacts> {
+  const version = (await fs.readFile(path.join(rootDir, 'VERSION'), 'utf8')).trim();
+  const pick = async (dir: string, pattern: RegExp, preferred: string, label: string): Promise<string> => {
+    let names: string[];
+    try {
+      names = (await fs.readdir(dir)).filter((name) => pattern.test(name));
+    } catch {
+      throw new Error('缺少安装产物（' + label + '）：目录不存在 ' + dir);
+    }
+    if (names.length === 0) {
+      throw new Error('缺少安装产物（' + label + '）：' + dir + ' 中没有匹配的 jar');
+    }
+    if (names.includes(preferred)) {
+      return path.join(dir, preferred);
+    }
+    const stats = await Promise.all(names.map(async (name) => ({
+      name, mtime: (await fs.stat(path.join(dir, name))).mtimeMs,
+    })));
+    stats.sort((a, b) => b.mtime - a.mtime);
+    return path.join(dir, stats[0].name);
+  };
+  return {
+    version,
+    patcherJar: await pick(path.join(rootDir, 'patcher-cli', 'build', 'libs'),
+      /^patcher-cli-.*\.jar$/, `patcher-cli-${version}.jar`, 'H1 patcher-cli'),
+    h1ModJar: await pick(path.join(rootDir, 'mod', 'build', 'libs'),
+      /^farlands-g1-mod-.*\.jar$/, `farlands-g1-mod-${version}.jar`, 'farlands-g1 mod'),
+    runtimeJar: await pick(path.join(rootDir, 'generatorlab-standalone', 'build', 'libs'),
+      /^generatorlab-standalone-.*\.jar$/, `generatorlab-standalone-${version}.jar`, 'generatorlab runtime'),
+  };
+}
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -136,35 +175,77 @@ function registerIpc(): void {
     return { canceled: false, filePaths };
   });
 
-  ipcMain.handle('glab:install-library', async (_event, instance: Instance) => {
-    const picked = await dialog.showOpenDialog(mainWindow!, {
-      title: '选择 H1 的 Minecraft 版本目录（versions/<版本>，包含版本 jar/json）',
-      properties: ['openDirectory'],
+  ipcMain.handle('glab:install-generator', async (_event, instance: Instance) => {
+    const choice = await dialog.showMessageBox(mainWindow!, {
+      type: 'question',
+      title: '安装或导出生成器',
+      message: '选择生成器的去向',
+      detail: 'H1 启动：选择已有的 Minecraft 26.3 + Fabric 0.19.5 版本，Lab 会先备份版本 jar，再就地打 H1 补丁、装 H1 模组和生成器，并写 README。\n'
+        + '独立版本：选择未打 H1 的 Minecraft 26.3 + Fabric 0.19.5 版本，只释放独立 runtime 模组与生成器文件。\n'
+        + '导出：把生成器包、runtime、H1 模组/补丁器和 README 打成 ZIP，保存到任意合法路径。',
+      buttons: ['H1 启动（就地打补丁）', '独立版本（Fabric）', '导出 ZIP 压缩包…', '取消'],
+      defaultId: 0,
+      cancelId: 3,
+      noLink: true,
     });
-    if (picked.canceled || picked.filePaths.length === 0) {
+    if (choice.response === 3 || choice.response < 0) {
       return { canceled: true };
     }
-    const versionDir = picked.filePaths[0];
-    await validateH1VersionDirectory(versionDir);
+    const mode = choice.response === 0 ? 'h1' : choice.response === 1 ? 'standalone' : 'export';
+    let versionDir = '';
+    let destination = '';
+    if (mode === 'export') {
+      const save = await dialog.showSaveDialog(mainWindow!, {
+        title: '导出 GeneratorLab 压缩包',
+        defaultPath: (instance.id || 'generator') + '-generatorlab.zip',
+        filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
+      });
+      if (save.canceled || !save.filePath) {
+        return { canceled: true };
+      }
+      destination = await validateExportPath(save.filePath);
+    } else {
+      const picked = await dialog.showOpenDialog(mainWindow!, {
+        title: mode === 'h1'
+          ? '选择已有的 Minecraft 26.3 + Fabric Loader 0.19.5 版本目录（将就地打 H1 补丁）'
+          : '选择未打 H1 的 Minecraft 26.3 + Fabric Loader 0.19.5 版本目录（安装独立 runtime）',
+        properties: ['openDirectory'],
+      });
+      if (picked.canceled || picked.filePaths.length === 0) {
+        return { canceled: true };
+      }
+      versionDir = picked.filePaths[0];
+      await validateFabric263VersionDirectory(versionDir);
+    }
     const result = await bridge.compile(instance);
     try {
+      const artifacts = await resolveInstallArtifacts();
       const manifest = result.manifest;
-      if (!/^[a-z][a-z0-9_]{1,31}$/.test(manifest.id)) {
-        throw new Error('生成器 id 非法：' + manifest.id);
+      if (mode === 'h1') {
+        const installed = await installH1Version({
+          versionDir, outDir: result.outDir, manifest,
+          h1ModJar: artifacts.h1ModJar, patcherJar: artifacts.patcherJar,
+        });
+        return { canceled: false, mode: 'h1', versionDir: installed.versionDir, id: manifest.id,
+          documentHash: manifest.documentHash, bundleHash: manifest.bundleHash,
+          patchedNow: installed.patchedNow, alreadyPatched: installed.alreadyPatched,
+          patchedClasses: installed.patchedClasses,
+          backupJar: installed.backupJar, modJar: installed.modJar,
+          packageDir: installed.packageDir, readmePath: installed.readmePath };
       }
-      if (!/^[0-9a-f]{64}$/.test(manifest.bundleHash)) {
-        throw new Error('bundleHash 非法：' + manifest.bundleHash);
+      if (mode === 'standalone') {
+        const installed = await installStandaloneVersion({
+          versionDir, outDir: result.outDir, manifest, runtimeJar: artifacts.runtimeJar,
+        });
+        return { canceled: false, mode: 'standalone', versionDir: installed.versionDir, id: manifest.id,
+          documentHash: manifest.documentHash, bundleHash: manifest.bundleHash,
+          modJar: installed.modJar, packageDir: installed.packageDir, readmePath: installed.readmePath };
       }
-      const published = await publishLibraryPackage(versionDir, result.outDir, manifest);
-      return {
-        canceled: false,
-        versionDir,
-        worldDir: versionDir,
-        packageDir: published.packageDir,
-        id: manifest.id,
-        documentHash: manifest.documentHash,
-        bundleHash: manifest.bundleHash,
-      };
+      const exported = await exportGeneratorZip({
+        outDir: result.outDir, manifest, destination, artifacts,
+      });
+      return { canceled: false, mode: 'export', filePath: exported.filePath, id: manifest.id,
+        documentHash: manifest.documentHash, bundleHash: manifest.bundleHash, entries: exported.entries };
     } finally {
       await fs.rm(path.dirname(result.outDir), { recursive: true, force: true });
     }
