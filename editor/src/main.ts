@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
-import { publishLibraryPackage } from './publish';
+import { publishLibraryPackage, validateH1VersionDirectory } from './publish';
 
 const rootDir = app.isPackaged
   ? process.resourcesPath
@@ -145,6 +145,7 @@ function registerIpc(): void {
       return { canceled: true };
     }
     const versionDir = picked.filePaths[0];
+    await validateH1VersionDirectory(versionDir);
     const result = await bridge.compile(instance);
     try {
       const manifest = result.manifest;

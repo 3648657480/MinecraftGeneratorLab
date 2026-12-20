@@ -10,6 +10,79 @@ export interface PublishManifest {
 }
 
 /**
+ * Validate that a selected directory is a real, H1-capable Minecraft version
+ * before writing GeneratorLab packages into it. This rejects arbitrary folders
+ * (including mod/run dev folders) instead of silently polluting them.
+ */
+export async function validateH1VersionDirectory(versionDir: string): Promise<{
+  versionId: string; versionJson: string; jar: string; modJar: string;
+}> {
+  const dir = path.resolve(versionDir);
+  const stat = await fs.stat(dir);
+  if (!stat.isDirectory()) {
+    throw new Error('选择的路径不是目录：' + dir);
+  }
+  const base = path.basename(dir);
+  const names = await fs.readdir(dir);
+  const jsonNames = names.filter((name) => name.toLowerCase().endsWith('.json'))
+    .sort((a, b) => (a === base + '.json' ? -1 : b === base + '.json' ? 1 : a.localeCompare(b)));
+  let version: { id?: unknown; mainClass?: unknown; libraries?: unknown } | null = null;
+  let versionJson: string | null = null;
+  for (const name of jsonNames) {
+    try {
+      const parsed = JSON.parse(await fs.readFile(path.join(dir, name), 'utf8'));
+      if (parsed && typeof parsed === 'object' && typeof parsed.id === 'string'
+        && typeof parsed.mainClass === 'string' && Array.isArray(parsed.libraries)
+        && parsed.libraries.length > 0) {
+        version = parsed;
+        versionJson = path.join(dir, name);
+        break;
+      }
+    } catch {
+      // not a version JSON; keep looking
+    }
+  }
+  if (!version || !versionJson) {
+    throw new Error('不是 Minecraft 版本目录：缺少有效版本 JSON（id/mainClass/libraries）' + dir);
+  }
+  const versionId = String(version.id);
+  const jarCandidates = [path.join(dir, versionId + '.jar'), path.join(dir, base + '.jar')];
+  let jar: string | null = null;
+  for (const candidate of jarCandidates) {
+    try {
+      if ((await fs.stat(candidate)).isFile()) {
+        jar = candidate;
+        break;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  if (!jar) {
+    throw new Error('不是有效的 Minecraft 版本目录：缺少版本 jar（需要 ' + versionId + '.jar 或 ' + base + '.jar）');
+  }
+  const modsDirs = [path.join(dir, 'mods'), path.join(path.dirname(dir), 'mods'),
+    path.join(path.dirname(path.dirname(dir)), 'mods')];
+  let modJar: string | null = null;
+  for (const modsDir of modsDirs) {
+    try {
+      const entries = await fs.readdir(modsDir);
+      const hit = entries.find((name) => /farlands.*\.jar$/i.test(name));
+      if (hit) {
+        modJar = path.join(modsDir, hit);
+        break;
+      }
+    } catch {
+      // try next mods location (version-isolated, versions/mods, .minecraft/mods)
+    }
+  }
+  if (!modJar) {
+    throw new Error('不是有效的 H1 版本：在版本目录及其 mods 目录中找不到 farlands-g1 模组 jar');
+  }
+  return { versionId, versionJson, jar, modJar };
+}
+
+/**
  * Publish a compiled bundle into the immutable H1 version library. Copies to a
  * unique staging directory, verifies its manifest, moves any previous same-hash
  * directory to a backup, then renames staging into place. A verified identical

@@ -268,6 +268,18 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.12 Lab 版本目录校验（closed）
+
+用户实测发现“安装到 H1 版本库”会往任意选中目录写包。`editor/src/publish.ts` 新增
+`validateH1VersionDirectory`，`glab:install-library` 在编译/写包前强制检查：
+目录存在；其中存在带 `id/mainClass/libraries`（非空）的版本 JSON；版本目录中有
+`<id>.jar` 或 `<目录名>.jar`；在版本目录的 `mods/`、上一级 `versions/mods/` 或
+游戏根 `mods/` 中存在 `farlands*.jar`（H1 模组证据）。不满足即抛错并不写文件，任意文件夹
+（包括之前建议过的 `mod/run`）会被拒绝；那个建议是错的。新增 editor 单测覆盖“非版本目录拒绝、
+无 H1 mod 拒绝、有版本 JSON+jar+H1 mod 接受”，`npm test` **5 项通过**，Electron smoke 通过
+（[editor-test7.log](../build/generatorlab/v2/editor-test7.log)、
+[editor-smoke7.log](../build/generatorlab/v2/editor-smoke7.log)）。
+
 ## GL2.11 3D exact ridged（binary64 V1 接入 graph，closed）
 
 - `ExactGradientNoise` 新增 opt-in `ridgedBinary64V1(...)`：与 fbm V1 相同，octave 坐标缩放/
