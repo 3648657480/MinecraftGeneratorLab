@@ -94,6 +94,33 @@ async function readGeneratorName(outDir: string, fallbackId: string): Promise<st
   }
 }
 
+interface InstalledGeneratorInfo {
+  id: string;
+  bundleHash: string;
+  name: string;
+}
+
+async function listInstalledGenerators(versionDir: string): Promise<InstalledGeneratorInfo[]> {
+  const root = path.join(versionDir, 'generatorlab', 'packages');
+  const found: InstalledGeneratorInfo[] = [];
+  try {
+    for (const id of await fs.readdir(root)) {
+      for (const hash of await fs.readdir(path.join(root, id))) {
+        try {
+          const manifest = JSON.parse(await fs.readFile(path.join(root, id, hash, 'manifest.json'), 'utf8'));
+          const doc = await readGeneratorName(path.join(root, id, hash), manifest.id ?? id);
+          found.push({ id: String(manifest.id ?? id), bundleHash: String(manifest.bundleHash ?? hash), name: doc });
+        } catch {
+          // ignore partial/non-package entries
+        }
+      }
+    }
+  } catch {
+    // no package directory yet
+  }
+  return found.sort((a, b) => (a.id + '@' + a.bundleHash).localeCompare(b.id + '@' + b.bundleHash));
+}
+
 function randomToken(): string {
   return process.pid + '-' + Date.now() + '-' + randomBytes(4).toString('hex');
 }
@@ -207,7 +234,7 @@ export async function installModFile(versionDir: string, sourceJar: string, patt
 
 function buildH1Readme(input: {
   version: Fabric263Version; manifest: PublishManifest; displayName: string;
-  backupName: string; modName: string; packageDir: string; readmePath: string;
+  backupName: string; modName: string; installed: InstalledGeneratorInfo[];
 }): string {
   const { version, manifest, displayName } = input;
   return [
@@ -224,9 +251,12 @@ function buildH1Readme(input: {
     `- H1 模组：\`mods/${input.modName}\`。`,
     `- 生成器包：\`generatorlab/packages/${manifest.id}/${manifest.bundleHash}/\`。`,
     '',
+    '## 这个版本里已安装的生成器（可放多个）',
+    ...input.installed.map((item) => `- \`lab:${item.id}@${item.bundleHash}\` — ${item.name}`),
+    '',
     '## 使用方法',
     '1. 关闭游戏，在启动器中选择这个版本（Minecraft 26.3 + Fabric Loader 0.19.5）。不要同时装 Fabric API；也不要再装第二个生成器运行时。',
-    `2. 创建新世界，在 FarLands 标签页的 noise 选择 \`lab:${manifest.id}@${manifest.bundleHash}\`。`,
+    `2. 创建新世界，在 FarLands 标签页的 noise 选择上面的任意一个 \`lab:...\`（本次安装的是 \`lab:${manifest.id}@${manifest.bundleHash}\`）；一个世界只能选一个。`,
     '3. 也可在世界的 `farlands.properties` 里写：',
     '',
     '   ```properties',
@@ -336,6 +366,7 @@ export async function installH1Version(options: {
   const modJar = await installModFile(versionDir, options.h1ModJar, /^farlands-g1-mod.*\.jar$/i);
   const published = await publishLibraryPackage(versionDir, options.outDir, options.manifest);
   const displayName = await readGeneratorName(options.outDir, options.manifest.id);
+  const installed = await listInstalledGenerators(versionDir);
   const readmePath = path.join(versionDir, H1_README);
   const readme = buildH1Readme({
     version,
@@ -343,8 +374,7 @@ export async function installH1Version(options: {
     displayName,
     backupName: path.basename(backupJar),
     modName: path.basename(modJar),
-    packageDir: published.packageDir,
-    readmePath,
+    installed,
   });
   await fs.writeFile(readmePath, readme, 'utf8');
   await writeJsonAtomic(markerPath, {
@@ -362,7 +392,7 @@ export async function installH1Version(options: {
 
 function buildStandaloneReadme(input: {
   version: Fabric263Version; manifest: PublishManifest; displayName: string;
-  modName: string; packageDir: string;
+  modName: string; installed: InstalledGeneratorInfo[];
 }): string {
   const { version, manifest, displayName } = input;
   return [
@@ -378,10 +408,13 @@ function buildStandaloneReadme(input: {
     `- 通用 runtime 模组：\`mods/${input.modName}\`（只替代主世界 finalDensity，不改其它世界生成阶段）。`,
     `- 生成器包：\`generatorlab/packages/${manifest.id}/${manifest.bundleHash}/\`。`,
     '',
+    '## 这个版本里已安装的生成器（可放多个）',
+    ...input.installed.map((item) => `- \`lab:${item.id}@${item.bundleHash}\` — ${item.name}`),
+    '',
     '## 使用方法',
     '1. 关闭游戏，在启动器中选择这个版本（Minecraft 26.3 + Fabric Loader 0.19.5）；不要同时装 farlands-g1（H1）模组。',
     '2. 只安装了一个生成器包时，新建世界的生成器会自动选它并写入世界 marker；世界创建后不要直接换包。',
-    '3. 如果版本库里有多个包，先在版本的 `config/generatorlab.properties` 写 `generator=' + manifest.id + '`，再创建新世界。',
+    '3. 如果版本库里有多个包，先在版本的 `config/generatorlab.properties` 写 `generator=<id>`（本次安装是 `generator=' + manifest.id + '`），再创建新世界。',
     '4. 现有世界若已绑定其他生成器，不会被自动替换。',
     '',
     '## 恢复 / 卸载',
@@ -403,16 +436,20 @@ export async function installStandaloneVersion(options: {
   if (await exists(path.join(versionDir, H1_MARKER)) || (await findFarlandsMods(versionDir)).length > 0) {
     throw new Error('该版本已打 H1 补丁或已有 farlands-g1 模组；独立版本请选择未打补丁的 Minecraft 26.3 + Fabric 0.19.5 版本');
   }
-  const modJar = await installModFile(versionDir, options.runtimeJar, /^generatorlab-(?:standalone|runtime).*\.jar$/i);
+  await fs.mkdir(path.join(versionDir, 'generatorlab', 'packages'), { recursive: true });
+  const existingRuntime = (await findRuntimeMods(versionDir)).sort()[0];
+  const modJar = existingRuntime
+    ?? await installModFile(versionDir, options.runtimeJar, /^generatorlab-(?:standalone|runtime).*\.jar$/i);
   const published = await publishLibraryPackage(versionDir, options.outDir, options.manifest);
   const displayName = await readGeneratorName(options.outDir, options.manifest.id);
+  const installed = await listInstalledGenerators(versionDir);
   const readmePath = path.join(versionDir, STANDALONE_README);
   await fs.writeFile(readmePath, buildStandaloneReadme({
     version,
     manifest: options.manifest,
     displayName,
     modName: path.basename(modJar),
-    packageDir: published.packageDir,
+    installed,
   }), 'utf8');
   return { mode: 'standalone', versionDir, modJar, packageDir: published.packageDir, readmePath };
 }

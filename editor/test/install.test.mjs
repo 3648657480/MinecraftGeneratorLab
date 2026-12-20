@@ -27,10 +27,10 @@ async function makeVersion(root, name = '26.3-Fabric 0.19.5') {
   return dir;
 }
 
-async function makeBundle(root, id = 'demo') {
+async function makeBundle(root, id = 'demo', bundleHash = HASH, documentHash = DOC) {
   const out = path.join(root, 'bundle-' + id);
   await fs.mkdir(path.join(out, 'classes'), { recursive: true });
-  const manifest = { id, documentHash: DOC, bundleHash: HASH, classHashes: {} };
+  const manifest = { id, documentHash, bundleHash, classHashes: {} };
   await fs.writeFile(path.join(out, 'manifest.json'), JSON.stringify(manifest));
   await fs.writeFile(path.join(out, 'generator.json'), JSON.stringify({ id, name: 'Demo Generator', schema: 'generatorlab.document/1' }));
   await fs.writeFile(path.join(out, 'classes', 'Demo.class'), Buffer.from([0xca, 0xfe, 0xba, 0xbe]));
@@ -81,6 +81,18 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     assert.equal(second.alreadyPatched, true);
     assert.equal(second.patchedClasses, 3);
     assert.equal(calls, 1);
+    const other = await makeBundle(temp, 'h1second', 'c'.repeat(64), 'd'.repeat(64));
+    const third = await installH1Version({
+      versionDir, outDir: other.out, manifest: other.manifest, h1ModJar, patcherJar,
+      runPatcher: async () => { throw new Error('a second generator must not re-patch H1'); },
+    });
+    assert.equal(third.patchedNow, false);
+    assert.equal(third.alreadyPatched, true);
+    assert.ok(await fs.readFile(path.join(first.packageDir, 'manifest.json'), 'utf8'));
+    assert.ok(await fs.readFile(path.join(third.packageDir, 'manifest.json'), 'utf8'));
+    const multiReadme = await fs.readFile(third.readmePath, 'utf8');
+    assert.match(multiReadme, /lab:h1demo@/);
+    assert.match(multiReadme, /lab:h1second@/);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
@@ -101,6 +113,19 @@ test('standalone install writes the runtime mod, package and README; rejects an 
     assert.match(readme, /法律声明/);
     assert.match(readme, /generator=stdemo/);
     assert.ok(!(await fs.readdir(versionDir)).includes('.before-generatorlab'));
+    // A second generator in the same version reuses the existing runtime without copying/backing it up.
+    await fs.writeFile(result.modJar, 'existing-runtime-sentinel');
+    const other = await makeBundle(temp, 'stdemo2', 'c'.repeat(64), 'd'.repeat(64));
+    const runtimeJar2 = path.join(temp, 'generatorlab-standalone-test2.jar');
+    await fs.writeFile(runtimeJar2, 'new-runtime-must-not-copy');
+    const second = await installStandaloneVersion({ versionDir, outDir: other.out, manifest: other.manifest, runtimeJar: runtimeJar2 });
+    assert.equal(second.modJar, result.modJar);
+    assert.equal(await fs.readFile(second.modJar, 'utf8'), 'existing-runtime-sentinel');
+    assert.ok(await fs.readFile(path.join(result.packageDir, 'manifest.json'), 'utf8'));
+    assert.ok(await fs.readFile(path.join(second.packageDir, 'manifest.json'), 'utf8'));
+    const multiReadme = await fs.readFile(second.readmePath, 'utf8');
+    assert.match(multiReadme, /lab:stdemo@/);
+    assert.match(multiReadme, /lab:stdemo2@/);
     await fs.writeFile(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), '{}');
     await assert.rejects(installStandaloneVersion({ versionDir, outDir: out, manifest, runtimeJar }), /已打 H1 补丁/);
   } finally {

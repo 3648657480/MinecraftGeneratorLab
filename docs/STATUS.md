@@ -268,6 +268,21 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.15 多生成器与独立 runtime 复用（closed）
+
+- **一个 H1 版本多个噪声**：安装第二个/后续生成器只发布新的
+  `generatorlab/packages/<id>/<hash>/`；已有 `GENERATORLAB-H1-INSTALL.json` 且补丁 jar SHA 匹配时
+  不调用 patcher、不重复备份。多个包各自有 `lab:<id>@<hash>`，一个世界仍只能选一个。
+  `GENERATORLAB-H1-README.md` 现在列出该版本里所有已安装生成器（扫描 packages），不再只写最后
+  安装的那个；本次安装的会单独列为示例。新增测试验证安装第二个包后 patcher 调用次数仍为 1，
+  两个包目录都保留，README 同时包含两个 `lab:` 值。
+- **独立版本安装顺序/已有 runtime 复用**：先建立 `generatorlab/packages/`，已有
+  `generatorlab-(standalone|runtime)-*.jar` 时直接复用该 mod（不再复制/备份/覆盖；即使现有文件
+  与发布件不同也不动，由用户保证 runtime 与包兼容），没有 runtime 才释放本次 runtime；随后才
+  发布生成器包。测试把已装 runtime 写成 sentinel 后安装第二个生成器，确认 runtime 内容/路径
+  未变、两个包都在、README 列表含两者。
+- 证据：`editor-test9.log`（8 项通过）、`editor-smoke9.log`（通过）。
+
 ## GL2.14 三种本地安装/导出模式（closed）
 
 用户 2026-12-20 新方案：**不做 Lab 自带启动器**，Lab 只在本机选择已有版本目录，按三种模式

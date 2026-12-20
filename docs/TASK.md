@@ -107,3 +107,6 @@
   判据：单测用合法路径生成 zip 并读回条目；非法路径全部被拒绝。
 - [x] 判据：editor `npm test`（8 项通过，含新增用例）、`npm run build`、Electron smoke 通过；
   文档/STATUS 记录证据并提交；不碰既有用户版本/存档。
+- [x] 细节：同一 H1 版本可安装多个生成器包；后续生成器复用已打补丁 marker（不二次打补丁），
+  README 列出所有已安装 `lab:` 包；独立版本先建生成器目录，已有 runtime 直接复用、无需释放，
+  再发布生成器包。判据：扩展 install 测试通过（editor-test9）。
