@@ -201,6 +201,16 @@ capability=h1-exact`、`exact-terrain-v1 enabled=true`（H1）。代价：单区
 结论更新：原版 runtime 的 exact 包普通坐标域**已通过**（轻量 1 八度包）；4 八度 `exact_hills`
 的 vanilla 失败单独保留为性能限制，不覆盖此结果。更早的 1e307 密度帧无关证据仍是 `exact_hills`。
 
+**内建模式回归（v2 FarConfig 改动的回归抽样）**：固定种子 1729、新世界、结构关闭、单后台线程，
+`testgen=3,-2` 后 RCON save/flush/stop；与 v1 同方法落盘 TSV 逐字节比较：
+- `mc263`（默认）：SHA `1c50e0741ce7c146d494709a692e77026ee8816433959bad19073316231f64dd`，一致 0 差异（
+  [h1-builtin-mc263.log](../build/generatorlab/v2/h1-builtin-mc263.log)）；
+- `post118`：同 SHA `1c50e074…`，一致；
+- `pre118`：SHA `8e4d1ed77bda78c2f40def4b2f6e4e1fff93e4d5a74a9a7a87606aac59571fa4`，一致；
+- `cwg`：SHA `b3aa3fdce466a614d0041a3784fbc1598b77bfc6e1a3ad8c4a98a7d8d806dfe3`，一致。
+日志均在 `build/generatorlab/v2/h1-builtin-<mode>.log`，新 TSV 在对应 `h1-builtin-<mode>-states/`。
+`mc263_debug` 需官方 Far Lands 旗标，未重跑；其余四个内建模式回归通过。
+
 GL2.07 负向补测（均 `POLICY VIOLATION`，未进入 Done/未运行世界）：
 - `-Dfarlands.noise=generatorlab` 新世界：`noise=generatorlab is retired; use noise=lab:<id>@<bundleHash>`（
   [h1-old-noise-rejected.log](../build/generatorlab/v2/h1-old-noise-rejected.log)）。

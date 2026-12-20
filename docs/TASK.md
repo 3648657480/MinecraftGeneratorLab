@@ -19,11 +19,11 @@
 
 ## GL2.02 H1 噪声 provider 统一（不重写内建噪声）
 
-- [ ] `pre118/post118/mc263/mc263_debug/cwg` 与 lab 生成器统一到 provider 选择层；
+- [x] `pre118/post118/mc263/mc263_debug/cwg` 与 lab 生成器统一到 provider 选择层；
   `noise=lab:<id>@<bundleHash>`；删除/拒绝 v1 的 `noise=generatorlab` 特殊旁路。
-- [ ] `exact_terrain=true` 对 lab provider 放行；GeneratorLab 密度使用绝对 X/Z BigInteger；
+- [x] `exact_terrain=true` 对 lab provider 放行；GeneratorLab 密度使用绝对 X/Z BigInteger；
   移动 Y 窗口时使用绝对 Y（不再把局部 Y 当绝对坐标）。
-- [ ] portable/exact 能力声明进入文档/清单/日志；内建模式回归。
+- [x] portable/exact 能力声明进入文档/清单/日志；内建模式回归。
 - 判据：`noise=lab:<id>@<hash>` 可加载版本库包；exact_terrain 开启并核对日志；
   Y 窗口测试见 `GL2.07`；旧模式基线 0 差异。
 
@@ -31,10 +31,10 @@
 
 - [ ] H1 定位 `<版本目录>/generatorlab/packages/<id>/<bundleHash>/`，不跟 gameDir 隔离开关；
   `-Dfarlands.generatorlab.home` / `-Dgeneratorlab.home` 覆盖；专服回退。
-- [ ] 包校验/不可变；世界首次绑定复制到 `<world>/generatorlab/<id>/` 并写
+- [x] 包校验/不可变；世界首次绑定复制到 `<world>/generatorlab/<id>/` 并写
   `bound.json`（id/documentHash/bundleHash）；旧世界只认快照/hash；库更新不影响旧世界；
   快照丢失可从库恢复，否则 POLICY VIOLATION。
-- [ ] 多 hash 并存；新世界选择规则；缺包/篡改/错 hash 拒绝。
+- [x] 多 hash 并存；新世界选择规则；缺包/篡改/错 hash 拒绝。
 - 判据：两个 hash 同名包，旧世界仍出旧结果、新世界可用新 hash；删除/改包被拒；证据在 v2。
 
 ## GL2.04 模板/节点图 precision 并行
