@@ -33,12 +33,12 @@ export async function validateFabric263VersionDirectory(versionDir: string): Pro
     .sort((a, b) => (a === base + '.json' ? -1 : b === base + '.json' ? 1 : a.localeCompare(b)));
   let version: {
     id?: unknown; mainClass?: unknown; libraries?: unknown;
-    clientVersion?: unknown; inheritsFrom?: unknown;
+    clientVersion?: unknown; inheritsFrom?: unknown; patches?: unknown;
   } | null = null;
   let versionJson: string | null = null;
   for (const name of jsonNames) {
     try {
-      const parsed = JSON.parse(await fs.readFile(path.join(dir, name), 'utf8'));
+      const parsed = JSON.parse((await fs.readFile(path.join(dir, name), 'utf8')).replace(/^\uFEFF/, ''));
       if (parsed && typeof parsed === 'object' && typeof parsed.id === 'string'
         && typeof parsed.mainClass === 'string' && Array.isArray(parsed.libraries)
         && parsed.libraries.length > 0) {
@@ -59,12 +59,18 @@ export async function validateFabric263VersionDirectory(versionDir: string): Pro
     throw new Error('不是 Fabric 版本：mainClass=' + mainClass);
   }
   const libraries = version.libraries as Array<{ name?: unknown }>;
+  const patches = Array.isArray(version.patches)
+    ? (version.patches as Array<{ id?: unknown; version?: unknown }>) : [];
+  const gamePatch = patches.find((entry) => entry?.id === 'game' && typeof entry.version === 'string');
+  const fabricPatch = patches.find((entry) => entry?.id === 'fabric' && typeof entry.version === 'string');
   const loader = libraries.find((entry) => typeof entry?.name === 'string'
     && entry.name.startsWith('net.fabricmc:fabric-loader:'));
-  if (!loader) {
+  if (!loader && !fabricPatch) {
     throw new Error('不是 Fabric 版本：版本 JSON 的 libraries 中没有 net.fabricmc:fabric-loader');
   }
-  const loaderVersion = String(loader.name).split(':').pop() ?? '';
+  const loaderVersion = loader
+    ? (String(loader.name).split(':').pop() ?? '')
+    : String(fabricPatch?.version ?? '');
   if (loaderVersion !== '0.19.5') {
     throw new Error('仅支持 Fabric Loader 0.19.5，当前为 ' + (loaderVersion || '未知'));
   }
@@ -79,8 +85,11 @@ export async function validateFabric263VersionDirectory(versionDir: string): Pro
       clientVersion = String(minecraftLibrary.name).split(':')[2];
     }
   }
+  if (!clientVersion && gamePatch) {
+    clientVersion = String(gamePatch.version);
+  }
   if (clientVersion !== '26.3') {
-    throw new Error('仅支持 Minecraft 26.3（需版本 JSON 的 clientVersion、inheritsFrom 或 libraries 内容为 26.3，'
+    throw new Error('仅支持 Minecraft 26.3（需版本 JSON 的 clientVersion、inheritsFrom、libraries 或 HMCL patches(game) 内容为 26.3，'
       + '不会用版本目录/文件名推断），当前为 ' + (clientVersion ?? '未知'));
   }
   const jarCandidates = [path.join(dir, versionId + '.jar'), path.join(dir, base + '.jar')];

@@ -64,6 +64,19 @@ test('version validation accepts only Minecraft 26.3 + Fabric Loader 0.19.5 with
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries, inheritsFrom: '26.3' }));
     assert.equal((await validateFabric263VersionDirectory(version)).clientVersion, '26.3');
+    // HMCL merged profiles keep the base game version in patches[] (not clientVersion/inheritsFrom).
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({
+        id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries,
+        patches: [{ id: 'game', version: '26.3' }, { id: 'fabric', version: '0.19.5' }],
+      }));
+    assert.equal((await validateFabric263VersionDirectory(version)).clientVersion, '26.3');
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({
+        id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries,
+        patches: [{ id: 'game', version: '26.2' }, { id: 'fabric', version: '0.19.5' }],
+      }));
+    await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Minecraft 26\.3/);
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ ...metadata, libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.4' }] }));
     await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Fabric Loader 0\.19\.5/);

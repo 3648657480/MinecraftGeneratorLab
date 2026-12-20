@@ -268,6 +268,20 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.18 HMCL 合并版本 JSON（patches[]）识别（closed）
+
+用户实测版本 `D:\Minecraft\.minecraft\versions\Project-H1-1` 仍被拒：其
+`Project-H1-1.json` 由 HMCL 生成，顶层没有 `clientVersion`、`inheritsFrom` 或
+`com.mojang:minecraft:*` library；MC 26.3 与 Fabric 0.19.5 写在
+`patches: [{id:"game",version:"26.3"},{id:"fabric",version:"0.19.5"},...]`。
+`validateFabric263VersionDirectory` 现在从版本 JSON 的 `patches` 读取 game/fabric 版本作为
+fallback（仍只信 JSON 内容，不看目录/id），并去掉 JSON 文本 BOM 后解析；Fabric Loader 也
+可从 `patches[fabric]` 解析。新增 HMCL patch 风格正/负向测试。对用户实际目录只读验证通过：
+`versionId=Project-H1-1, clientVersion=26.3, loaderVersion=0.19.5`,
+`jar=Project-H1-1.jar`。`npm test` 8 项通过
+（[editor-test12.log](../build/generatorlab/v2/editor-test12.log)）。该版本内还有
+`fabric-api-0.170.0+26.3.jar`；H1 说明要求不要装 Fabric API，如启动异常先移除它。
+
 ## GL2.17 版本识别不再从目录/id 推断 MC 版本（closed）
 
 用户指出版本识别不应只看名字。`validateFabric263VersionDirectory` 删除了 `versionId` 前缀
