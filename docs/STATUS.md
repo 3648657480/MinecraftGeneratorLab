@@ -268,7 +268,19 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL2.15 多生成器与独立 runtime 复用（closed）
+## GL2.16 独立版本已有 runtime 兼容性检测（closed）
+
+修正 GL2.15 的“已有 runtime 直接复用”缺少校验的缺陷：独立版本安装若发现一个现存
+`generatorlab-(standalone|runtime)-*.jar`，必须与当前 Lab 附带的 runtime **SHA-256 完全一致**
+才复用；不一致就抛错并拒绝写入生成器包（不复制/不覆盖/不备份现有 runtime）。错误信息给出
+两边哈希前缀、现有文件名和应替换的 Lab runtime 文件名。发现多个 runtime 模组也直接拒绝
+（避免 Loader 加载哪个不确定）。没有 runtime 时才创建目录、释放 Lab runtime，随后发布包。
+新增测试：同内容 runtime 可复用并安装第二个包；把现存 runtime 改成不兼容 sentinel 后拒绝且
+目标包目录不存在；放两个 runtime 后拒绝。`npm test` 8 项通过（
+[editor-test10.log](../build/generatorlab/v2/editor-test10.log)）、Electron smoke 通过
+（[editor-smoke10.log](../build/generatorlab/v2/editor-smoke10.log)）。
+
+## GL2.15 多生成器与独立 runtime 复用（closed；runtime 复用条件由 GL2.16 收紧）
 
 - **一个 H1 版本多个噪声**：安装第二个/后续生成器只发布新的
   `generatorlab/packages/<id>/<hash>/`；已有 `GENERATORLAB-H1-INSTALL.json` 且补丁 jar SHA 匹配时
@@ -277,10 +289,10 @@ v2 保持 in progress，不把上述边界写成已通过。
   安装的那个；本次安装的会单独列为示例。新增测试验证安装第二个包后 patcher 调用次数仍为 1，
   两个包目录都保留，README 同时包含两个 `lab:` 值。
 - **独立版本安装顺序/已有 runtime 复用**：先建立 `generatorlab/packages/`，已有
-  `generatorlab-(standalone|runtime)-*.jar` 时直接复用该 mod（不再复制/备份/覆盖；即使现有文件
-  与发布件不同也不动，由用户保证 runtime 与包兼容），没有 runtime 才释放本次 runtime；随后才
-  发布生成器包。测试把已装 runtime 写成 sentinel 后安装第二个生成器，确认 runtime 内容/路径
-  未变、两个包都在、README 列表含两者。
+  `generatorlab-(standalone|runtime)-*.jar` 时复用该 mod（不复制/备份/覆盖）；没有 runtime 才
+  释放本次 runtime；随后才发布生成器包。测试确认 runtime 内容/路径未变、两个包都在、README
+  列表含两者。**注意**：GL2.15 初版没有兼容性检查；GL2.16 已补：现存 runtime 必须与当前 Lab
+  附带 runtime 的 SHA-256 相同，否则拒绝写包；多个 runtime 也拒绝。
 - 证据：`editor-test9.log`（8 项通过）、`editor-smoke9.log`（通过）。
 
 ## GL2.14 三种本地安装/导出模式（closed）

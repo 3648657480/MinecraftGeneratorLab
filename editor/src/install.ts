@@ -436,10 +436,27 @@ export async function installStandaloneVersion(options: {
   if (await exists(path.join(versionDir, H1_MARKER)) || (await findFarlandsMods(versionDir)).length > 0) {
     throw new Error('该版本已打 H1 补丁或已有 farlands-g1 模组；独立版本请选择未打补丁的 Minecraft 26.3 + Fabric 0.19.5 版本');
   }
-  await fs.mkdir(path.join(versionDir, 'generatorlab', 'packages'), { recursive: true });
-  const existingRuntime = (await findRuntimeMods(versionDir)).sort()[0];
-  const modJar = existingRuntime
-    ?? await installModFile(versionDir, options.runtimeJar, /^generatorlab-(?:standalone|runtime).*\.jar$/i);
+  const existingRuntimes = (await findRuntimeMods(versionDir)).sort();
+  if (existingRuntimes.length > 1) {
+    throw new Error('该版本存在多个 GeneratorLab runtime 模组，无法确认加载哪一个：'
+      + existingRuntimes.map((file) => path.basename(file)).join(', ') + '。请只保留一个后重试。');
+  }
+  let modJar: string;
+  if (existingRuntimes.length === 1) {
+    const existing = existingRuntimes[0];
+    const existingHash = await sha256File(existing);
+    const expectedHash = await sha256File(options.runtimeJar);
+    if (existingHash !== expectedHash) {
+      throw new Error('已有 GeneratorLab runtime 与当前 Lab 附带的 runtime 不兼容（SHA-256 '
+        + existingHash.slice(0, 12) + '… ≠ ' + expectedHash.slice(0, 12) + '…）：'
+        + path.basename(existing) + '。已拒绝写入生成器包；请用 Lab 附带的 '
+        + path.basename(options.runtimeJar) + ' 替换该 runtime（关闭游戏后删除旧 runtime jar 再重试）。');
+    }
+    modJar = existing;
+  } else {
+    await fs.mkdir(path.join(versionDir, 'generatorlab', 'packages'), { recursive: true });
+    modJar = await installModFile(versionDir, options.runtimeJar, /^generatorlab-(?:standalone|runtime).*\.jar$/i);
+  }
   const published = await publishLibraryPackage(versionDir, options.outDir, options.manifest);
   const displayName = await readGeneratorName(options.outDir, options.manifest.id);
   const installed = await listInstalledGenerators(versionDir);

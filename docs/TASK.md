@@ -110,3 +110,6 @@
 - [x] 细节：同一 H1 版本可安装多个生成器包；后续生成器复用已打补丁 marker（不二次打补丁），
   README 列出所有已安装 `lab:` 包；独立版本先建生成器目录，已有 runtime 直接复用、无需释放，
   再发布生成器包。判据：扩展 install 测试通过（editor-test9）。
+- [x] 细节修正（GL2.16）：已有 runtime 必须先通过 SHA-256 与当前 Lab runtime 一致性检测才复用，
+  不一致/多个 runtime 拒绝写生成器包；测试覆盖不兼容 sentinel、多 runtime 与同内容复用
+  （editor-test10）。

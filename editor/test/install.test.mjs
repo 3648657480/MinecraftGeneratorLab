@@ -113,19 +113,29 @@ test('standalone install writes the runtime mod, package and README; rejects an 
     assert.match(readme, /法律声明/);
     assert.match(readme, /generator=stdemo/);
     assert.ok(!(await fs.readdir(versionDir)).includes('.before-generatorlab'));
-    // A second generator in the same version reuses the existing runtime without copying/backing it up.
-    await fs.writeFile(result.modJar, 'existing-runtime-sentinel');
+    // A second generator in the same version reuses an identical existing runtime.
     const other = await makeBundle(temp, 'stdemo2', 'c'.repeat(64), 'd'.repeat(64));
     const runtimeJar2 = path.join(temp, 'generatorlab-standalone-test2.jar');
-    await fs.writeFile(runtimeJar2, 'new-runtime-must-not-copy');
+    await fs.writeFile(runtimeJar2, 'runtime-bytes');
     const second = await installStandaloneVersion({ versionDir, outDir: other.out, manifest: other.manifest, runtimeJar: runtimeJar2 });
     assert.equal(second.modJar, result.modJar);
-    assert.equal(await fs.readFile(second.modJar, 'utf8'), 'existing-runtime-sentinel');
+    assert.equal(await fs.readFile(second.modJar, 'utf8'), 'runtime-bytes');
     assert.ok(await fs.readFile(path.join(result.packageDir, 'manifest.json'), 'utf8'));
     assert.ok(await fs.readFile(path.join(second.packageDir, 'manifest.json'), 'utf8'));
     const multiReadme = await fs.readFile(second.readmePath, 'utf8');
     assert.match(multiReadme, /lab:stdemo@/);
     assert.match(multiReadme, /lab:stdemo2@/);
+    // An incompatible existing runtime is rejected before the package is published.
+    await fs.writeFile(result.modJar, 'incompatible-runtime-sentinel');
+    const third = await makeBundle(temp, 'stdemo3', 'e'.repeat(64), 'f'.repeat(64));
+    await assert.rejects(installStandaloneVersion({ versionDir, outDir: third.out, manifest: third.manifest, runtimeJar }),
+      /不兼容/);
+    await assert.rejects(fs.stat(path.join(versionDir, 'generatorlab', 'packages', 'stdemo3', 'e'.repeat(64))));
+    // Two runtimes are ambiguous and must also be rejected.
+    await fs.writeFile(result.modJar, 'runtime-bytes');
+    await fs.writeFile(path.join(versionDir, 'mods', 'generatorlab-standalone-extra.jar'), 'runtime-bytes');
+    await assert.rejects(installStandaloneVersion({ versionDir, outDir: other.out, manifest: other.manifest, runtimeJar }),
+      /多个 GeneratorLab runtime/);
     await fs.writeFile(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), '{}');
     await assert.rejects(installStandaloneVersion({ versionDir, outDir: out, manifest, runtimeJar }), /已打 H1 补丁/);
   } finally {
