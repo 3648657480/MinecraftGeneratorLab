@@ -7,8 +7,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Owns the frozen GeneratorLab bundle for the currently loaded world and
@@ -75,13 +77,28 @@ public final class GeneratorLabRuntime {
         } else {
             try {
                 Files.createDirectories(root);
-                Files.writeString(bindingFile, GSON.toJson(expected) + "\n", StandardCharsets.UTF_8);
+                writeAtomic(bindingFile, GSON.toJson(expected) + "\n");
             } catch (IOException e) {
                 throw new GeneratorLabException("cannot write world generator binding: " + e.getMessage(), e);
             }
         }
         active = loaded;
         return loaded;
+    }
+
+    private static void writeAtomic(Path target, String text) throws IOException {
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp-"
+                + ProcessHandle.current().pid() + "-" + System.nanoTime());
+        Files.writeString(temp, text, StandardCharsets.UTF_8);
+        try {
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     public static synchronized void clear() {

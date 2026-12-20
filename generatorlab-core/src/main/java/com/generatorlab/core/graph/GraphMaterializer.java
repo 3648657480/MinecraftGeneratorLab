@@ -288,16 +288,18 @@ public final class GraphMaterializer {
                 String z = "v" + variable.get(node.inputs().get("z"));
                 int salt = intParam(node, "seedSalt", 0);
                 int octaves = intParam(node, "octaves", 4);
-                double persistence = doubleParam(node, "persistence", 0.5);
-                double lacunarity = doubleParam(node, "lacunarity", 2.0);
+                String persistenceText = node.params().has("persistence")
+                        ? node.params().get("persistence").getAsString() : "0.5";
+                String lacunarityText = node.params().has("lacunarity")
+                        ? node.params().get("lacunarity").getAsString() : "2.0";
                 body.append("        ExactGradientNoise n").append(index).append(" = cache").append(index)
                         .append(".computeIfAbsent(p.seed(), s -> new ExactGradientNoise(s ^ (").append(salt)
                         .append("L)));\n");
                 body.append("        BigDecimal ").append(var).append(" = n").append(index).append('.')
                         .append(type.equals("noise.fbm") ? "fbm" : "ridged").append('(').append(x).append(", ")
                         .append(y).append(", ").append(z).append(", ").append(octaves)
-                        .append(", new BigDecimal(\"").append(num(persistence)).append("\"), new BigDecimal(\"")
-                        .append(num(lacunarity)).append("\"));\n");
+                        .append(", new BigDecimal(\"").append(persistenceText).append("\"), new BigDecimal(\"")
+                        .append(lacunarityText).append("\"));\n");
             }
             case "output" -> body.append("        BigDecimal ").append(var).append(" = v")
                     .append(variable.get(node.inputs().get("value"))).append(";\n");

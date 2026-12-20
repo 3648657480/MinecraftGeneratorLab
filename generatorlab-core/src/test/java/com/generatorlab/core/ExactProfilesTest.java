@@ -92,6 +92,18 @@ class ExactProfilesTest {
         assertEquals(Precision.PORTABLE, TemplateInstanceCodec.parse(GSON.toJson(root)).precision());
     }
 
+    @Test
+    void exactTemplatePreservesRawDecimalParameterText() {
+        TemplateInstance base = Templates.get("heightfield.fbm").instantiate("raw_decimal", "Raw", "",
+                new JsonObject(), Precision.EXACT);
+        String raw = "0.0000012345678901234567890123456789";
+        String pretty = TemplateInstanceCodec.pretty(base);
+        assertTrue(pretty.contains("0.0078125"), pretty);
+        TemplateInstance parsed = TemplateInstanceCodec.parse(pretty.replace("0.0078125", raw));
+        String source = Templates.materialize(parsed).sourceFiles().values().iterator().next();
+        assertTrue(source.contains("new BigDecimal(\"" + raw + "\")"), "raw decimal literal must survive exact codegen");
+    }
+
     private static JsonObject exactGraph() {
         JsonArray nodes = new JsonArray();
         addNode(nodes, "x", "x", null);

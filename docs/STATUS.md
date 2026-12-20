@@ -298,6 +298,29 @@ Codex CLI（`.codex/.sandbox-bin/codex.exe` 0.171.0-alpha.13.2；缺 code-mode h
 选择器只列内建噪声；包清单缺 runtime 兼容版本字段；性能（exact_slab 约 24s/区块）优化。v2 主交付
 的早先结论不作废，但这些缺陷使 v2 不能算完全收口，GL2.08 继续 active。
 
+GL2.08 P1 进展：
+- **H1 快照/绑定原子化**：`GeneratorLibrary.snapshot` 先复制并验证到同目录 `.tmp-<pid>-<nano>`，
+  成功后 `ATOMIC_MOVE` 到最终快照路径，失败清理 staging；`GeneratorLabRuntime` 写 `bound.json`
+  也改为 temp + atomic move。新世界 `world-v2-postp1`（v2 修正后首次快照创建）启动成功并生成
+  `generatorlab/rolling_hills` 与 `bound.json`（[p1-h1-fresh-snapshot.log](../build/generatorlab/v2/p1-h1-fresh-snapshot.log)）。
+  vanilla 的 marker 写入上一段已原子化。**尚未做** Electron install 的原子/并发 staging 改善。
+- **exact 十进制入口**：模板 `Params.decimal(key)` 取原始 JSON 数字文本，三个 exact 模板发射器
+  改用它而不是 `double` 格式化；graph exact 分支的 persistence/lacunarity 改为原始
+  `getAsString()` 文本。新增 JUnit `exactTemplatePreservesRawDecimalParameterText`：长小数
+  `0.0000012345678901234567890123456789` 经 instance 解析/exact 物化后仍原样出现在生成 Java 中；
+  `:generatorlab-core:test` 通过（[p1-core-tests.log](../build/generatorlab/v2/p1-core-tests.log)）。
+  validation 的 double 范围检查仍在，但发射不再经过 double 舍入；图 const 发射原本已用
+  getAsBigDecimal。
+- **Electron seed/预览竞态**：`PreviewView.seed` 改为字符串，seed 输入文本框只收有符号十进制
+  整数并原样传给 CLI；Tune/Author 的 preview 在 await 前快照 `viewAtRequest`，完成后写入
+  `lastPreview.view` / `authorLastPreview.view` 不再读取已变化的全局 `view`。`npm run build`、
+  `Electron --smoke` 通过（[editor-build4.log](../build/generatorlab/v2/editor-build4.log)、
+  [editor-smoke4.log](../build/generatorlab/v2/editor-smoke4.log)）。
+
+**仍待**：Electron 安装发布的 staging/并发/备份恢复；H1 创建世界只列内建 provider；
+包清单 runtime 兼容字段；exact 性能（约 24s/区块）；seed 大整数的 UI 实点回归未加。
+GL2.08 继续 active。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

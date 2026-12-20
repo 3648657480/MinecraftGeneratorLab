@@ -42,7 +42,7 @@ export interface PresetInfo {
 }
 
 export interface PreviewView {
-  seed: number;
+  seed: string;
   xOrigin: string;
   zOrigin: string;
   verticalBottomY: string;

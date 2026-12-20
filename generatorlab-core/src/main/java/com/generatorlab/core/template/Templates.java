@@ -215,9 +215,9 @@ public final class Templates {
                         return ExactMath.toDensity(ExactMath.sub(surface, new BigDecimal(p.y())));
                     }
                 }
-                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequency")), p.i("octaves"),
-                TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
-                TemplateDefinition.num(p.d("baseHeight")), TemplateDefinition.num(p.d("amplitude")));
+                """.formatted(className, p.i("seedSalt"), p.decimal("frequency"), p.i("octaves"),
+                p.decimal("persistence"), p.decimal("lacunarity"),
+                p.decimal("baseHeight"), p.decimal("amplitude"));
     }
 
     private static String exactIsland(String className, TemplateDefinition.Params p) {
@@ -251,11 +251,11 @@ public final class Templates {
                         return ExactMath.toDensity(ExactMath.sub(ExactMath.mul(new BigDecimal("%s"), v), vertical));
                     }
                 }
-                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequencyXZ")),
-                TemplateDefinition.num(p.d("frequencyY")), TemplateDefinition.num(p.d("frequencyXZ")),
-                p.i("octaves"), TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
-                TemplateDefinition.num(p.d("verticalFalloff")), TemplateDefinition.num(p.d("centerY")),
-                TemplateDefinition.num(p.d("amplitude")));
+                """.formatted(className, p.i("seedSalt"), p.decimal("frequencyXZ"),
+                p.decimal("frequencyY"), p.decimal("frequencyXZ"),
+                p.i("octaves"), p.decimal("persistence"), p.decimal("lacunarity"),
+                p.decimal("verticalFalloff"), p.decimal("centerY"),
+                p.decimal("amplitude"));
     }
 
     private static String exactMountain(String className, TemplateDefinition.Params p) {
@@ -287,8 +287,8 @@ public final class Templates {
                         return ExactMath.toDensity(ExactMath.sub(surface, new BigDecimal(p.y())));
                     }
                 }
-                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequency")), p.i("octaves"),
-                TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
-                TemplateDefinition.num(p.d("baseHeight")), TemplateDefinition.num(p.d("amplitude")));
+                """.formatted(className, p.i("seedSalt"), p.decimal("frequency"), p.i("octaves"),
+                p.decimal("persistence"), p.decimal("lacunarity"),
+                p.decimal("baseHeight"), p.decimal("amplitude"));
     }
 }

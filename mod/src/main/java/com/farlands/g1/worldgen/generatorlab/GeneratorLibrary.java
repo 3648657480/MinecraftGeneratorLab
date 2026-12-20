@@ -5,6 +5,7 @@ import com.generatorlab.core.bundle.GeneratorBundle;
 import com.generatorlab.core.bundle.LoadedGenerator;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -87,8 +88,10 @@ public final class GeneratorLibrary {
             throw new GeneratorLabException("world generator snapshot already exists: " + destination);
         }
         Path source = sourceLoaded.directory();
+        Path staging = destination.resolveSibling(destination.getFileName() + ".tmp-"
+                + ProcessHandle.current().pid() + "-" + System.nanoTime());
         try {
-            Files.createDirectories(destination);
+            Files.createDirectories(staging);
             try (Stream<Path> walk = Files.walk(source)) {
                 List<Path> entries = walk.sorted().toList();
                 for (Path entry : entries) {
@@ -96,7 +99,7 @@ public final class GeneratorLibrary {
                         continue;
                     }
                     Path relative = source.relativize(entry);
-                    Path target = destination.resolve(relative.toString());
+                    Path target = staging.resolve(relative.toString());
                     if (Files.isSymbolicLink(entry)) {
                         throw new IOException("generator package contains a symbolic link: " + relative);
                     }
@@ -108,12 +111,36 @@ public final class GeneratorLibrary {
                     }
                 }
             }
-            LoadedGenerator copied = GeneratorBundle.read(destination);
+            LoadedGenerator copied = GeneratorBundle.read(staging);
             verify(id, bundleHash, copied);
-            return copied;
+            try {
+                Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(staging, destination);
+            }
+            LoadedGenerator published = GeneratorBundle.read(destination);
+            verify(id, bundleHash, published);
+            return published;
         } catch (IOException e) {
+            deleteQuietly(staging);
             throw new GeneratorLabException("cannot snapshot generator package " + id + "@" + bundleHash
                     + " from " + source + " to " + destination + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            deleteQuietly(staging);
+            throw e;
+        }
+    }
+
+    private static void deleteQuietly(Path directory) {
+        if (!Files.exists(directory)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(directory)) {
+            for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException ignored) {
+            // a leftover .tmp-* directory is ignored by all readers; best effort cleanup
         }
     }
 

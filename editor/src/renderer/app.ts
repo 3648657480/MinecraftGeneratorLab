@@ -39,7 +39,7 @@ interface PresetInfo {
 }
 
 interface PreviewView {
-  seed: number;
+  seed: string;
   xOrigin: string;
   zOrigin: string;
   verticalBottomY: string;
@@ -138,7 +138,7 @@ let authorPreviewSeq = 0;
 let authorLastPreview: { xy: PreviewData; xz: PreviewData; view: PreviewView } | null = null;
 
 const initialView: PreviewView = {
-  seed: 1729,
+  seed: '1729',
   xOrigin: '-80',
   zOrigin: '-60',
   verticalBottomY: '-16',
@@ -499,17 +499,17 @@ function renderViewControls(): void {
   const seedLabel = document.createElement('label');
   seedLabel.textContent = '世界种子 (seed)';
   const seedInput = document.createElement('input');
-  seedInput.type = 'number';
-  seedInput.step = '1';
-  seedInput.value = String(view.seed);
+  seedInput.type = 'text';
+  seedInput.inputMode = 'numeric';
+  seedInput.value = view.seed;
   seedInput.addEventListener('input', () => {
-    const value = Number(seedInput.value);
-    if (seedInput.value.trim() === '' || !Number.isFinite(value)) {
+    const text = seedInput.value.trim();
+    if (!/^[+-]?\d+$/.test(text)) {
       seedInput.classList.add('invalid');
       return;
     }
     seedInput.classList.remove('invalid');
-    view.seed = value;
+    view.seed = text;
     schedulePreview();
   });
   seedLabel.appendChild(seedInput);
@@ -562,11 +562,12 @@ async function runPreview(): Promise<void> {
   const seq = ++previewSeq;
   setStatus('正在计算预览…', 'busy');
   try {
-    const result = await window.glab.preview(clone(current), { ...view });
+    const viewAtRequest = { ...view };
+    const result = await window.glab.preview(clone(current), viewAtRequest);
     if (seq !== previewSeq) {
       return;
     }
-    lastPreview = { xy: result.xy, xz: result.xz, view: { ...view } };
+    lastPreview = { xy: result.xy, xz: result.xz, view: viewAtRequest };
     drawPreview('xy', result.xy);
     drawPreview('xz', result.xz);
     updateMeta('xy', result.xy);
@@ -1094,15 +1095,16 @@ async function runAuthorPreview(): Promise<void> {
   const seq = ++authorPreviewSeq;
   byId('author-preview-meta').textContent = '正在编译并计算预览…';
   try {
-    const result = await window.glab.preview(clone(project), { ...view });
+    const viewAtRequest = { ...view };
+    const result = await window.glab.preview(clone(project), viewAtRequest);
     if (seq !== authorPreviewSeq) {
       return;
     }
-    authorLastPreview = { xy: result.xy, xz: result.xz, view: { ...view } };
+    authorLastPreview = { xy: result.xy, xz: result.xz, view: viewAtRequest };
     drawPreview('xy', result.xy, 'author-');
     drawPreview('xz', result.xz, 'author-');
     byId('author-preview-meta').textContent = '预览就绪 · ' + result.xy.id + ' · '
-      + result.xy.documentHash.slice(0, 12) + '… · 种子 ' + view.seed;
+      + result.xy.documentHash.slice(0, 12) + '… · 种子 ' + viewAtRequest.seed;
     byId('author-xy-readout').textContent = '把鼠标移到图上读取密度';
     byId('author-xz-readout').textContent = '把鼠标移到图上读取密度';
     setStatus('Author 预览就绪 · ' + result.xy.documentHash.slice(0, 12) + '…', 'ok');

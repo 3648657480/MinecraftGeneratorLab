@@ -210,6 +210,19 @@ public final class TemplateDefinition {
             }
             return (int) values.get(key).getAsDouble();
         }
+
+        /** Raw JSON decimal text, used by the exact emitters so double rounding never enters a lattice. */
+        public String decimal(String key) {
+            ParameterSpec spec = byKey.get(key);
+            if (spec == null) {
+                throw new IllegalStateException("template " + id + " has no parameter " + key);
+            }
+            JsonElement value = values.get(key);
+            if (!(value instanceof JsonPrimitive primitive) || !primitive.isNumber()) {
+                throw new GeneratorLabException("parameter '" + key + "' must be a number");
+            }
+            return primitive.getAsString();
+        }
     }
 
     public static String num(double value) {
