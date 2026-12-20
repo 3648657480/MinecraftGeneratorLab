@@ -120,3 +120,6 @@
 - [x] 细节修正（GL2.19）：H1 安装自动把版本 `mods/` 的 `fabric-api*.jar` 改名为 `.jar.disabled`
   并写入 README 恢复说明；H1/独立版安装成功自动 `shell.openPath` 打开 README 并回传打开失败；
   测试通过（editor-test13）、smoke 通过（editor-smoke13）。
+- [x] 细节修正（GL2.20）：H1 创建世界噪声选择显示 package `generator.json` 的 name，而不是
+  hash；同名多 hash 追加 8 位 hash 区分；写入配置的值仍为 `lab:id@hash`。判据：`:mod:build`
+  通过；GUI 实点未做。

@@ -61,11 +61,18 @@ public class FarLandsWorldTab extends GridLayoutTab {
             "mode: vanilla / native / aligned.",
             farMode);
 
-        CycleButton<String> noise = CycleButton.builder(Component::literal,
+        java.util.List<com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption> providers =
+                com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.providerOptions();
+        java.util.Map<String, String> noiseLabels = new java.util.HashMap<>();
+        for (var provider : providers) {
+            noiseLabels.put(provider.value(), provider.label());
+        }
+        CycleButton<String> noise = CycleButton.builder(
+                value -> Component.literal(noiseLabels.getOrDefault(value, value)),
                 d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
             .withValues(java.util.stream.Stream.concat(
                     java.util.stream.Stream.of("pre118", "post118", "mc263", "mc263_debug", "cwg"),
-                    com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.providerSelections().stream())
+                    providers.stream().map(com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption::value))
                     .toArray(String[]::new))
             .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
                 (btn, val) -> WorldDraft.put(FarConfig.NOISE, val));

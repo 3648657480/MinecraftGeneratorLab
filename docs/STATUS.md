@@ -268,6 +268,17 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.20 H1 创建世界噪声选择显示生成器名（closed，GUI 未实点）
+
+用户反馈世界里噪声选择显示的是 `lab:<id>@<hash>`。`GeneratorLibrary.providerOptions()` 现在
+读取每个包的 `generator.json` 的 `name`，返回 `ProviderOption(value,label)`；label 默认是
+名称（缺失回退 id），同名不同 hash 时追加 `· <hash 前 8 位>` 以区分；`providerSelections()`
+保持返回原值，写入配置/选择仍是 `lab:<id>@<hash>`。`FarLandsWorldTab` 的 noise CycleButton
+改为按 label 显示，不再把 hash 当标题；内建五项显示不变。`:mod:compileJava` 与 `:mod:build`
+通过（[world-name-labels-compile.log](../build/generatorlab/v2/world-name-labels-compile.log)、
+[world-name-labels-build.log](../build/generatorlab/v2/world-name-labels-build.log)）；
+没有做创建世界 GUI 实点。版本身份要重新用编辑器点一次 H1 安装才会覆盖旧 H1 模组并用上新显示。
+
 ## GL2.19 H1 自动禁用 Fabric API 与自动打开 README（closed）
 
 - **自动禁用 Fabric API**：H1 安装成功发布包后扫描版本自己的 `mods/` 中
