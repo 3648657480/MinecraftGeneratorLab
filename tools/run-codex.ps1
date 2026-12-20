@@ -28,7 +28,9 @@ if (-not $Prompt -and -not $PromptFile) { throw 'need -Prompt or -PromptFile' }
 if ($PromptFile) { $Prompt = Get-Content -LiteralPath $PromptFile -Raw -Encoding UTF8 }
 
 $exe = $null
-foreach ($dir in @("$env:LOCALAPPDATA\OpenAI\Codex\bin", "$env:USERPROFILE\.codex\.sandbox-bin")) {
+# Prefer the known-working side-by-side CLI (0.171); the older app-bundled CLI can reject
+# the exec prompt argument form. Both paths are still subject to the proxy preflight above.
+foreach ($dir in @("$env:USERPROFILE\.codex\.sandbox-bin", "$env:LOCALAPPDATA\OpenAI\Codex\bin")) {
     if (Test-Path -LiteralPath $dir) {
         $candidate = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'codex.exe' -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -44,11 +46,22 @@ $env:NO_PROXY = 'localhost,127.0.0.1,::1'
 $log = Join-Path $env:TEMP "opencode\$LogName"
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
 
-$sandboxArgs = if ($Sandbox -eq 'bypass') { @('--dangerously-bypass-approvals-and-sandbox') } else { @('-s', 'workspace-write', '--skip-git-repo-check') }
+# Keep this a real array: a single-element array assigned via if/else unwraps to a string,
+# and @sandboxArgs would then splat its characters instead of one CLI flag.
+[string[]]$sandboxArgs = if ($Sandbox -eq 'bypass') { '--dangerously-bypass-approvals-and-sandbox' } else { '-s', 'workspace-write', '--skip-git-repo-check' }
 
 Write-Output "codex-start exe=$exe worktree=$Worktree log=$log"
 # The installed codex no longer accepts `-` for stdin prompts; pass it as an argument.
-& $exe exec -C $Worktree @sandboxArgs $Prompt *> $log
-$code = $LASTEXITCODE
+# Native stderr (including harmless progress text) must not become a terminating PowerShell
+# error under ErrorActionPreference=Stop; capture all streams and use the process exit code.
+$oldPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    & $exe exec -C $Worktree @sandboxArgs $Prompt *> $log
+    $code = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $oldPreference
+}
+if ($null -eq $code) { $code = 1 }
 Write-Output "codex-exit=$code log=$log size=$((Get-Item $log).Length)"
 exit $code
