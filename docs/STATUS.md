@@ -3,7 +3,24 @@
 > 规则见 `AGENTS.md` R11：每条战线只能是 **closed / paused / in progress** 之一；
 > 状态变更与代码同一次提交；探针/调试渲染不是交付物。
 
-更新：2026-12-19
+更新：2026-12-20
+
+## GeneratorLab / H1 v2（GL2.00–GL2.07，in progress）
+
+- **in progress**。第二轮设计定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)，本轮清单
+  [TASK.md](TASK.md)。动机：v1 只做 portable 密度，没有实现用户生成器在 H1 极限坐标测试；
+  目标改成“一份运行时无关的生成器包，H1 用绝对坐标/exact 驱动测试极限，原版 26.3 Fabric
+  用通用 runtime 的 vanilla 驱动直接玩”。
+- 已定边界：内建 pre118 等与用户生成器统一到 NoiseProvider 层（不重写内建算法）；
+  portable/exact 双体制并行、三层都支持、exact 语义由 GeneratorLab 自己定义；
+  H1 版本目录不可变包库 + 世界钉 hash 快照；Lab 导出 neutral 包，兼容工作在实例 runtime；
+  主线是共享 `generatorlab_runtime` + 包，同时保留可选自包含分享 jar；
+  第三方坐标破限 Mod 暂缓（将来优先 Ultimate Scaler，不预写适配器）。
+- 验收底线：exact 生成器在 H1 1e15/1e307、换帧原点逐格 0/98,304；同一个包在原版普通坐标域
+  可跑；portable 旧结果不回归；缺包/篡改/API 版本不符明确拒绝。v1 的 closed 记录保持原样。
+
+GL2.00（docs，完成）：新增 `docs/GENERATORLAB-V2.md`（v2 唯一权威）；重写 TASK 为
+GL2.00–GL2.07；STATUS 标 in progress。旧 v1 文档/证据保留作历史。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
