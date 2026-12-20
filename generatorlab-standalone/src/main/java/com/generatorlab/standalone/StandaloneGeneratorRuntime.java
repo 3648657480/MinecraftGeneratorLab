@@ -67,6 +67,10 @@ public final class StandaloneGeneratorRuntime {
             JsonObject meta = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
                     .getAsJsonObject();
             require(EXPORT_SCHEMA.equals(meta.get("schema").getAsString()), "unsupported export schema");
+            if (meta.has("runtime")) {
+                require(VERSION.equals(meta.get("runtime").getAsString()),
+                        "unsupported embedded runtime: " + meta.get("runtime").getAsString());
+            }
             id = meta.get("id").getAsString();
             name = meta.get("name").getAsString();
             entryClass = meta.get("entryClass").getAsString();

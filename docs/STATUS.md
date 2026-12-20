@@ -334,9 +334,19 @@ GL2.08 P1 进展：
   旧 bundle 按 legacy 接受（不更改旧 documentHash/bundleHash）。core 测试与 mod 编译通过
   （[p1-runtime-compat-tests.log](../build/generatorlab/v2/p1-runtime-compat-tests.log)）。
 
-**仍待**：exact 性能（约 24s/区块）；seed 大整数的 UI 实点回归未加；并发的同进程 IPC 实跑
-未做（唯一 staging 与幂等已实现）；H1 创建世界 provider 选择的 GUI 实点未做；runtime 字段
-未加入独立 `generatorlab.export/1` metadata（只约束 neutral manifest）。GL2.08 继续 active。
+- **大 seed UI 冒烟**：扩展 Electron smoke：在 exact 模板预览后把 seed 输入设为
+  `9007199254740993`（>2^53），触忙并回到就绪；最终摘要 `graph.meta/java.meta` 均显示
+  `种子 9007199254740993`，说明该字符串穿过 renderer→preview→状态/Author 显示，未被 JS
+  number 舍入。`npm test` 4 pass、smoke 通过（[editor-test6.log](../build/generatorlab/v2/editor-test6.log)、
+  [editor-smoke6.log](../build/generatorlab/v2/editor-smoke6.log)、
+  [editor-v2-precision-bigint.json](../build/generatorlab/m4/editor-v2-precision-bigint.json) 的 `bigSeed`）。
+- **embedded export 的 runtime 校验**：`Exporter` 的 `generatorlab.export/1` metadata 本来就有
+  `runtime: generatorlab-standalone-v1`；`StandaloneGeneratorRuntime.initialize` 现对该字段存在时
+  要求等于自身 `VERSION`，不支持则拒绝（旧无字段 metadata 按 legacy 接受）。neutral manifest
+  的 `runtime` 字段与此项共同覆盖两套包格式。`:generatorlab-standalone:compileJava` 通过。
+
+**仍待**：exact 性能（约 24s/区块）；并发的同进程 IPC 实跑未做（唯一 staging 与幂等已实现）；
+H1 创建世界 provider 选择的 GUI 实点未做。GL2.08 继续 active。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 

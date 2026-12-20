@@ -243,8 +243,15 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     const exactBig = await js(
       '({status:document.getElementById("status")?.textContent, template:document.getElementById("inst-template")?.textContent,'
       + ' xOrigin:document.querySelectorAll("#view-controls input")[1]?.value})');
+    await js('(()=>{const s=document.querySelectorAll("#view-controls input")[0]; s.value="9007199254740993";'
+      + ' s.dispatchEvent(new Event("input",{bubbles:true})); return s.value;})()');
+    await sleep(700);
+    await waitUntil('document.getElementById("status")?.classList.contains("busy")', 10000);
+    await waitUntil('!document.getElementById("status")?.classList.contains("busy")', 120000);
+    const bigSeed = await js(
+      '({status:document.getElementById("status")?.textContent, seed:document.querySelectorAll("#view-controls input")[0]?.value})');
     await fs.writeFile(path.join(outDir, 'editor-v2-precision-bigint.json'),
-      JSON.stringify({templateControls, exactBefore, exactBig}, null, 2) + '\n', 'utf8');
+      JSON.stringify({templateControls, exactBefore, exactBig, bigSeed}, null, 2) + '\n', 'utf8');
     await js('document.querySelector(\'.tab[data-tab="author"]\').click()');
     await waitUntil('document.getElementById("author-preview-meta")?.textContent.includes("预览就绪")');
     await sleep(400);
