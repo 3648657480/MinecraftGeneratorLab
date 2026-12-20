@@ -128,3 +128,28 @@
   （snapshot-runtime-first/second.log）。
 - [x] 细节修正（GL2.22）：编辑器版本生成器管理器：列内置五项（不可删）+ 自定义包、删除包、
   添加当前生成器（自动 H1/独立模式）；测试 9 项通过（editor-test14）、smoke 通过，GUI 未实点。
+
+## GL2.23 Codex 剩余审计批量修复（closed：P0/P1；P2/发行 paused）
+
+> 依据 `build/generatorlab/v2/codex-remaining-2026-12-20.md`（HEAD ea7629a 的只读审计）。
+> Codex/GPT 批量实现，lead 审 diff + 独立回归；每项都需对应测试或可复现证据。
+
+- [x] **P0 目录边界**：版本 JSON id 必须单一路径段；真实路径/祖先/链接核验（jar、版本根、
+  packages、id/hash、README/备份）；manager 所选版本根绑定在主进程，不接受 renderer 任意
+  versionDir；删除需要隔离/可恢复策略。判据：新增越界/链接/错误 id 测试拒绝且不写外部。
+- [x] **P1 存档安全**：缺 marker/孤立 snapshot、旧世界补建、可恢复删除、快照+marker 重试；
+  H1 marker/备份完整性、补丁输出/模组配套校验；standalone 显式选择始终优先、单包/多 hash。
+- [x] **P1 安装一致性**：同 hash 损坏包验证、统一库枚举忽略 staging/bak、事务顺序/失败回滚/
+  并发互斥、重命名模组检测、有效 gameDir mods、README 指引（Properties、卸载安全、ZIP 路径）。
+- [ ] **P2 管理器/标签/ZIP（paused 剩余）**：manager 异步过期、Add 模式显示、内置 id 与自定义包共存、
+  长名/同名/失效标签、ZIP 后缀/覆盖/大小预检；发行前缺口写清边界。
+- [x] **P1 已验证子项**：H1 marker、备份和配套模组校验，安装失败回滚与进程内串行，
+  同 hash 缺文件修复、目录身份冲突过滤、独立版选择优先级、README 配置与 ZIP 布局。
+- [x] **P2 已验证子项**：自定义内置同名 id 可隔离，ZIP 扩展名和防覆盖校验。
+- [x] **lead 独立验收（本轮已做）**：editor 13/13、core 40/0、mod/standalone 编译、Electron smoke；
+  standalone runtime 1.0.6 新世界快照后移走库包并删 `binding.json`，同世界从 snapshot 恢复 binding
+  并正常启动（lead-snapshot2-first/second.log）。
+- [ ] **未完成 / paused**：真实世界的 H1 旧绑定补建与 marker 写入失败重试、启动器实际 gameDir/隔离
+  矩阵、GUI 实点、发行打包、跨进程事务、编辑器与 Java 全量校验一致、删除后 README、H1 长标签/
+  失效选择、ZIP 流式写入。上述列出的是边界，不在本轮声称已修完。
+- 判据：editor tests 与离线 Java build/test 通过；越界测试保留外部哨兵；真实世界恢复保留原绑定 hash。

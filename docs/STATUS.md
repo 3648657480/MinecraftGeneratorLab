@@ -268,6 +268,38 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.23 剩余审计修复（closed：P0/P1 主体；剩余 P2/发行 paused）
+
+- 版本 JSON、客户端 JAR 和版本内写入路径检查普通文件类型、真实路径与祖先，拒绝 junction
+  和歧义元数据。管理器由主进程绑定窗口、会话及所选版本；移除包时在版本内
+  `generatorlab/quarantine/` 保留原目录，旧世界缺少快照时可恢复原 id/hash 路径。
+- H1 校验原始备份和 marker，验证关键 wide/continuity 类确实修改，记录新安装配套的
+  mod/patcher SHA-256。新增安装进程内串行、运行期错误回滚、同 hash 内容核对和按 JAR
+  元数据识别已改名模组。安装检测到可识别的共享 gameDir 时拒绝写入，发现其他模组时保留 Fabric API。
+- standalone 显式配置始终优先；缺失指定包报错。孤立快照先校验后恢复 binding，
+  既有 marker 缺失快照时仍从精确 id/hash 的版本库补建。H1 和 standalone 共用 Java
+  库路径枚举规则，H1 标签读取前验证包，不加载生成类。
+- Windows `npm test` **13/13**，覆盖越界 id、junction、伪造管理会话、隔离、回滚及并发、
+  marker/备份/配套校验、改名 runtime、共享 gameDir 和 ZIP。离线 core tests、
+  `:mod:compileJava`、`:generatorlab-standalone:compileJava` 通过。对实际
+  Project-H1-1 HMCL 配置进行只读校验，仍解析到其本地 JAR。
+  本地缓存 26.3 JAR 副本用 patcher 1.1.0 报告处理 19 个类，18 个类字节有差异，
+  关键类验证和 ZIP CRC 检查通过，第二次安装跳过 patcher。该副本报告 GsuPatch 跳过，
+  未启动游戏。
+- lead 独立验收：editor `npm test` **13/13**（[lead-editor-test15.log](../build/generatorlab/v2/lead-editor-test15.log)）、
+  core **40 tests / 0 failures** + `:mod:compileJava` + `:generatorlab-standalone:compileJava` 通过
+  （[lead-batch-build.log](../build/generatorlab/v2/lead-batch-build.log)）、Electron smoke 通过
+  （[lead-editor-smoke15.log](../build/generatorlab/v2/lead-editor-smoke15.log)）。把 standalone
+  runtime 1.0.6 装进 rig 做真实验收：新世界生成 `generatorlab-export/snapshot`；停服后移走库包并
+  删除 `binding.json`，同世界重启日志 `restored binding from ...snapshot`，快照恢复绑定且正常启动
+  （[lead-snapshot2-first.log](../build/generatorlab/v2/lead-snapshot2-first.log)、
+  [lead-snapshot2-second.log](../build/generatorlab/v2/lead-snapshot2-second.log)）。
+- **仍 paused/未完成（不阻塞 GL2.23 主体关闭）**：图形界面实点与发行打包、真实启动器的实际
+  gameDir/隔离矩阵、崩溃后跨进程持久化事务、H1 旧 marker 的首次真实世界补建、删除后 README
+  刷新、编辑器扫描与 Java 全量校验完全一致、H1 长标签/失效选择、ZIP 流式写入。
+  真实世界已验证的是 standalone 1.0.6 的快照删库+孤立快照恢复；H1 的同类路径本轮未重跑。
+  详细交接见 [audit handoff](../build/generatorlab/v2/codex-batch-fix-report.md)。
+
 ## GL2.22 版本生成器管理器（closed，GUI 未实点）
 
 - 编辑器侧栏新增「管理版本生成器…」：先选版本目录（仍要求 JSON 内容为 MC 26.3 + Fabric

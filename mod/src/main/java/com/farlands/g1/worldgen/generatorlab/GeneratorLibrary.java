@@ -2,23 +2,20 @@ package com.farlands.g1.worldgen.generatorlab;
 
 import com.generatorlab.core.GeneratorLabException;
 import com.generatorlab.core.bundle.GeneratorBundle;
+import com.generatorlab.core.bundle.GeneratorPackageSelection;
 import com.generatorlab.core.bundle.LoadedGenerator;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.regex.Pattern;
 
 /**
  * Version-scoped GeneratorLab package library:
@@ -88,23 +85,9 @@ public final class GeneratorLibrary {
     /** Provider values with generator display names (short hash only when names collide). */
     public static List<ProviderOption> providerOptions() {
         Path packages = root().resolve("packages");
-        if (!Files.isDirectory(packages)) {
-            return List.of();
-        }
-        List<Path> directories = new ArrayList<>();
-        try (Stream<Path> ids = Files.list(packages)) {
-            ids.filter(Files::isDirectory)
-                    .filter(dir -> ID.matcher(dir.getFileName().toString()).matches())
-                    .forEach(idDir -> {
-                        try (Stream<Path> hashes = Files.list(idDir)) {
-                            hashes.filter(Files::isDirectory)
-                                    .filter(hashDir -> HASH.matcher(hashDir.getFileName().toString()).matches())
-                                    .filter(hashDir -> Files.isRegularFile(hashDir.resolve(GeneratorBundle.MANIFEST)))
-                                    .forEach(directories::add);
-                        } catch (IOException ignored) {
-                            // unreadable id directory: skip it
-                        }
-                    });
+        List<Path> directories;
+        try {
+            directories = GeneratorPackageSelection.discover(packages);
         } catch (IOException e) {
             return List.of();
         }
@@ -114,41 +97,22 @@ public final class GeneratorLibrary {
             String id = directory.getParent().getFileName().toString();
             String hash = directory.getFileName().toString();
             String value = "lab:" + id + "@" + hash;
-            String name = readGeneratorName(directory, id);
-            names.put(value, name);
-            nameCounts.merge(name, 1, Integer::sum);
+            try {
+                String name = GeneratorBundle.inspect(directory, id, hash).name().trim();
+                if (name.isEmpty()) name = id;
+                names.put(value, name);
+                nameCounts.merge(name, 1, Integer::sum);
+            } catch (GeneratorLabException e) {
+                // Failed verification: omit from the picker. Explicit binding still reports the error.
+            }
         }
-        return directories.stream().map(directory -> {
-            String id = directory.getParent().getFileName().toString();
-            String hash = directory.getFileName().toString();
-            String value = "lab:" + id + "@" + hash;
+        return names.keySet().stream().map(value -> {
+            String hash = value.substring(value.indexOf('@') + 1);
             String name = names.get(value);
             String label = nameCounts.getOrDefault(name, 0) > 1
                     ? name + " · " + hash.substring(0, 8) : name;
             return new ProviderOption(value, label);
         }).sorted(Comparator.comparing(ProviderOption::value)).toList();
-    }
-
-    private static String readGeneratorName(Path packageDir, String fallbackId) {
-        try {
-            Path document = packageDir.resolve("generator.json");
-            if (!Files.isRegularFile(document)) {
-                return fallbackId;
-            }
-            JsonElement parsed = JsonParser.parseString(Files.readString(document, StandardCharsets.UTF_8));
-            if (parsed.isJsonObject()) {
-                JsonElement name = parsed.getAsJsonObject().get("name");
-                if (name != null && name.isJsonPrimitive()) {
-                    String text = name.getAsString().trim();
-                    if (!text.isEmpty()) {
-                        return text;
-                    }
-                }
-            }
-        } catch (RuntimeException | IOException ignored) {
-            // Corrupt package: fall back to id; loading/binding still verifies it later.
-        }
-        return fallbackId;
     }
 
     /** Loads and verifies an installed package; does not modify any world. */

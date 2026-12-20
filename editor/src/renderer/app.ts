@@ -85,12 +85,12 @@ interface GlabApi {
     patchedNow?: boolean; alreadyPatched?: boolean; modJar?: string; backupJar?: string; entries?: string[];
     disabledMods?: string[]; readmeOpenError?: string;
   }>;
-  managerOpen(): Promise<{ canceled: boolean; versionDir?: string; entries?: VersionGeneratorEntry[] }>;
-  managerAdd(project: unknown, versionDir: string): Promise<{
+  managerOpen(): Promise<{ canceled: boolean; versionDir?: string; token?: string; mode?: ManagerMode; entries?: VersionGeneratorEntry[] }>;
+  managerAdd(project: unknown, token: string): Promise<{
     mode?: 'h1' | 'standalone'; id?: string; patchedNow?: boolean; alreadyPatched?: boolean;
     disabledMods?: string[]; entries?: VersionGeneratorEntry[]; modJar?: string;
   }>;
-  managerDelete(versionDir: string, id: string, bundleHash: string): Promise<{
+  managerDelete(token: string, id: string, bundleHash: string): Promise<{
     versionDir: string; id: string; bundleHash: string; removed: string; entries: VersionGeneratorEntry[];
   }>;
   materialize(input: unknown): Promise<JavaDocument>;
@@ -135,7 +135,8 @@ const byId = <T extends Element>(id: string): T => document.getElementById(id) a
 
 let templates: TemplateInfo[] = [];
 let presets: PresetInfo[] = [];
-let managerState: { versionDir: string; entries: VersionGeneratorEntry[] } | null = null;
+type ManagerMode = 'h1' | 'standalone' | 'blocked';
+let managerState: { token: string; busy: boolean; mode: ManagerMode; versionDir: string; entries: VersionGeneratorEntry[] } | null = null;
 let activeTab: Tab = 'tune';
 let current: Instance | null = null;
 let currentFile: string | null = null;
@@ -776,7 +777,10 @@ function renderManager(): void {
   }
   byId('manager-version').textContent = '版本目录：' + managerState.versionDir;
   const builtins = byId<HTMLDivElement>('manager-builtins');
-  builtins.textContent = 'pre118 · post118 · mc263 · mc263_debug · cwg（H1 内置，不可删除）';
+  builtins.textContent = managerState.mode === 'h1'
+    ? 'H1：pre118 · post118 · mc263 · mc263_debug · cwg（内置，不可删除）'
+    : managerState.mode === 'standalone' ? '独立 Fabric' : '已有 FarLands 模组，缺少 Lab H1 安装记录';
+  byId<HTMLButtonElement>('manager-add').disabled = managerState.mode === 'blocked';
   const list = byId<HTMLDivElement>('manager-list');
   list.innerHTML = '';
   if (managerState.entries.length === 0) {
@@ -796,7 +800,7 @@ function renderManager(): void {
     name.textContent = entry.name + '  (' + entry.id + ')';
     const meta = document.createElement('div');
     meta.className = 'manager-meta';
-    meta.textContent = 'lab:' + entry.id + '@' + entry.bundleHash;
+    meta.textContent = (managerState.mode === 'h1' ? 'lab:' : 'generator=') + entry.id + '@' + entry.bundleHash;
     info.append(name, meta);
     const remove = document.createElement('button');
     remove.className = 'btn';
@@ -810,10 +814,10 @@ function renderManager(): void {
 async function openManager(): Promise<void> {
   try {
     const result = await window.glab.managerOpen();
-    if (result.canceled || !result.versionDir) {
+    if (result.canceled || !result.versionDir || !result.token || !result.mode) {
       return;
     }
-    managerState = { versionDir: result.versionDir, entries: result.entries ?? [] };
+    managerState = { token: result.token, mode: result.mode, busy: false, versionDir: result.versionDir, entries: result.entries ?? [] };
     byId('manager-status').textContent = '';
     renderManager();
     byId('generator-manager').classList.remove('hidden');
@@ -823,27 +827,35 @@ async function openManager(): Promise<void> {
 }
 
 async function managerDeleteEntry(entry: VersionGeneratorEntry): Promise<void> {
-  if (!managerState) {
+  const session = managerState;
+  if (!session || session.busy) {
     return;
   }
   const ok = window.confirm('从版本库删除生成器？\n\n' + entry.name + '（' + entry.id + '）\n'
-    + entry.bundleHash + '\n\n已有世界保存的快照不受影响；新世界将不能再选它。继续？');
+    + entry.bundleHash + '\n\n包将移入隔离区。缺少快照的世界可能需要先恢复这个包。继续？');
   if (!ok) {
     return;
   }
+  session.busy = true;
   try {
-    const result = await window.glab.managerDelete(managerState.versionDir, entry.id, entry.bundleHash);
-    managerState.entries = result.entries;
-    byId('manager-status').textContent = '已从版本库删除 ' + entry.id + '@' + entry.bundleHash.slice(0, 12) + '…';
+    const result = await window.glab.managerDelete(session.token, entry.id, entry.bundleHash);
+    if (managerState !== session) return;
+    session.entries = result.entries;
     renderManager();
-    setStatus('已删除生成器 ' + entry.id + '（已有世界快照不变）', 'ok');
+    byId('manager-status').textContent = '隔离位置：' + result.removed
+      + '。恢复时把此目录移回 generatorlab/packages/' + entry.id + '/' + entry.bundleHash + '。';
+    setStatus('已移至隔离区：' + entry.id, 'ok');
   } catch (error) {
+    if (managerState !== session) return;
     byId('manager-status').textContent = '删除失败：' + shortError(error);
+  } finally {
+    session.busy = false;
   }
 }
 
 async function managerAddCurrent(): Promise<void> {
-  if (!managerState) {
+  const session = managerState;
+  if (!session || session.busy) {
     return;
   }
   const project = activeTab === 'author' ? authorProject() : current;
@@ -852,9 +864,11 @@ async function managerAddCurrent(): Promise<void> {
     return;
   }
   byId('manager-status').textContent = '正在编译并添加到版本…';
+  session.busy = true;
   try {
-    const result = await window.glab.managerAdd(project, managerState.versionDir);
-    managerState.entries = result.entries ?? managerState.entries;
+    const result = await window.glab.managerAdd(project, session.token);
+    if (managerState !== session) return;
+    session.entries = result.entries ?? session.entries;
     renderManager();
     byId('manager-status').textContent = '已添加 ' + (result.id ?? '生成器')
       + (result.mode === 'h1'
@@ -862,7 +876,10 @@ async function managerAddCurrent(): Promise<void> {
         : '（独立 Fabric，runtime 已就绪）');
     setStatus('已添加生成器到版本库：' + (result.id ?? ''), 'ok');
   } catch (error) {
+    if (managerState !== session) return;
     byId('manager-status').textContent = '添加失败：' + shortError(error);
+  } finally {
+    session.busy = false;
   }
 }
 

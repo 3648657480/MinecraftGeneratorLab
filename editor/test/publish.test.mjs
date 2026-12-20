@@ -12,6 +12,7 @@ test('publish is atomic-ish, idempotent for a verified hash, and replaces a corr
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-publish-'));
   try {
     const version = path.join(temp, 'versions', '26.3-A FarLands');
+    await fs.mkdir(version, { recursive: true });
     const out = path.join(temp, 'bundle');
     await fs.mkdir(out, { recursive: true });
     const manifest = { id: 'demo', documentHash: DOC, bundleHash: HASH };
@@ -22,6 +23,8 @@ test('publish is atomic-ish, idempotent for a verified hash, and replaces a corr
     assert.equal(await fs.readFile(path.join(first.packageDir, 'generator.json'), 'utf8'), '{"id":"demo"}');
     const second = await publishLibraryPackage(version, out, manifest);
     assert.equal(second.created, false);
+    await fs.unlink(path.join(first.packageDir, 'generator.json'));
+    assert.equal((await publishLibraryPackage(version, out, manifest)).created, true);
     // A corrupt directory at the same hash is moved aside and replaced.
     await fs.writeFile(path.join(first.packageDir, 'manifest.json'), '{corrupt');
     const repaired = await publishLibraryPackage(version, out, manifest);
@@ -60,7 +63,7 @@ test('version validation accepts only Minecraft 26.3 + Fabric Loader 0.19.5 with
     // A folder/id that merely says 26.3 is not enough: the JSON must carry the MC version.
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries }));
-    await assert.rejects(validateFabric263VersionDirectory(version), /不会用版本目录\/文件名推断/);
+    await assert.rejects(validateFabric263VersionDirectory(version), /版本信息缺失或冲突/);
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries, inheritsFrom: '26.3' }));
     assert.equal((await validateFabric263VersionDirectory(version)).clientVersion, '26.3');
@@ -80,6 +83,36 @@ test('version validation accepts only Minecraft 26.3 + Fabric Loader 0.19.5 with
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ ...metadata, libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.4' }] }));
     await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Fabric Loader 0\.19\.5/);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+test('malicious metadata cannot select an adjacent jar and conflicting profiles are rejected', async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-jar-boundary-'));
+  try {
+    const dir = path.join(temp, 'A');
+    const other = path.join(temp, 'Other');
+    await fs.mkdir(dir);
+    await fs.mkdir(other);
+    const outsideJar = path.join(other, 'Other.jar');
+    await fs.writeFile(outsideJar, 'sentinel');
+    const metadata = {
+      id: '../Other/Other', mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+      patches: [{ id: 'game', version: '26.3' }, { id: 'fabric', version: '0.19.5' }],
+    };
+    const json = path.join(dir, 'A.json');
+    await fs.writeFile(json, JSON.stringify(metadata));
+    await assert.rejects(validateFabric263VersionDirectory(dir), /Unsafe version id/);
+    assert.equal(await fs.readFile(outsideJar, 'utf8'), 'sentinel');
+    await fs.writeFile(path.join(dir, 'A.jar'), 'local');
+    await fs.writeFile(json, '\uFEFF' + JSON.stringify({ ...metadata, id: 'B' }));
+    assert.equal((await validateFabric263VersionDirectory(dir)).jar, path.join(dir, 'A.jar'));
+    await fs.writeFile(path.join(dir, 'B.jar'), 'ambiguous');
+    await assert.rejects(validateFabric263VersionDirectory(dir), /Conflicting version jars/);
+    await fs.writeFile(path.join(dir, 'B.json'), JSON.stringify({ ...metadata, id: 'B' }));
+    await assert.rejects(validateFabric263VersionDirectory(dir), /Conflicting version JSON/);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }

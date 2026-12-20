@@ -2,6 +2,7 @@ package com.generatorlab.standalone;
 
 import com.generatorlab.api.DensityGenerator;
 import com.generatorlab.core.bundle.GeneratorBundle;
+import com.generatorlab.core.bundle.GeneratorPackageSelection;
 import com.generatorlab.core.bundle.LoadedGenerator;
 import com.generatorlab.standalone.mixin.StandaloneRandomStateAccessor;
 import com.google.gson.Gson;
@@ -14,11 +15,10 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
@@ -153,7 +153,8 @@ public final class StandaloneGeneratorRuntime {
         require(HEX64.matcher(markerDocument).matches() && HEX64.matcher(markerBundle).matches(),
                 "invalid marker hashes");
         LoadedGenerator loaded;
-        if (Files.isDirectory(snapshot)) {
+        if (Files.exists(snapshot, LinkOption.NOFOLLOW_LINKS)) {
+            require(Files.isDirectory(snapshot, LinkOption.NOFOLLOW_LINKS), "invalid generator snapshot: " + snapshot);
             loaded = GeneratorBundle.read(snapshot);
             requireMarkerMatch(loaded, markerId, markerDocument, markerBundle, snapshot);
         } else {
@@ -177,62 +178,28 @@ public final class StandaloneGeneratorRuntime {
     private static boolean selectAndLoadExternalForNewWorld(Path snapshot) throws IOException {
         Path root = libraryRoot();
         Path packagesRoot = root.resolve("packages");
-        List<Path> packages = new ArrayList<>();
-        if (Files.isDirectory(packagesRoot)) {
-            try (Stream<Path> ids = Files.list(packagesRoot)) {
-                for (Path idDir : ids.filter(Files::isDirectory).sorted().toList()) {
-                    try (Stream<Path> hashes = Files.list(idDir)) {
-                        hashes.filter(Files::isDirectory).sorted().forEach(packages::add);
-                    }
-                }
+        Path configFile = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                .resolve("generatorlab.properties");
+        String selection = "";
+        if (Files.exists(configFile, LinkOption.NOFOLLOW_LINKS)) {
+            Properties properties = new Properties();
+            try (InputStream config = Files.newInputStream(configFile)) {
+                properties.load(config);
             }
+            selection = properties.getProperty("generator", "").trim();
         }
-        if (packages.isEmpty()) {
+        Path selected;
+        try {
+            selected = GeneratorPackageSelection.select(GeneratorPackageSelection.discover(packagesRoot), selection)
+                    .orElse(null);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(e.getMessage() + " in " + packagesRoot + "; config: " + configFile, e);
+        }
+        if (selected == null) {
             System.out.println("[GeneratorLab] " + VERSION + " no library generator under " + root
                     + "; new world left vanilla");
             System.out.flush();
             return false;
-        }
-        Path selected = packages.get(0);
-        if (packages.size() > 1) {
-            Path configFile = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                    .resolve("generatorlab.properties");
-            String selection = "";
-            if (Files.isRegularFile(configFile)) {
-                Properties properties = new Properties();
-                try (InputStream config = Files.newInputStream(configFile)) {
-                    properties.load(config);
-                }
-                selection = properties.getProperty("generator", "").trim();
-            }
-            if (selection.isEmpty()) {
-                throw new IllegalStateException("multiple generator packages in " + packagesRoot
-                        + "; set generator=<id> (or <id>@<bundleHash>) in " + configFile);
-            }
-            String wantedId;
-            String wantedHash = "";
-            int at = selection.indexOf('@');
-            if (at >= 0) {
-                wantedId = selection.substring(0, at);
-                wantedHash = selection.substring(at + 1);
-            } else {
-                wantedId = selection;
-            }
-            selected = null;
-            for (Path candidate : packages) {
-                String candidateId = candidate.getParent().getFileName().toString();
-                String candidateHash = candidate.getFileName().toString();
-                if (candidateId.equals(wantedId) && (wantedHash.isEmpty() || candidateHash.equals(wantedHash))) {
-                    if (selected != null) {
-                        throw new IllegalStateException("generator selection '" + selection
-                                + "' matches more than one package; add @<bundleHash>");
-                    }
-                    selected = candidate;
-                }
-            }
-            if (selected == null) {
-                throw new IllegalStateException("generator selection '" + selection + "' not found in " + packagesRoot);
-            }
         }
         String packageId = selected.getParent().getFileName().toString();
         String packageHash = selected.getFileName().toString();
@@ -348,7 +315,8 @@ public final class StandaloneGeneratorRuntime {
         Path marker = root.resolve("binding.json");
         Path snapshot = root.resolve("snapshot");
         try {
-            if (Files.isRegularFile(marker)) {
+            if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+                require(Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS), "invalid binding file: " + marker);
                 JsonObject bound;
                 try {
                     bound = JsonParser.parseString(Files.readString(marker, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -377,6 +345,19 @@ public final class StandaloneGeneratorRuntime {
                 System.out.flush();
                 return;
             }
+            // The verified snapshot is the first durable commit. A retry after
+            // interrupted marker publication uses that identity even if config changed.
+            if (Files.exists(snapshot, LinkOption.NOFOLLOW_LINKS)) {
+                require(externalMode && Files.isDirectory(snapshot, LinkOption.NOFOLLOW_LINKS),
+                        "unexpected generator snapshot: " + snapshot);
+                LoadedGenerator frozen = GeneratorBundle.read(snapshot);
+                writeBinding(marker, frozen.document().id(), frozen.documentHash(), frozen.bundleHash());
+                applyExternal(frozen, snapshot);
+                active = true;
+                System.out.println("[GeneratorLab] " + VERSION + " restored binding from " + snapshot);
+                System.out.flush();
+                return;
+            }
             boolean initialized = server.getWorldData().overworldData().isInitialized();
             boolean regionsExist = hasRegionFiles(worldDir.resolve("region"))
                     || hasRegionFiles(worldDir.resolve("dimensions/minecraft/overworld/region"));
@@ -388,12 +369,7 @@ public final class StandaloneGeneratorRuntime {
             if (externalMode && !selectAndLoadExternalForNewWorld(snapshot)) {
                 return;
             }
-            JsonObject binding = new JsonObject();
-            binding.addProperty("schema", BINDING_SCHEMA);
-            binding.addProperty("id", id);
-            binding.addProperty("documentHash", documentHash);
-            binding.addProperty("bundleHash", bundleHash);
-            writeAtomic(marker, GSON.toJson(binding) + "\n");
+            writeBinding(marker, id, documentHash, bundleHash);
             active = true;
             System.out.println("[GeneratorLab] " + VERSION + " active=new-world id=" + id
                     + " documentHash=" + documentHash + " bundleHash=" + bundleHash);
@@ -401,6 +377,16 @@ public final class StandaloneGeneratorRuntime {
         } catch (IOException e) {
             throw new IllegalStateException("GeneratorLab cannot bind world: " + e, e);
         }
+    }
+
+    private static void writeBinding(Path marker, String id, String documentHash, String bundleHash)
+            throws IOException {
+        JsonObject binding = new JsonObject();
+        binding.addProperty("schema", BINDING_SCHEMA);
+        binding.addProperty("id", id);
+        binding.addProperty("documentHash", documentHash);
+        binding.addProperty("bundleHash", bundleHash);
+        writeAtomic(marker, GSON.toJson(binding) + "\n");
     }
 
     private static void writeAtomic(Path target, String text) throws IOException {

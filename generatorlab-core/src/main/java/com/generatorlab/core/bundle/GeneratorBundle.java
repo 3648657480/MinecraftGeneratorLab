@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,11 +66,33 @@ public final class GeneratorBundle {
         Files.writeString(directory.resolve(MANIFEST), GSON.toJson(manifest) + "\n", StandardCharsets.UTF_8);
     }
 
-    public static LoadedGenerator read(Path directory) {
-        if (!Files.isDirectory(directory)) {
-            throw new GeneratorLabException("generator bundle directory does not exist: " + directory);
+    /** Verify package bytes and metadata without loading or executing generated classes. */
+    public static GeneratorDocument inspect(Path directory, String id, String bundleHash) {
+        VerifiedBundle bundle = verify(directory);
+        if (!id.equals(bundle.document().id()) || !bundleHash.equals(bundle.bundleHash())) {
+            throw new GeneratorLabException("package directory does not match its manifest: " + directory);
         }
+        return bundle.document();
+    }
+
+    private record VerifiedBundle(GeneratorDocument document, Map<String, byte[]> classes,
+                                  String documentHash, String bundleHash) {
+    }
+
+    public static LoadedGenerator read(Path directory) {
+        VerifiedBundle bundle = verify(directory);
+        CompiledGenerator compiled = JavaGeneratorCompiler.load(bundle.document(), bundle.classes());
+        if (!compiled.documentHash().equals(bundle.documentHash())) {
+            throw new GeneratorLabException("bundle: compiled document hash mismatch");
+        }
+        return new LoadedGenerator(bundle.document(), compiled, bundle.documentHash(), bundle.bundleHash(), directory);
+    }
+
+    private static VerifiedBundle verify(Path directory) {
         try {
+            requireLocal(directory, true);
+            requireLocal(directory.resolve(DOCUMENT), false);
+            requireLocal(directory.resolve(MANIFEST), false);
             GeneratorDocument document = DocumentCodec.parse(
                     Files.readString(directory.resolve(DOCUMENT), StandardCharsets.UTF_8));
             JsonElement parsed;
@@ -93,7 +116,9 @@ public final class GeneratorBundle {
             if (!document.id().equals(string(manifest, "id"))) {
                 throw new GeneratorLabException("manifest.json: id does not match generator.json");
             }
-            if (manifest.get("apiVersion").getAsInt() != document.apiVersion()) {
+            if (!manifest.has("apiVersion") || !manifest.get("apiVersion").isJsonPrimitive()
+                    || !manifest.getAsJsonPrimitive("apiVersion").isNumber()
+                    || manifest.get("apiVersion").getAsDouble() != document.apiVersion()) {
                 throw new GeneratorLabException("manifest.json: apiVersion does not match generator.json");
             }
             if (!document.capability().equals(string(manifest, "capability"))) {
@@ -130,11 +155,12 @@ public final class GeneratorBundle {
             Path classesDir = directory.resolve(CLASSES);
             Map<String, byte[]> loaded = new LinkedHashMap<>();
             List<String> onDisk = new ArrayList<>();
-            if (!Files.isDirectory(classesDir)) {
-                throw new GeneratorLabException("bundle has no classes directory: " + classesDir);
-            }
+            requireLocal(classesDir, true);
             try (Stream<Path> walk = Files.walk(classesDir)) {
-                for (Path file : walk.filter(Files::isRegularFile).toList()) {
+                for (Path file : walk.toList()) {
+                    boolean directoryEntry = Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS);
+                    requireLocal(file, directoryEntry);
+                    if (directoryEntry) continue;
                     String relative = classesDir.relativize(file).toString().replace('\\', '/');
                     if (!relative.endsWith(".class")) {
                         continue;
@@ -162,13 +188,18 @@ public final class GeneratorBundle {
             if (!expectedBundleHash.equals(string(manifest, "bundleHash"))) {
                 throw new GeneratorLabException("manifest.json: bundleHash does not match the verified contents");
             }
-            CompiledGenerator compiled = JavaGeneratorCompiler.load(document, loaded);
-            if (!compiled.documentHash().equals(documentHash)) {
-                throw new GeneratorLabException("bundle: compiled document hash mismatch");
-            }
-            return new LoadedGenerator(document, compiled, documentHash, expectedBundleHash, directory);
+            return new VerifiedBundle(document, loaded, documentHash, expectedBundleHash);
         } catch (IOException e) {
             throw new GeneratorLabException("cannot read generator bundle " + directory + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static void requireLocal(Path path, boolean directory) throws IOException {
+        Path absolute = path.toAbsolutePath().normalize();
+        boolean correctType = directory ? Files.isDirectory(absolute, LinkOption.NOFOLLOW_LINKS)
+                : Files.isRegularFile(absolute, LinkOption.NOFOLLOW_LINKS);
+        if (!correctType || !absolute.equals(absolute.toRealPath())) {
+            throw new IOException("missing, redirected or unexpected bundle entry: " + path);
         }
     }
 

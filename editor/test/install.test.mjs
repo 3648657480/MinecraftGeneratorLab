@@ -15,6 +15,43 @@ import {
 const HASH = 'a'.repeat(64);
 const DOC = 'b'.repeat(64);
 
+function jar(files) {
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const filename = Buffer.from(name);
+    const data = Buffer.from(content);
+    const entry = Buffer.alloc(30);
+    entry.writeUInt32LE(0x04034b50);
+    entry.writeUInt32LE(data.length, 18);
+    entry.writeUInt32LE(data.length, 22);
+    entry.writeUInt16LE(filename.length, 26);
+    const descriptor = Buffer.alloc(46);
+    descriptor.writeUInt32LE(0x02014b50);
+    descriptor.writeUInt32LE(data.length, 20);
+    descriptor.writeUInt32LE(data.length, 24);
+    descriptor.writeUInt16LE(filename.length, 28);
+    descriptor.writeUInt32LE(offset, 42);
+    local.push(entry, filename, data);
+    central.push(descriptor, filename);
+    offset += entry.length + filename.length + data.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(central.length / 2, 8);
+  end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(central.reduce((size, part) => size + part.length, 0), 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, ...central, end]);
+}
+
+function clientJar(revision) {
+  return jar(Object.fromEntries(['net/minecraft/world/level/ChunkPos', 'net/minecraft/core/SectionPos',
+    'net/minecraft/world/level/levelgen/Aquifer$NoiseBasedAquifer'].map(name =>
+    [name + '.class', [0xca, 0xfe, 0xba, 0xbe, revision]])));
+}
+
 async function makeVersion(root, name = '26.3-Fabric 0.19.5') {
   const dir = path.join(root, 'versions', name);
   await fs.mkdir(path.join(dir, 'mods'), { recursive: true });
@@ -25,7 +62,7 @@ async function makeVersion(root, name = '26.3-Fabric 0.19.5') {
     libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.5' }],
   };
   await fs.writeFile(path.join(dir, name + '.json'), JSON.stringify(metadata));
-  await fs.writeFile(path.join(dir, name + '.jar'), 'original-minecraft-jar');
+  await fs.writeFile(path.join(dir, name + '.jar'), clientJar(1));
   return dir;
 }
 
@@ -52,8 +89,8 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     let calls = 0;
     const runPatcher = async ({ inputJar, outputJar }) => {
       calls++;
-      const input = await fs.readFile(inputJar);
-      await fs.writeFile(outputJar, Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), input]));
+      assert.deepEqual(await fs.readFile(inputJar), clientJar(1));
+      await fs.writeFile(outputJar, clientJar(2));
       return { stdout: 'Scanned 7 classes, patched 3:\n', stderr: '' };
     };
     const first = await installH1Version({
@@ -65,8 +102,8 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     assert.equal(first.patchedClasses, 3);
     assert.equal(calls, 1);
     const backup = first.jar + '.before-generatorlab';
-    assert.equal(await fs.readFile(backup, 'utf8'), 'original-minecraft-jar');
-    assert.notEqual(await fs.readFile(first.jar, 'utf8'), 'original-minecraft-jar');
+    assert.deepEqual(await fs.readFile(backup), clientJar(1));
+    assert.deepEqual(await fs.readFile(first.jar), clientJar(2));
     assert.ok((await fs.readFile(first.jar)).subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])));
     assert.ok(await fs.readFile(first.modJar, 'utf8') === 'h1-mod-bytes');
     assert.ok(await fs.readFile(path.join(first.packageDir, 'manifest.json'), 'utf8'));
@@ -101,6 +138,25 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     const multiReadme = await fs.readFile(third.readmePath, 'utf8');
     assert.match(multiReadme, /lab:h1demo@/);
     assert.match(multiReadme, /lab:h1second@/);
+    assert.doesNotMatch(multiReadme, /exact_terrain=true +#/);
+    const request = { versionDir, outDir: out, manifest, h1ModJar, patcherJar, runPatcher };
+    const markerPath = path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json');
+    const goodMarker = await fs.readFile(markerPath, 'utf8');
+    await fs.writeFile(markerPath, JSON.stringify({ ...JSON.parse(goodMarker), backupJar: '../escape.jar' }));
+    await assert.rejects(installH1Version(request), /备份文件名/);
+    await fs.writeFile(markerPath, goodMarker);
+    await fs.writeFile(first.modJar, 'different-mod');
+    await assert.rejects(installH1Version(request), /Installed H1 mod does not match/);
+    await fs.writeFile(first.modJar, 'h1-mod-bytes');
+    await fs.writeFile(patcherJar, 'different-patcher');
+    await assert.rejects(installH1Version(request), /artifact SHA-256 mismatch/);
+    await fs.writeFile(patcherJar, 'patcher-bytes');
+    await fs.writeFile(backup, 'corrupt-backup');
+    await assert.rejects(installH1Version(request), /backup SHA-256 mismatch/);
+    await fs.unlink(backup);
+    await assert.rejects(installH1Version(request), /ENOENT/);
+    assert.deepEqual(await fs.readFile(first.jar), clientJar(2));
+    assert.equal(calls, 1);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
@@ -119,7 +175,8 @@ test('standalone install writes the runtime mod, package and README; rejects an 
     assert.ok(await fs.readFile(path.join(result.packageDir, 'generator.json'), 'utf8'));
     const readme = await fs.readFile(result.readmePath, 'utf8');
     assert.match(readme, /法律声明/);
-    assert.match(readme, /generator=stdemo/);
+    assert.match(readme, new RegExp('generator=stdemo@' + HASH));
+    assert.doesNotMatch(readme, /删除.*runtime 模组/);
     assert.ok(!(await fs.readdir(versionDir)).includes('.before-generatorlab'));
     // A second generator in the same version reuses an identical existing runtime.
     const other = await makeBundle(temp, 'stdemo2', 'c'.repeat(64), 'd'.repeat(64));
@@ -139,6 +196,11 @@ test('standalone install writes the runtime mod, package and README; rejects an 
     await assert.rejects(installStandaloneVersion({ versionDir, outDir: third.out, manifest: third.manifest, runtimeJar }),
       /不兼容/);
     await assert.rejects(fs.stat(path.join(versionDir, 'generatorlab', 'packages', 'stdemo3', 'e'.repeat(64))));
+    await fs.unlink(result.modJar);
+    await fs.writeFile(path.join(versionDir, 'mods', 'renamed.jar'),
+      jar({ 'fabric.mod.json': JSON.stringify({ id: 'generatorlab_runtime' }) }));
+    await assert.rejects(installStandaloneVersion({ versionDir, outDir: out, manifest, runtimeJar }), /不兼容/);
+    await fs.unlink(path.join(versionDir, 'mods', 'renamed.jar'));
     // Two runtimes are ambiguous and must also be rejected.
     await fs.writeFile(result.modJar, 'runtime-bytes');
     await fs.writeFile(path.join(versionDir, 'mods', 'generatorlab-standalone-extra.jar'), 'runtime-bytes');
@@ -174,6 +236,14 @@ test('export writes a ZIP with all bundle entries and rejects invalid paths', as
     assert.ok(names.includes('h1/mods/farlands-g1-mod-test.jar'));
     assert.ok(names.includes('h1/patcher-cli-test.jar'));
     const zip = await fs.readFile(dest);
+    const { jarEntries } = await import('../dist/jar.js');
+    const guide = jarEntries(zip).get('README.md')(65536).toString('utf8');
+    assert.match(guide, new RegExp('generatorlab/packages/zipdemo/' + HASH));
+    assert.match(guide, /Copy-Item -LiteralPath/);
+    assert.match(guide, /java .*farlands\.wide=true/);
+    assert.match(guide, /Get-FileHash/);
+    await assert.rejects(exportGeneratorZip({ outDir: out, manifest, destination: dest, artifacts }), /already exists/);
+    await assert.rejects(validateExportPath(path.join(temp, 'export.bin')), /end with/);
     assert.ok(zip.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])));
     assert.ok(zip.includes(Buffer.from('generatorlab/packages/zipdemo/' + HASH + '/generator.json')));
     await assert.rejects(validateExportPath(''), /不能为空/);
@@ -191,25 +261,136 @@ test('export writes a ZIP with all bundle entries and rejects invalid paths', as
   }
 });
 
-test('manager lists packages, deletes one package, and refuses built-in noise ids', async () => {
+test('manager quarantines custom packages even when the id matches a built-in', async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-manage-'));
   try {
     const versionDir = await makeVersion(temp);
-    const first = await makeBundle(temp, 'managed');
+    const first = await makeBundle(temp, 'pre118');
     const second = await makeBundle(temp, 'fixed_isles', 'd'.repeat(64), 'e'.repeat(64));
     const runtimeJar = path.join(temp, 'generatorlab-standalone-test.jar');
     await fs.writeFile(runtimeJar, 'runtime-bytes');
     await installStandaloneVersion({ versionDir, outDir: first.out, manifest: first.manifest, runtimeJar });
     await installStandaloneVersion({ versionDir, outDir: second.out, manifest: second.manifest, runtimeJar });
+    const packages = path.join(versionDir, 'generatorlab', 'packages');
+    const copy = path.join(packages, 'copied', HASH);
+    await fs.cp(path.join(packages, 'pre118', HASH), copy, { recursive: true });
+    await fs.cp(path.join(packages, 'pre118', HASH), path.join(packages, 'pre118', HASH + '.tmp-test'),
+      { recursive: true });
+    await assert.rejects(deleteVersionGenerator(versionDir, 'copied', HASH), /installed generator identity/);
     const listed = await listVersionGenerators(versionDir);
-    assert.deepEqual(listed.map((entry) => entry.id), ['fixed_isles', 'managed']);
+    assert.deepEqual(listed.map((entry) => entry.id), ['fixed_isles', 'pre118']);
     assert.match(listed[0].bundleHash, /^d{64}$/);
-    const removed = await deleteVersionGenerator(versionDir, 'managed', HASH);
+    const removed = await deleteVersionGenerator(versionDir, 'pre118', HASH);
     assert.deepEqual(removed.entries.map((entry) => entry.id), ['fixed_isles']);
-    await assert.rejects(fs.stat(path.join(versionDir, 'generatorlab', 'packages', 'managed')), /ENOENT/);
-    assert.ok(await fs.readFile(path.join(removed.removed, 'manifest.json')).catch(() => null) === null);
-    await assert.rejects(deleteVersionGenerator(versionDir, 'pre118', HASH), /内置噪声不可删除/);
+    await assert.rejects(fs.stat(path.join(versionDir, 'generatorlab', 'packages', 'pre118', HASH)), /ENOENT/);
+    assert.equal(JSON.parse(await fs.readFile(path.join(removed.removed, 'manifest.json'), 'utf8')).id, 'pre118');
     await assert.rejects(deleteVersionGenerator(versionDir, '../evil', HASH), /非法/);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+test('junction ancestors, linked version output directories, and forged sessions leave external packages intact', async () => {
+  const { VersionManagerSession } = await import('../dist/version-path.js');
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-boundary-'));
+  const links = [];
+  try {
+    const versionDir = await makeVersion(temp);
+    const external = path.join(temp, 'external');
+    await fs.mkdir(path.join(external, HASH), { recursive: true });
+    const sentinel = path.join(external, HASH, 'sentinel');
+    await fs.writeFile(sentinel, 'untouched');
+    const packages = path.join(versionDir, 'generatorlab', 'packages');
+    await fs.mkdir(packages, { recursive: true });
+    const link = path.join(packages, 'demo');
+    await fs.symlink(external, link, process.platform === 'win32' ? 'junction' : 'dir');
+    links.push(link);
+    const { out, manifest } = await makeBundle(temp);
+    const runtimeJar = path.join(temp, 'generatorlab-runtime-test.jar');
+    await fs.writeFile(runtimeJar, 'runtime');
+    await assert.rejects(deleteVersionGenerator(versionDir, 'demo', HASH), /link or redirected/);
+    await assert.rejects(installStandaloneVersion({ versionDir, outDir: out, manifest, runtimeJar }), /link or redirected/);
+    assert.deepEqual(await fs.readdir(path.join(versionDir, 'mods')), []);
+    const rootLink = path.join(temp, 'linked-version');
+    await fs.symlink(versionDir, rootLink, process.platform === 'win32' ? 'junction' : 'dir');
+    links.push(rootLink);
+    await assert.rejects(listVersionGenerators(rootLink), /link or redirected/);
+    const session = new VersionManagerSession();
+    const token = session.select('window', versionDir);
+    assert.throws(() => session.directory('window', external), /expired/);
+    assert.throws(() => session.directory('other-window', token), /expired/);
+    assert.equal(session.directory('window', token), versionDir);
+    session.select('window', external);
+    assert.throws(() => session.directory('window', token), /expired/);
+    assert.equal(await fs.readFile(sentinel, 'utf8'), 'untouched');
+  } finally {
+    for (const link of links) await fs.unlink(link);
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('install rolls back the client, mod and package when Fabric API might be required', async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-rollback-'));
+  try {
+    const versionDir = await makeVersion(temp);
+    const { out, manifest } = await makeBundle(temp);
+    const h1ModJar = path.join(temp, 'farlands-g1-mod-test.jar');
+    const patcherJar = path.join(temp, 'patcher.jar');
+    await fs.writeFile(h1ModJar, 'mod');
+    await fs.writeFile(patcherJar, 'patcher');
+    for (const id of ['fabric-api', 'depends-on-api']) {
+      await fs.writeFile(path.join(versionDir, 'mods', id + '.jar'), jar({
+        'fabric.mod.json': JSON.stringify({ id, depends: { 'fabric-api': '*' } }),
+      }));
+    }
+    const options = { versionDir, outDir: out, manifest, h1ModJar, patcherJar,
+      runPatcher: async ({ outputJar }) => {
+        await fs.writeFile(outputJar, clientJar(2));
+        return { stdout: 'patched 3:', stderr: '' };
+      },
+    };
+    await assert.rejects(installH1Version({
+      ...options,
+      runPatcher: async ({ outputJar }) => {
+        await fs.writeFile(outputJar, clientJar(1));
+        return { stdout: 'patched 3:', stderr: '' };
+      },
+    }), /lacks a wide\/continuity change/);
+    await assert.rejects(installH1Version(options), /may be required/);
+    const client = path.join(versionDir, path.basename(versionDir) + '.jar');
+    assert.deepEqual(await fs.readFile(client), clientJar(1));
+    await assert.rejects(fs.stat(client + '.before-generatorlab'), /ENOENT/);
+    assert.deepEqual(await listVersionGenerators(versionDir), []);
+    assert.deepEqual((await fs.readdir(path.join(versionDir, 'mods'))).sort(), ['depends-on-api.jar', 'fabric-api.jar']);
+    await assert.rejects(fs.stat(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json')), /ENOENT/);
+    await fs.unlink(path.join(versionDir, 'mods', 'depends-on-api.jar'));
+    let runs = 0;
+    const runPatcher = async (request) => {
+      runs++;
+      return options.runPatcher(request);
+    };
+    const results = await Promise.all([installH1Version({ ...options, runPatcher }),
+      installH1Version({ ...options, runPatcher })]);
+    assert.equal(runs, 1);
+    assert.deepEqual(results.map(result => result.patchedNow).sort(), [false, true]);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+test('installer refuses shared official launcher gameDir and accepts a version-local profile', async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-launcher-'));
+  try {
+    const versionDir = await makeVersion(temp);
+    const config = path.join(temp, 'launcher_profiles.json');
+    const { validateFabric263VersionDirectory } = await import('../dist/publish.js');
+    const profile = { lastVersionId: path.basename(versionDir) };
+    await fs.writeFile(config, JSON.stringify({ profiles: { selected: profile } }));
+    await assert.rejects(validateFabric263VersionDirectory(versionDir), /gameDir differs/);
+    await fs.writeFile(config, JSON.stringify({ profiles: { selected: { ...profile, gameDir: versionDir } } }));
+    assert.equal((await validateFabric263VersionDirectory(versionDir)).versionId, profile.lastVersionId);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }

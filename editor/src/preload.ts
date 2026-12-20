@@ -15,8 +15,8 @@ contextBridge.exposeInMainWorld('glab', {
   exportMod: (project: unknown) => ipcRenderer.invoke('glab:export-mod', project),
   installGenerator: (instance: unknown) => ipcRenderer.invoke('glab:install-generator', instance),
   managerOpen: () => ipcRenderer.invoke('glab:manager-open'),
-  managerAdd: (project: unknown, versionDir: string) =>
-    ipcRenderer.invoke('glab:manager-add', project, versionDir),
-  managerDelete: (versionDir: string, id: string, bundleHash: string) =>
-    ipcRenderer.invoke('glab:manager-delete', versionDir, id, bundleHash),
+  managerAdd: (project: unknown, token: string) =>
+    ipcRenderer.invoke('glab:manager-add', project, token),
+  managerDelete: (token: string, id: string, bundleHash: string) =>
+    ipcRenderer.invoke('glab:manager-delete', token, id, bundleHash),
 });

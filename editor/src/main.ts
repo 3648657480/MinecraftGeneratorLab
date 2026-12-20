@@ -1,3 +1,4 @@
+import { VersionManagerSession, checkedPath } from './version-path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -266,7 +267,13 @@ function registerIpc(): void {
     }
   });
 
-  ipcMain.handle('glab:manager-open', async () => {
+  const managerSession = new VersionManagerSession<Electron.WebContents>();
+  function managerRoot(event: Electron.IpcMainInvokeEvent, token: string): string {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Invalid version manager window');
+    return managerSession.directory(event.sender, token);
+  }
+
+  ipcMain.handle('glab:manager-open', async (event) => {
     const picked = await dialog.showOpenDialog(mainWindow!, {
       title: '选择要管理的 Minecraft 26.3 + Fabric Loader 0.19.5 版本目录',
       properties: ['openDirectory'],
@@ -276,26 +283,28 @@ function registerIpc(): void {
     }
     const versionDir = picked.filePaths[0];
     await validateFabric263VersionDirectory(versionDir);
-    return { canceled: false, versionDir, entries: await listVersionGenerators(versionDir) };
+    const entries = await listVersionGenerators(versionDir);
+    const h1 = await checkedPath(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), 'file', true);
+    const mode = h1 ? 'h1' : (await findFarlandsMods(versionDir)).length ? 'blocked' : 'standalone';
+    const token = managerSession.select(event.sender, versionDir);
+    return { canceled: false, versionDir, token, mode, entries };
   });
 
-  ipcMain.handle('glab:manager-delete', async (_event, versionDir: string, id: string, bundleHash: string) =>
-    deleteVersionGenerator(versionDir, id, bundleHash));
+  ipcMain.handle('glab:manager-delete', async (event, token: string, id: string, bundleHash: string) =>
+    deleteVersionGenerator(managerRoot(event, token), id, bundleHash));
 
-  ipcMain.handle('glab:manager-add', async (_event, project: Instance, versionDir: string) => {
+  ipcMain.handle('glab:manager-add', async (event, project: Instance, token: string) => {
+    const versionDir = managerRoot(event, token);
     await validateFabric263VersionDirectory(versionDir);
     const result = await bridge.compile(project);
     try {
+      managerRoot(event, token);
       const artifacts = await resolveInstallArtifacts();
+      managerRoot(event, token);
       const manifest = result.manifest;
-      let h1 = false;
-      try {
-        h1 = (await fs.stat(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'))).isFile();
-      } catch {
-        h1 = false;
-      }
-      if (!h1) {
-        h1 = (await findFarlandsMods(versionDir)).length > 0;
+      const h1 = await checkedPath(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), 'file', true);
+      if (!h1 && (await findFarlandsMods(versionDir)).length) {
+        throw new Error('This FarLands profile has no GeneratorLab H1 install marker. Use the installer to set up a dedicated profile.');
       }
       if (h1) {
         const installed = await installH1Version({

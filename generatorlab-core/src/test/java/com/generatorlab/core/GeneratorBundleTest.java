@@ -58,6 +58,8 @@ class GeneratorBundleTest {
         LoadedGenerator loaded = GeneratorBundle.read(bundle);
         assertEquals(compiled.documentHash(), loaded.documentHash());
         assertEquals(64, loaded.bundleHash().length());
+        assertEquals("Bundle Terrain", GeneratorBundle.inspect(bundle, "bundle_terrain", loaded.bundleHash()).name());
+        assertThrows(GeneratorLabException.class, () -> GeneratorBundle.inspect(bundle, "wrong_id", loaded.bundleHash()));
         assertEquals(compiled.sample(1, 16, 3, 1729L), loaded.compiled().sample(1, 16, 3, 1729L));
         assertEquals(compiled.sample(1, 80, 3, 1729L), loaded.compiled().sample(1, 80, 3, 1729L));
     }
