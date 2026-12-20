@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL2.08 Codex 审查修复（in progress）
+## GL2.08 Codex 审查修复（closed；性能优化 paused）
 
 Codex CLI（`.codex/.sandbox-bin/codex.exe` 0.171.0-alpha.13.2；缺 code-mode host，补齐并用
 `--dangerously-bypass-approvals-and-sandbox` 做只读审查）给出 [审查报告](../build/generatorlab/v2/codex-review-final3.md)，
@@ -345,8 +345,24 @@ GL2.08 P1 进展：
   要求等于自身 `VERSION`，不支持则拒绝（旧无字段 metadata 按 legacy 接受）。neutral manifest
   的 `runtime` 字段与此项共同覆盖两套包格式。`:generatorlab-standalone:compileJava` 通过。
 
-**仍待**：exact 性能（约 24s/区块）；并发的同进程 IPC 实跑未做（唯一 staging 与幂等已实现）；
-H1 创建世界 provider 选择的 GUI 实点未做。GL2.08 继续 active。
+**收尾**：Codex 审查的两个 P0 与列出的 P1 正确性问题已修复并回归：绑定绕过、vanilla marker
+优先级/零包回退、H1 快照/绑定的原子 staging、Electron 安装发布 staging/幂等/回滚、模板与图
+exact 原始十进制入口、Electron seed 字符串与预览请求视图快照、bundle/export runtime 字段、
+H1 创建世界列的 lab provider、H1 四个内建模式回归。最终离线构建
+`:generatorlab-api:build :generatorlab-core:test :generatorlab-core:installDist :generatorlab-standalone:build :mod:build frameCoordinateCheck`
+→ `BUILD SUCCESSFUL`（22s，frame checks PASS；log
+[final-build-gl2-08.log](../build/generatorlab/v2/final-build-gl2-08.log)）；core 测试通过（含新增
+raw decimal 用例），editor `npm test` 4 pass + Electron smoke 通过。
+
+**paused（不阻塞本 Codex 正确性修复目标，写明边界/重启条件）**：
+- exact 生成性能优化（当前轻量 `exact_slab` 约 24s/区块，4 八度 `exact_hills` vanilla 触发
+  Server Watchdog；本轮未改 exact 数学，不能放宽 raw-bit 相等要求）；重启条件：有独立性能
+  里程碑/时间做水平复用与 BigDecimal 分配优化，先锁 raw-bit 基线。
+- Electron 同进程并发 IPC、原生目录对话框以及 H1 创建世界 lab provider 选择的 GUI 实点未做
+  自动化/人工点击（代码路径已编译、发布 helper 单测与其它 Electron smoke 通过）；重启条件：
+  交互式 GUI 会话或 Playwright Electron 实点。
+- 真实启动器版本目录默认定位与 wide2560 actual Y-window（前文 GL2.07 paused）仍维持 paused，
+  不属于本轮 Codex 正确性修复。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
