@@ -1,174 +1,231 @@
 # MinecraftGeneratorLab
 
-> **GeneratorLab** is a Minecraft 26.3 world-generation studio: an Electron editor
-> with templates, node graphs and Java generators; portable and exact profiles;
-> neutral generator packages; the H1 patched-world runtime and a generic Fabric
-> runtime; version-library installs, world snapshots and a generator manager.
-> Design: [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md). Current scope,
-> verification evidence and paused boundaries: [docs/STATUS.md](docs/STATUS.md)
-> (`GL2.*` entries).
+**GeneratorLab** 是一个 Minecraft 26.3 世界生成工作室：用模板、节点图或 Java 编写噪声/密度生成器，
+先在 H1（宽坐标补丁 fork）里预览和测试，再把同一份生成器包带到普通 Fabric 版本里运行。
 
-This repository was split out of the FarLands G1.1 repository. It still contains
-the underlying H1 patcher and mod; the remainder of this README documents that
-foundation. GeneratorLab development happens on this repository only.
+它包含四块：
 
-## FarLands G1 foundation
+- **编辑器**：Electron 桌面界面；Tune 调参 / Template 模板 / Author 节点图与 Java 源码，XY/XZ 密度预览，
+  BigInt 坐标输入，portable 与 exact 两种精度。
+- **精确 API**：`generatorlab-api` / `generatorlab-core`；BigInteger/BigDecimal 的坐标、格点和噪声原语，
+  以及生成器文档模型、代码生成、编译和 neutral 包。
+- **两套运行时**：H1 `farlands-g1` 模组的 `noise=lab:<id>@<hash>` provider，以及原版 26.3 + Fabric
+  Loader 0.19.5 使用的 `generatorlab_runtime` / `generatorlab-standalone`。
+- **安装件**：版本库、世界快照、H1 就地打补丁、独立 Fabric 运行时安装、ZIP 导出和版本生成器管理器。
 
-> [中文说明](README.zh-CN.md) | **English**
-> Version: see repo-root `VERSION` (currently `1.1.0`).
+> **状态（2026-12-20）**：这是源码级可用原型，不是正式发行安装包。仅目标 **Minecraft Java 26.3 +
+> Fabric Loader 0.19.5**；开发和自动验收在 Windows 上完成。H1 本身需要本地打补丁。
+> 完整的已验收范围、已知问题和暂停边界见 [docs/STATUS.md](docs/STATUS.md)，设计定稿见
+> [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md)。
 
-A **Minecraft 26.3** port of the Far Lands toolset, aimed at wide coordinates
-(wide identity): no scaling and no fake coordinates, real terrain. The project
-ships an ASM patcher (fork jar), a Fabric mod with runtime support, and a
-self-contained configuration/UI layer.
+## 从哪里看起
 
-> **This is the 1.1.0 stable release.** Some features are marked experimental in
-> the [changelog](CHANGELOG.md) and in the manuals. Read
-> [docs/USAGE.en.md](docs/USAGE.en.md) before playing far from the origin.
+- 想了解能做什么：本文下面「工作流」和「安装模式」。
+- 想看设计： [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md)（v2 定稿）和
+  [docs/GENERATORLAB.md](docs/GENERATORLAB.md)（v1 背景）。
+- 想看哪些已经实测、哪些还没做： [docs/STATUS.md](docs/STATUS.md) 搜索 `GL2.23`、`GL2.21`、`GL2.20`。
+- 想看代码入口： [editor/src/main.ts](editor/src/main.ts)、
+  [editor/src/install.ts](editor/src/install.ts)、
+  [editor/src/publish.ts](editor/src/publish.ts)、
+  [mod/src/main/java/com/farlands/g1/worldgen/generatorlab/GeneratorLibrary.java](mod/src/main/java/com/farlands/g1/worldgen/generatorlab/GeneratorLibrary.java)、
+  [generatorlab-standalone/src/main/java/com/generatorlab/standalone/StandaloneGeneratorRuntime.java](generatorlab-standalone/src/main/java/com/generatorlab/standalone/StandaloneGeneratorRuntime.java)。
+- 旧 FarLands G1 工具链的说明移到了 [FARLANDS-G1-README.md](FARLANDS-G1-README.md)（中文：
+  [FARLANDS-G1-README.zh-CN.md](FARLANDS-G1-README.zh-CN.md)）；H1 的基础使用手册仍在
+  [docs/USAGE.md](docs/USAGE.md)。
 
-**Player guides**: [English](docs/USAGE.en.md) | [中文](docs/USAGE.md)
-**Install**: [INSTALL.md](INSTALL.md) (one page, English + 中文)
+## 环境要求
 
-## What this project is (and is not)
+- Windows 10/11（当前实测环境）；仓库里也有 Gradle 通用脚本，但其他系统未做验收。
+- JDK **25**（Gradle 构建和游戏运行；patcher CLI 自身只要求 Java 21+）。
+- Node.js 与 npm（已带 `editor/package-lock.json`，建议 Node 22+）。
+- 自备合法拥有的 **Minecraft: Java Edition 26.3** 和 **Fabric Loader 0.19.5**。
+  Minecraft 本体、libraries、assets 都不随本仓库分发。
+- 编辑器默认调用 PATH 上的 `java`；可用环境变量 `GENERATORLAB_JAVA` 指向某个 Java 可执行文件。
 
-This repository contains **only original code**: an ASM patcher library, a
-standalone CLI, and a Fabric mod with runtime support (mixins + helpers). It
-contains **no Minecraft source code, no decompiled output, and no game files**.
+## 从源码启动
 
-The patcher reads class bytes from a Minecraft client jar **you supply
-yourself** (your own legitimately obtained copy, downloaded from Mojang) and
-rewrites them in place on your machine.
+首次构建需要 Gradle 能解析 Minecraft/Fabric 依赖（网络或已有缓存）。在仓库根目录：
 
-## Features
+```powershell
+git clone https://github.com/3648657480/MinecraftGeneratorLab.git
+cd MinecraftGeneratorLab
 
-- **26.3 port toolchain**: an ASM patcher library, a standalone CLI and a
-  Fabric mod (mixins + helpers). The fork jar is identity-patched (wide +
-  continuity).
-- **Noise modes** (`noise`, selected in the create-world screen):
-  `pre118` (1.12.2), `post118` (26.2), `mc263` (26.3), `mc263_debug` (26.3
-  official far-lands debug flags) and `cwg` (CubicWorldGen).
-- **Exact terrain sampling** (`exact_terrain`, default off): high-precision
-  sampling at extreme coordinates for `pre118`, `post118`, `mc263` and `cwg`.
-- **Wide coordinates**: absolute `BigInteger` identity through terrain
-  sampling and storage, a moving-origin local window, and a movable 384-height
-  Y window. Wide `/tp` and `/farlands wide load|read|unload` are supported.
-- **Create-world options**: replace sea-level water and underground lava with
-  a chosen block, disable vanilla structure starts, disable natural entity
-  spawning, tune `fluid_tick_limit`.
-- **Performance page** (restart required): parallel worldgen, thread count,
-  per-tick task cap, prefetch columns, load budget, section precompile and the
-  experimental `ten_stack` switch.
-- **Unlock mode** (`-Dfarlands.unlock=true`, off by default): render and
-  simulation distance up to 96, server view-distance clamp lifted to 96, new
-  worlds default to unlimited fluid ticks, and the vertex-cap lift. Use it at
-  your own risk; see [CHANGELOG.md](CHANGELOG.md) and
-  [docs/CONFIG.en.md](docs/CONFIG.en.md).
-- **Configuration with fail-fast policy**: per-world
-  `<world>/farlands.properties` and global `config/farlands-g1.properties`,
-  with `-Dfarlands.<key>=<value>` JVM overrides. Invalid values and retired
-  epoch keys abort the world load (`POLICY VIOLATION`).
+.\gradlew.bat --no-daemon :generatorlab-core:installDist :generatorlab-standalone:build :mod:build :patcher-cli:build
 
-## Requirements
-
-- **Minecraft 26.3** and **Fabric Loader 0.19.5**.
-- **Java 21 or newer (25 recommended)**. Building requires Gradle (wrapper
-  included) and JDK 25.
-- Your own legitimately obtained **Minecraft 26.3 client jar**.
-- **Do not install Fabric API**: this project is self-contained and its
-  mixins conflict with Fabric API. Keep only `farlands-g1-mod-*.jar` (plus
-  the patched client jar) in the profile.
-
-## Download
-
-Grab the latest **pre-release** bundle `FarLands-G1-<version>.zip` from the
-[Releases](https://github.com/3648657480/Minecraft_Farlands_Testkit_v1.1/releases)
-page. One archive contains:
-
-- `patcher-cli-<version>.jar` - the command-line patcher for your own client jar
-- `farlands-g1-mod-<version>.jar` - the Fabric mod
-- `docs/` (player guides) + `INSTALL.md` + `README` + `LICENSE.txt` + `VERSION` + `CHANGELOG.md`
-
-Unzip and follow [INSTALL.md](INSTALL.md). **You do not need to build this
-project.**
-
-## Quick install (full steps in INSTALL.md)
-
-1. Back up your 26.3 client jar.
-2. Create the fork jar:
-   ```
-   java -jar patcher-cli-<version>.jar --in "<your 26.3 client jar>" --out "<patched jar>"
-   ```
-   The CLI enables the required wide + continuity patches by default.
-3. Replace the version jar in the Fabric profile with the patched jar.
-   Disable your launcher's file integrity verification, and prefer launching
-   offline.
-4. Put `farlands-g1-mod-<version>.jar` into the profile's `mods/` folder
-   (no Fabric API).
-5. Launch. The startup banner `[FarLands-G1] <version> ...` shows success.
-6. Create a world and use the **FarLands** tab on the create-world screen.
-
-## In-game
-
-- **Teleport**: vanilla `/tp` accepts wide coordinates; the engine moves its
-  origin frame to keep the destination inside the local window.
-- **Sidecar commands**: `/farlands wide load|read|unload <x> <z>` for the
-  opt-in far-chunk sidecar (`wide_chunk_save`). See the manual.
-- **Unlock mode**: add `-Dfarlands.unlock=true` to the launcher JVM arguments,
-  then set render/simulation distance to 96 in video settings. Without the
-  flag the limits remain 32/16 and nothing changes.
-
-## Known limitations
-
-- `pre118` legacy structures (mineshafts, villages, strongholds, scattered
-  structures, ocean monuments, woodland mansions) are not implemented; modern
-  structure starts are skipped in `pre118`. Dungeons, lakes, ores, trees,
-  flora, passive mobs and snow/ice are implemented.
-- `post118` still has a near-world difference of up to 24/20 blocks against
-  the 26.2 reference in some real saves (not fixed).
-- Exact terrain generation is slow (seconds per chunk). The CWG exact path is
-  verified up to `Double.MAX_VALUE` (~1.79e308), with in-mod single-chunk
-  TERRAIN time about 3.9-5.2 s at 1e15-1.79e308; post118/mc263 exact paths are
-  verified to 1e307.
-- `96/96` unlock is experimental. Chunk loading is rate-limited, so the loaded
-  area grows slowly; memory and tick load depend on how long the world runs.
-- `mc263_debug` requires
-  `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true`.
-- `mc263` cannot reproduce the 26.2 far-lands wall under normal semantics;
-  this is recorded in [docs/STATUS.md](docs/STATUS.md).
-
-## Build from source (developers only)
-
-```
-gradlew clean build
+cd editor
+npm ci
+npm test
+npm start
 ```
 
-Artifacts land in `patcher-cli/build/libs/` and `mod/build/libs/`. Only
-needed if you want to change the code or compile it yourself.
+`npm start` 会先 TypeScript 构建，再启动 Electron 编辑器。编辑器安装/导出时使用
+`mod/build/libs/farlands-g1-mod-*.jar`、`generatorlab-standalone/build/libs/generatorlab-standalone-*.jar`、
+`patcher-cli/build/libs/patcher-cli-*.jar` 和 `generatorlab-core/build/install/...`；这些目录不存在会明确报错。
 
-## Documentation
+自动化检查：
 
-- [INSTALL.md](INSTALL.md) - one-page install (English + 中文)
-- [docs/USAGE.en.md](docs/USAGE.en.md) / [docs/USAGE.md](docs/USAGE.md) -
-  player guides (features, commands, configuration entry point, safety rules)
-- [docs/CONFIG.en.md](docs/CONFIG.en.md) / [docs/CONFIG.md](docs/CONFIG.md) -
-  configuration reference, presets, performance keys and unlock mode
-- [docs/STATUS.md](docs/STATUS.md) - the single workstream ledger (all
-  verification evidence and known limitations)
-- [docs/WORKFLOW.md](docs/WORKFLOW.md) - build/test/deploy workflow
-- [docs/GENERATOR-OPTIONS.md](docs/GENERATOR-OPTIONS.md) - noise/generator
-  design record
-- [docs/PRECISION-SAMPLING.md](docs/PRECISION-SAMPLING.md) - precision
-  sampling design note
-- CWG notes: [docs/CWG-CONCEPT.md](docs/CWG-CONCEPT.md),
-  [docs/CWG-0-to-1.md](docs/CWG-0-to-1.md),
-  [docs/CWG-PREREQ-0-to-1.md](docs/CWG-PREREQ-0-to-1.md),
-  [docs/CAUSE-READING-GUIDE.md](docs/CAUSE-READING-GUIDE.md)
-- [temp/](temp/) - archived design/process notes from earlier rounds
-  (historical, not current instructions)
-- [AGENTS.md](AGENTS.md) - binding working rules (R7-R12) and the five iron
-  rules
+```powershell
+cd editor
+npm test
+```
 
-## License
+当前 `npm test` 覆盖版本识别、三种安装/导出模式的本地文件写入、运行时复用/兼容性、管理器、路径越界和 ZIP。
+`Electron` 冒烟测试（在仓库根目录）：
 
-MIT. This project ships no Minecraft assets; all Minecraft code is patched
-locally on the user's machine from the user's own copy.
+```powershell
+cd editor
+$env:ELECTRON_RUN_AS_NODE = $null
+.\node_modules\electron\dist\electron.exe . --smoke
+```
+
+## 工作流
+
+1. 启动编辑器，左侧选预设，或切到 **② 模板** 选模板后点 `Exact` / `Portable`。
+2. 在顶部的 **名称** 和 **ID** 中给它命名。名称是显示名，可用中文；ID 只允许小写字母、数字、下划线，
+   决定包目录、Java 类名和 `lab:<id>@<hash>`。改完再安装/导出；已安装的包不能原地改名，
+   要用新 ID/名称重新安装成新包。
+3. 在 Tune/Template 调参数，看 XY/XZ 预览；预览用的是与生成相同的编译后采样器，但预览 float 值不等于最终方块。
+4. **③ Author** 可改节点图或切到 Java 源码（会在首次切入时提示：源码是未沙箱的可信本地代码）。
+5. 点 **安装 / 导出 ZIP…**，选择去向。
+
+两个精度：
+
+- **portable**：使用 double 的经典原语，面向原版 Fabric runtime。
+- **exact**：GeneratorLab 自己的精确原语；坐标缩放、格点选择用 BigInteger/BigDecimal，
+  不把很大的绝对坐标先转成 double。exact 的语义不保证和原版内建噪声逐位一致。
+
+exact 的性能与语义说明见 [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md) 的 §7.1 和
+[docs/STATUS.md](docs/STATUS.md) 的 `GL2.09`–`GL2.11`。其中 3D fBm / island 和 exact 节点图
+的 `noise.fbm` / `noise.ridged` 使用 `fbmBinary64V1` / `ridgedBinary64V1`：格点选择仍精确，
+格内局部插值使用 binary64；它可能与旧的 DECIMAL128 原语有低位差异，不是逐位等价。
+
+## 安装模式
+
+所有模式都在编辑器里点 **安装 / 导出 ZIP…**，然后在三选一里选择；原生文件对话框会要求选择版本目录或保存位置。
+
+### H1 启动（就地打补丁）
+
+选择一个已有的 **Minecraft 26.3 + Fabric Loader 0.19.5** 版本目录（例如 HMCL 生成的合并 JSON 版本也支持）。
+Lab 会先验证版本 JSON 内容（`clientVersion`、`inheritsFrom`、`libraries` 或 HMCL `patches[]`），
+不会只看目录名/ID。
+
+- 备份原版本 jar 为 `<jar>.before-generatorlab`；
+- 调用本地 `patcher-cli`，开启 wide + continuity，把补丁输出到临时文件并验证后替换版本 jar；
+- 把 `farlands-g1-mod-*.jar` 放进版本的 `mods/`；
+- 把生成器包写进 `generatorlab/packages/<id>/<hash>/`；
+- 写 `GENERATORLAB-H1-INSTALL.json` 和 `GENERATORLAB-H1-README.md`（含法律声明、使用方法、恢复步骤）；
+- 安装后自动打开 README；如果同一版本再次安装，已在 marker + jar SHA-256 匹配时跳过打补丁；
+- 同一个 H1 版本可以安装多个生成器包；内建 `pre118/post118/mc263/mc263_debug/cwg` 不能删除；
+- 若检测到 `fabric-api*.jar`，且不存在其他本地模组，会把它改名为 `*.jar.disabled`；存在其他模组时会拒绝并回滚，
+  不擅自禁用可能的依赖。
+
+恢复：关闭游戏，把 `<jar>.before-generatorlab` 还原为版本 jar，删除 `mods/farlands-g1-mod-*.jar`、对应生成器包、
+marker 和 README。当前实现只保证编辑器进程内的安装事务/回滚，崩溃后的跨进程恢复仍属于已知边界。
+
+### 独立版本（Fabric）
+
+选择未打 H1 的 26.3 + Fabric 0.19.5 版本。Lab 不修改版本 jar，只释放：
+
+- `generatorlab-standalone-*.jar`（Fabric mod id：`generatorlab_runtime`）到 `mods/`；
+- 生成器包到 `generatorlab/packages/<id>/<hash>/`；
+- `GENERATORLAB-STANDALONE-README.md`。
+
+如果 `mods/` 中已有一个 `generatorlab-runtime` 类模组，它必须与 Lab 当前附带的 runtime **SHA-256 完全一致**
+才会被复用；不一致或多个 runtime 都会拒绝并停止写包。没有 runtime 时才释放当前 runtime。
+不要把这个模式装进已打 H1 补丁或已装 `farlands-g1` 的版本。
+
+生成器选择：
+
+- 只有一个包时，新世界自动使用它；
+- 有多个包时，在版本的 `config/generatorlab.properties` 写 `generator=<id>`（有多个 hash 时写
+  `<id>@<bundleHash>`）；现在显式配置始终优先，即使只有一个包；缺失/歧义会报错。
+- 创建世界时会把选中包复制到 `<world>/generatorlab-export/snapshot/`；之后只读世界快照。
+  验证过的快照不会被删库包破坏；如果 `binding.json` 丢失而快照还在，重新打开会从快照恢复绑定。
+
+### 导出 ZIP
+
+导出到任意合法的新 `.zip` 路径（拒绝覆盖已有文件、非法文件名、目录目标、不存在父目录等）。
+ZIP 内含 `README.md`、neutral 生成器包、`standalone/mods/` runtime、`h1/mods/` farlands-g1 和
+`h1/patcher-cli-*.jar`。ZIP 是手工安装/分享用的，不是启动器；其中不含 Minecraft jar。
+手工复制生成器包时必须保留 `generatorlab/packages/<id>/<hash>/` 的**两层**目录。
+
+## 版本生成器管理器
+
+编辑器侧栏 **「管理版本生成器…」**：
+
+- 选择版本目录后，列出 H1 内建的五个噪声（不可删除）和该版本的自定义包（名称、id、hash）；
+- **删除** 把包移入 `<versionDir>/generatorlab/quarantine/`，不是直接永久删除；需要恢复时把目录移回
+  `generatorlab/packages/<id>/<hash>/`。已有世界用的是世界内快照，不依赖这个库目录；
+- **添加当前生成器到此版本** 会编译当前 Tune/Template 或 Author 项目并加入版本：已有 H1 marker 时自动走 H1
+  （不重打补丁），否则走独立 Fabric 模式。共享 `gameDir` 或无法确认的模式会拒绝并说明原因；
+- 删除不会刷新安装时生成的 README 列表，下一次安装会重写它。
+
+## 目录与持久化
+
+```text
+<versionDir>/
+  generatorlab/
+    packages/<id>/<bundleHash>/   # neutral 生成器包
+    quarantine/                    # 管理器移除的包（可手工还原）
+  mods/
+    farlands-g1-mod-*.jar          # H1 模式
+    generatorlab-standalone-*.jar  # 独立模式（mod id generatorlab_runtime）
+  GENERATORLAB-H1-INSTALL.json     # H1 安装记录（哈希/备份/配套）
+  GENERATORLAB-H1-README.md
+  GENERATORLAB-STANDALONE-README.md
+
+<world>/
+  farlands.properties              # noise=lab:<id>@<hash>, exact_terrain=true 等
+  generatorlab/<id>/ + bound.json  # H1 世界快照与绑定
+  generatorlab-export/
+    binding.json
+    snapshot/                      # 独立 runtime 世界快照
+```
+
+H1 创建世界时，FarLands 标签页的 noise 会显示生成器名称（来自包的 `generator.json`），
+实际写入的是 `lab:<id>@<hash>`；同名多个 hash 时标签后附 8 位 hash。
+`exact_terrain=true` 只影响 H1 的 exact 路径；portable 不需要。
+
+## 已验证与已知边界
+
+已通过的本地回归（2026-12-20）：
+
+- editor `npm test`：**13 项通过**（含越界路径/junction、管理器会话、回滚、运行时哈希、marker/备份、改名模组、ZIP）；
+- core 测试：**40 项 / 0 failure**；`:mod:compileJava`、`:generatorlab-standalone:compileJava`、Electron smoke 通过；
+- H1 和原版 vanilla 的 exact 轻量测试；真实独立 runtime 1.0.6 快照：新世界生成快照后移走库包并删除
+  `binding.json`，同世界重启能从快照恢复绑定；
+- Codex 审查的 P0/P1 主体修复已提交，完整的复核结论见
+  [docs/STATUS.md](docs/STATUS.md) `GL2.23`。
+
+仍未完成或未实机验证：
+
+- GUI 的系统目录对话框和三模式流程没有自动点击验收；真实启动器各隔离模式的 gameDir / mods / config / saves
+  矩阵、H1 旧世界首次补建与 marker 写入失败重试、发行包、跨进程事务、编辑器与 Java 的完整一致性校验、
+  删除后 README 更新、H1 超长/同名标签和失效选择、ZIP 流式写入仍是 paused 边界；
+- exact 在 H1 极远坐标的强一致证据是**密度层** raw bits；整个区块方块状态还受 H1 的含水层/雕刻/地物等阶段影响，
+  不是整区块帧无关（详见 [docs/STATUS.md](docs/STATUS.md)）；
+- wide2560 的实际 Y-window、`mc263_debug` 重跑、真实启动器版本目录默认定位等前序 paused 项未变。
+
+`docs/STATUS.md` 引用的大量 `build/generatorlab/v2/*.log` 是本地验收日志，`build/` 被 Git 忽略，不含在此仓库；
+可用上面的测试命令重跑或在本地生成它们。状态账本文字是权威范围说明，不要仅凭日志链接是否存在判断。
+
+## 法律与许可
+
+- 本项目与 Mojang Studios / Microsoft 无关联，未获其认可。Minecraft 是其商标。
+- 仓库**不包含** Minecraft code、decompiled source、game jar、assets 或 libraries。
+  patcher 只读取用户自己提供的合法客户端 jar，在本地改写；打完补丁的客户端只供个人使用，**不得再分发**。
+- 使用前请接受 [Minecraft EULA](https://www.minecraft.net/zh-hans/eula)。工具不对存档损坏或账号风险负责。
+- 本仓库代码为 MIT（[LICENSE.txt](LICENSE.txt)）；第三方库、Fabric Loader 等按其各自许可。
+
+## English overview
+
+**MinecraftGeneratorLab** is a Minecraft 26.3 world-generation studio: author density generators through
+templates, node graphs or Java; preview them with portable or exact precision; test them in the H1
+wide-coordinate fork; package the generator and run it on vanilla Fabric with `generatorlab_runtime`.
+The repository also includes a version-library manager, install modes for H1 (in-place client patch with
+backup) and standalone Fabric worlds, world snapshots, and ZIP export. There is no bundled Minecraft
+client/server or launcher/login implementation.
+
+Status is an early source-build alpha. See [docs/STATUS.md](docs/STATUS.md) for the verification ledger and
+paused boundaries, and [docs/GENERATORLAB-V2.md](docs/GENERATORLAB-V2.md) for the design. The legacy
+FarLands G1 README is kept at [FARLANDS-G1-README.md](FARLANDS-G1-README.md).
