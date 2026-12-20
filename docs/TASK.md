@@ -11,9 +11,9 @@
 
 ## GL2.01 GeneratorLab 自有 exact 原语
 
-- [ ] `generatorlab-api` 增加纯 Java exact 原语：BigInteger 格点、BigDecimal 残差、确定性哈希、
+- [x] `generatorlab-api` 增加纯 Java exact 原语：BigInteger 格点、BigDecimal 残差、确定性哈希、
   gradient noise、fBm、ridged、精确算术/夹取/lerp、最终 float 窄化规则。
-- [ ] 单测：确定性；1e15、1e307、负坐标、移动 Y 窗口下相邻格点不塌；同绝对坐标帧无关；
+- [x] 单测：确定性；1e15、1e307、负坐标、移动 Y 窗口下相邻格点不塌；同绝对坐标帧无关；
   portable 原 API/测试不回归。
 - 判据：`:generatorlab-api:build` 通过；新增 exact 测试 0 fail；测试向量的具体数值写 STATUS。
 

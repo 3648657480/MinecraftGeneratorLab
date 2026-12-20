@@ -22,6 +22,18 @@
 GL2.00（docs，完成）：新增 `docs/GENERATORLAB-V2.md`（v2 唯一权威）；重写 TASK 为
 GL2.00–GL2.07；STATUS 标 in progress。旧 v1 文档/证据保留作历史。
 
+GL2.01（exact 原语，完成）：`generatorlab-api` 新增 `com.generatorlab.api.exact.ExactMath`
+（DECIMAL128 add/sub/mul/div/min/max/abs/neg/clamp/lerp/number，以及固定窄化规则
+clamp ±1e30 后 float）和 `ExactGradientNoise`（已缩放 BigDecimal 坐标→FLOOR 的 BigInteger
+格点 + 残差；BigInteger 坐标低位 64 位混合哈希→16 个梯度；BigDecimal quintic fade/点积/
+三线性插值；fbm/ridged 按幅度归一化）。语义是 GeneratorLab 自己的，**不**对齐 vanilla/CWG
+内建精确算法。单测 6 新增（总计 30，0 fail）：同 seed 确定，seed 敏感；负坐标与 Y 变化；
+fbm∈[-1,1]、ridged∈[0,1]；x=10^307 相邻方块差 `0.000004675849140767…`（同一坐标用旧
+`PerlinNoise` 的 double 值比较为 `portableCollapsed=true`，证明旧 portable 在极限会塌而
+exact 不塌）；`ExactMath` 运算/窄化。证据：
+[gl2-01-tests.log](../build/generatorlab/v2/gl2-01-tests.log)（日志中 `EXACT_RESOLUTION`）。
+测试尚未接入 H1 世界（GL2.02/07）。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；
