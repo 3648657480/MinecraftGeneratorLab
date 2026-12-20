@@ -268,6 +268,36 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.08 Codex 审查修复（in progress）
+
+Codex CLI（`.codex/.sandbox-bin/codex.exe` 0.171.0-alpha.13.2；缺 code-mode host，补齐并用
+`--dangerously-bypass-approvals-and-sandbox` 做只读审查）给出 [审查报告](../build/generatorlab/v2/codex-review-final3.md)，
+指出 v2 已标记 closed 后仍存在的真实缺陷。已确认并修复两个 P0：
+
+- **P0-1 H1 绑定绕过**：`FarConfig.load` 现在看到 `<world>/generatorlab/bound.json` 时，若 `noise`
+  不是 `lab:` provider，直接 POLICY VIOLATION；把已绑定世界 `world-v2-bound-switch` 的
+  `farlands.properties` 改成 `noise=mc263` 启动，日志 `world is bound to a GeneratorLab generator
+  (.\world-v2-bound-switch\.generatorlab\bound.json); noise=mc263 is not allowed ...`，未进入 Done。
+  证据 [h1-bound-switch-rejected.log](../build/generatorlab/v2/h1-bound-switch-rejected.log)。
+- **P0-2 vanilla 选包顺序/零包回退**：`StandaloneGeneratorRuntime` 在 external mode 下 mod init 只
+  记 `external runtime ready; packages resolved at world binding`；`bindWorld` 先读世界 marker，
+  marker 存在就按 marker 的 `id@bundleHash` 精确加载，忽略多包与全局 config；marker 不存在且
+  为旧世界就跳过；新世界才按单包自动/多包 config 选。绑定 marker 的写改为 temp+atomic move。
+  实测：(a) 绑定 `exact_slab` 的世界 + 空库 → `world marker requires generator package
+  exact_slab@2e3862cd… but it is not installed ...`，不再回退原版；(b) 同一世界 + 多包库 +
+  `config/generatorlab.properties generator=rolling_hills`（故意不同）→ 仍 `loaded-external
+  id=exact_slab`、`active=marker id=exact_slab`，marker 优先；(c) 新世界单包 `rolling_hills`
+  → `active=new-world id=rolling_hills` 仍正常。runtime jar 重新摊平为 116,797 字节、本地 Maven
+  `com.generatorlab:runtime:1.0.2`；证据
+  [p0-runtime-bound-empty-library.log](../build/generatorlab/v2/p0-runtime-bound-empty-library.log)、
+  [p0-runtime-marker-wins.log](../build/generatorlab/v2/p0-runtime-marker-wins.log)、
+  [p0-runtime-new-world-auto.log](../build/generatorlab/v2/p0-runtime-new-world-auto.log)。
+
+**仍待修复（Codex P1/P2）**：H1 snapshot 复制与 Electron install 非原子/并发 staging；快照与安装
+的失败恢复；exact 模板/图参数十进制入口经 double；Electron seed 大整数与预览响应竞态；H1 创建世界
+选择器只列内建噪声；包清单缺 runtime 兼容版本字段；性能（exact_slab 约 24s/区块）优化。v2 主交付
+的早先结论不作废，但这些缺陷使 v2 不能算完全收口，GL2.08 继续 active。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

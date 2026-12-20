@@ -295,6 +295,12 @@ public final class FarConfig {
         noise = selectedNoise;
         generation = selectedGeneration;
         configuredWorld = world;
+        Path bindingFile = worldDir.resolve("generatorlab").resolve("bound.json");
+        if (Files.isRegularFile(bindingFile) && selectedNoise.labId().isEmpty()) {
+            policyViolation("world is bound to a GeneratorLab generator (" + bindingFile
+                    + "); noise=" + selectedNoise.mode() + " is not allowed for this world. "
+                    + "Use noise=lab:<id>@<bundleHash> matching the binding, or create a new world.");
+        }
         if (!selectedNoise.labId().isEmpty()) {
             try {
                 LoadedGenerator loaded = GeneratorLabRuntime.activate(worldDir,

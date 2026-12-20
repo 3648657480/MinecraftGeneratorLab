@@ -12,8 +12,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -26,8 +28,10 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * Runtime of an exported GeneratorLab mod. The exported jar carries
- * {@code /generatorlab-export.json} and the compiled generator classes.
+ * Runtime of an exported/self-contained GeneratorLab jar or the generic
+ * generatorlab_runtime mod. Embedded metadata is loaded at mod init; in
+ * external-package mode the package is resolved only when a world is opened,
+ * so an existing world's marker always wins over library/config defaults.
  */
 public final class StandaloneGeneratorRuntime {
     public static final String VERSION = "generatorlab-standalone-v1";
@@ -37,6 +41,7 @@ public final class StandaloneGeneratorRuntime {
     private static final Pattern HEX64 = Pattern.compile("[0-9a-f]{64}");
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
 
+    private static volatile boolean externalMode;
     private static volatile String id = "";
     private static volatile String name = "";
     private static volatile String entryClass = "";
@@ -49,11 +54,14 @@ public final class StandaloneGeneratorRuntime {
     private StandaloneGeneratorRuntime() {
     }
 
-    /** Called from the Fabric main entrypoint. Missing metadata means an empty runtime jar. */
+    /** Called from the Fabric main entrypoint. Missing metadata selects deferred external mode. */
     public static void initialize() {
         try (InputStream in = StandaloneGeneratorRuntime.class.getResourceAsStream("/generatorlab-export.json")) {
             if (in == null) {
-                loadExternalPackage();
+                externalMode = true;
+                System.out.println("[GeneratorLab] " + VERSION
+                        + " external runtime ready; packages resolved at world binding");
+                System.out.flush();
                 return;
             }
             JsonObject meta = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
@@ -89,95 +97,6 @@ public final class StandaloneGeneratorRuntime {
         }
     }
 
-    /**
-     * Generic-runtime mode: no embedded generator, load one neutral package from
-     * the version-scoped library. One package is automatic; several require
-     * config/generatorlab.properties generator=<id> or <id>@<bundleHash>.
-     */
-    private static void loadExternalPackage() {
-        try {
-            Path root = libraryRoot();
-            Path packagesRoot = root.resolve("packages");
-            List<Path> packages = new ArrayList<>();
-            if (Files.isDirectory(packagesRoot)) {
-                try (Stream<Path> ids = Files.list(packagesRoot)) {
-                    for (Path idDir : ids.filter(Files::isDirectory).sorted().toList()) {
-                        try (Stream<Path> hashes = Files.list(idDir)) {
-                            hashes.filter(Files::isDirectory).sorted().forEach(packages::add);
-                        }
-                    }
-                }
-            }
-            if (packages.isEmpty()) {
-                System.out.println("[GeneratorLab] " + VERSION + " no embedded or library generator under " + root);
-                System.out.flush();
-                return;
-            }
-            Path selected = packages.get(0);
-            if (packages.size() > 1) {
-                Path configFile = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                        .resolve("generatorlab.properties");
-                String selection = "";
-                if (Files.isRegularFile(configFile)) {
-                    Properties properties = new Properties();
-                    try (InputStream config = Files.newInputStream(configFile)) {
-                        properties.load(config);
-                    }
-                    selection = properties.getProperty("generator", "").trim();
-                }
-                if (selection.isEmpty()) {
-                    throw new IllegalStateException("multiple generator packages in " + packagesRoot
-                            + "; set generator=<id> (or <id>@<bundleHash>) in " + configFile);
-                }
-                String wantedId;
-                String wantedHash = "";
-                int at = selection.indexOf('@');
-                if (at >= 0) {
-                    wantedId = selection.substring(0, at);
-                    wantedHash = selection.substring(at + 1);
-                } else {
-                    wantedId = selection;
-                }
-                selected = null;
-                for (Path candidate : packages) {
-                    String candidateId = candidate.getParent().getFileName().toString();
-                    String candidateHash = candidate.getFileName().toString();
-                    if (candidateId.equals(wantedId) && (wantedHash.isEmpty() || candidateHash.equals(wantedHash))) {
-                        if (selected != null) {
-                            throw new IllegalStateException("generator selection '" + selection
-                                    + "' matches more than one package; add @<bundleHash>");
-                        }
-                        selected = candidate;
-                    }
-                }
-                if (selected == null) {
-                    throw new IllegalStateException("generator selection '" + selection + "' not found in " + packagesRoot);
-                }
-            }
-            String packageId = selected.getParent().getFileName().toString();
-            String packageHash = selected.getFileName().toString();
-            LoadedGenerator loaded = GeneratorBundle.read(selected);
-            require(packageId.equals(loaded.document().id()) && packageHash.equals(loaded.bundleHash()),
-                    "library package directory does not match its manifest");
-            String loadedCapability = loaded.document().capability();
-            require("portable".equals(loadedCapability) || "h1-exact".equals(loadedCapability),
-                    "unsupported package capability: " + loadedCapability);
-            id = loaded.document().id();
-            name = loaded.document().name();
-            entryClass = loaded.document().entryClass();
-            documentHash = loaded.documentHash();
-            bundleHash = loaded.bundleHash();
-            generator = loaded.compiled().generator();
-            System.out.println("[GeneratorLab] " + VERSION + " loaded-external id=" + id + " name=" + name
-                    + " entryClass=" + entryClass + " capability=" + loadedCapability
-                    + " documentHash=" + documentHash + " bundleHash=" + bundleHash
-                    + " package=" + selected);
-            System.out.flush();
-        } catch (Throwable error) {
-            throw new IllegalStateException("GeneratorLab external package initialization failed: " + error, error);
-        }
-    }
-
     private static Path libraryRoot() {
         String override = System.getProperty("farlands.generatorlab.home");
         if (override == null || override.isBlank()) {
@@ -201,6 +120,118 @@ public final class StandaloneGeneratorRuntime {
                 .resolve("generatorlab");
     }
 
+    private static void applyExternal(LoadedGenerator loaded, Path selected) {
+        String loadedCapability = loaded.document().capability();
+        require("portable".equals(loadedCapability) || "h1-exact".equals(loadedCapability),
+                "unsupported package capability: " + loadedCapability);
+        id = loaded.document().id();
+        name = loaded.document().name();
+        entryClass = loaded.document().entryClass();
+        documentHash = loaded.documentHash();
+        bundleHash = loaded.bundleHash();
+        generator = loaded.compiled().generator();
+        System.out.println("[GeneratorLab] " + VERSION + " loaded-external id=" + id + " name=" + name
+                + " entryClass=" + entryClass + " capability=" + loadedCapability
+                + " documentHash=" + documentHash + " bundleHash=" + bundleHash
+                + " package=" + selected);
+        System.out.flush();
+    }
+
+    /**
+     * Existing world marker path: load exactly id@bundleHash from the library,
+     * independent of config and of how many other packages are installed.
+     */
+    private static void loadExternalForMarker(String markerId, String markerDocument, String markerBundle) {
+        require(ID.matcher(markerId).matches(), "invalid marker id: " + markerId);
+        require(HEX64.matcher(markerDocument).matches() && HEX64.matcher(markerBundle).matches(),
+                "invalid marker hashes");
+        Path selected = libraryRoot().resolve("packages").resolve(markerId).resolve(markerBundle);
+        if (!Files.isDirectory(selected)) {
+            throw new IllegalStateException("world marker requires generator package " + markerId + "@"
+                    + markerBundle + " but it is not installed at " + selected);
+        }
+        LoadedGenerator loaded = GeneratorBundle.read(selected);
+        require(markerId.equals(loaded.document().id()) && markerBundle.equals(loaded.bundleHash()),
+                "library package directory does not match its manifest");
+        require(markerDocument.equals(loaded.documentHash()),
+                "bound generator document hash does not match the package");
+        applyExternal(loaded, selected);
+    }
+
+    /**
+     * New world path: one package is automatic; several require
+     * config/generatorlab.properties generator=<id> or <id>@<bundleHash>.
+     * Returns false when no packages are installed (new world remains vanilla).
+     */
+    private static boolean selectAndLoadExternalForNewWorld() throws IOException {
+        Path root = libraryRoot();
+        Path packagesRoot = root.resolve("packages");
+        List<Path> packages = new ArrayList<>();
+        if (Files.isDirectory(packagesRoot)) {
+            try (Stream<Path> ids = Files.list(packagesRoot)) {
+                for (Path idDir : ids.filter(Files::isDirectory).sorted().toList()) {
+                    try (Stream<Path> hashes = Files.list(idDir)) {
+                        hashes.filter(Files::isDirectory).sorted().forEach(packages::add);
+                    }
+                }
+            }
+        }
+        if (packages.isEmpty()) {
+            System.out.println("[GeneratorLab] " + VERSION + " no library generator under " + root
+                    + "; new world left vanilla");
+            System.out.flush();
+            return false;
+        }
+        Path selected = packages.get(0);
+        if (packages.size() > 1) {
+            Path configFile = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                    .resolve("generatorlab.properties");
+            String selection = "";
+            if (Files.isRegularFile(configFile)) {
+                Properties properties = new Properties();
+                try (InputStream config = Files.newInputStream(configFile)) {
+                    properties.load(config);
+                }
+                selection = properties.getProperty("generator", "").trim();
+            }
+            if (selection.isEmpty()) {
+                throw new IllegalStateException("multiple generator packages in " + packagesRoot
+                        + "; set generator=<id> (or <id>@<bundleHash>) in " + configFile);
+            }
+            String wantedId;
+            String wantedHash = "";
+            int at = selection.indexOf('@');
+            if (at >= 0) {
+                wantedId = selection.substring(0, at);
+                wantedHash = selection.substring(at + 1);
+            } else {
+                wantedId = selection;
+            }
+            selected = null;
+            for (Path candidate : packages) {
+                String candidateId = candidate.getParent().getFileName().toString();
+                String candidateHash = candidate.getFileName().toString();
+                if (candidateId.equals(wantedId) && (wantedHash.isEmpty() || candidateHash.equals(wantedHash))) {
+                    if (selected != null) {
+                        throw new IllegalStateException("generator selection '" + selection
+                                + "' matches more than one package; add @<bundleHash>");
+                    }
+                    selected = candidate;
+                }
+            }
+            if (selected == null) {
+                throw new IllegalStateException("generator selection '" + selection + "' not found in " + packagesRoot);
+            }
+        }
+        String packageId = selected.getParent().getFileName().toString();
+        String packageHash = selected.getFileName().toString();
+        LoadedGenerator loaded = GeneratorBundle.read(selected);
+        require(packageId.equals(loaded.document().id()) && packageHash.equals(loaded.bundleHash()),
+                "library package directory does not match its manifest");
+        applyExternal(loaded, selected);
+        return true;
+    }
+
     private static void require(boolean condition, String message) {
         if (!condition) {
             throw new IllegalArgumentException(message);
@@ -216,12 +247,13 @@ public final class StandaloneGeneratorRuntime {
     }
 
     /**
-     * Called at {@code MinecraftServer.createLevels} HEAD. Binds a marker or
-     * activates only for a new world; an existing unmarked world is left alone.
+     * Called at {@code MinecraftServer.createLevels} HEAD. In external mode the
+     * world marker is resolved before any config/single-package default; an
+     * existing world without a marker is never modified.
      */
     public static synchronized void bindWorld(MinecraftServer server) {
         active = false;
-        if (generator == null) {
+        if (!externalMode && generator == null) {
             return;
         }
         Path worldDir = server.getWorldPath(LevelResource.ROOT);
@@ -235,10 +267,18 @@ public final class StandaloneGeneratorRuntime {
                 } catch (RuntimeException e) {
                     throw new IllegalStateException("GeneratorLab binding is unreadable: " + marker, e);
                 }
-                if (!BINDING_SCHEMA.equals(bound.get("schema").getAsString())
-                        || !id.equals(bound.get("id").getAsString())
-                        || !documentHash.equals(bound.get("documentHash").getAsString())
-                        || !bundleHash.equals(bound.get("bundleHash").getAsString())) {
+                String markerId = bound.get("id").getAsString();
+                String markerDocument = bound.get("documentHash").getAsString();
+                String markerBundle = bound.get("bundleHash").getAsString();
+                require(BINDING_SCHEMA.equals(bound.get("schema").getAsString())
+                                && ID.matcher(markerId).matches()
+                                && HEX64.matcher(markerDocument).matches()
+                                && HEX64.matcher(markerBundle).matches(),
+                        "GeneratorLab binding is malformed: " + marker);
+                if (externalMode) {
+                    loadExternalForMarker(markerId, markerDocument, markerBundle);
+                } else if (!id.equals(markerId) || !documentHash.equals(markerDocument)
+                        || !bundleHash.equals(markerBundle)) {
                     throw new IllegalStateException("GeneratorLab: world is bound to a different generator build ("
                             + bound + "); installed export is id=" + id + " documentHash=" + documentHash
                             + " bundleHash=" + bundleHash);
@@ -257,19 +297,37 @@ public final class StandaloneGeneratorRuntime {
                 System.out.flush();
                 return;
             }
+            if (externalMode && !selectAndLoadExternalForNewWorld()) {
+                return;
+            }
             JsonObject binding = new JsonObject();
             binding.addProperty("schema", BINDING_SCHEMA);
             binding.addProperty("id", id);
             binding.addProperty("documentHash", documentHash);
             binding.addProperty("bundleHash", bundleHash);
-            Files.createDirectories(root);
-            Files.writeString(marker, GSON.toJson(binding) + "\n", StandardCharsets.UTF_8);
+            writeAtomic(marker, GSON.toJson(binding) + "\n");
             active = true;
             System.out.println("[GeneratorLab] " + VERSION + " active=new-world id=" + id
                     + " documentHash=" + documentHash + " bundleHash=" + bundleHash);
             System.out.flush();
         } catch (IOException e) {
             throw new IllegalStateException("GeneratorLab cannot bind world: " + e, e);
+        }
+    }
+
+    private static void writeAtomic(Path target, String text) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + ProcessHandle.current().pid()
+                + "-" + System.nanoTime());
+        Files.writeString(temp, text, StandardCharsets.UTF_8);
+        try {
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 
@@ -285,7 +343,7 @@ public final class StandaloneGeneratorRuntime {
     public static NoiseRouter createRouter(NoiseRouter vanilla, long seed) {
         DensityGenerator current = generator;
         if (current == null) {
-            throw new IllegalStateException("GeneratorLab has no embedded generator");
+            throw new IllegalStateException("GeneratorLab has no active generator");
         }
         return new NoiseRouter(vanilla.temperature(), vanilla.vegetation(), vanilla.continents(),
                 vanilla.erosion(), vanilla.depth(), vanilla.ridges(), vanilla.chunkSurfaceLevel(),
