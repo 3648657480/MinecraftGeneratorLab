@@ -101,6 +101,21 @@ H1 的目的不只是“做一个地形编辑器”：**玩家在 H1 驱动下�
 8. `GL2.07` 验收：H1 exact 1e15/1e307/换帧逐格 0/98,304；portable 回归；同一包原版普通坐标对照；
    旧世界/多包/错版本拒绝；文档/账本。
 
+## 7.1 性能优化后的 exact 语义（GL2.09 / GL2.10，2026-12-20）
+
+- `ExactGradientNoise.sampleVolume(Runnable)` 提供线程局部的体积采样缓存，仅在一次同步
+  `sampleVolume` 内复用；键包含完整坐标/scale/seed/octaves/参数，退出或异常时恢复，不跨帧、
+  不跨 generator 共享。旧 `fbm`/`ridged`/`sample` 的 DECIMAL128 输出由 raw-float 基线锁定。
+- 为让 3D 噪声可玩，新增 **opt-in** `ExactGradientNoise.fbmBinary64V1(...)`（version 1）：
+  八度的坐标缩放、floor/格点选择仍用精确 BigDecimal；格内残差转 binary64，fade/梯度/插值/
+  振幅归一化用 IEEE 754 binary64。因此它可能与 DECIMAL128 的 `fbm` 有低位差异，且格点附近的
+  极小噪声可能被舍入为 0。旧 `fbm` 仍保留 DECIMAL128，不被替换。
+- `island.fbm3d` 的 exact 模板与 exact 节点图的 `noise.fbm` 现在发射 `fbmBinary64V1(...)`；
+  exact 高度场模板、ridged 及其它原语仍是 DECIMAL128。一次 98,304 格 H1 区块对比（seed 1729,
+  chunk (3,−2), exact island 默认参数）在 binary64 与 DECIMAL128 下**保存方块状态全相同**，
+  这只是该固定样例的结果，不是逐位等价承诺。需要严格 DECIMAL128 的旧生成器包/旧文档不自动
+  改写；重新从模板生成会得到新的 documentHash/bundleHash。
+
 ## 8. 明确不做/仍 paused
 
 - 第三方坐标破限 Mod 适配（含 Ultimate Scaler）——暂缓，不是 v2 阻塞项。

@@ -244,7 +244,7 @@ public final class Templates {
                         BigDecimal x = new BigDecimal(p.x()).multiply(new BigDecimal("%s"));
                         BigDecimal y = new BigDecimal(p.y()).multiply(new BigDecimal("%s"));
                         BigDecimal z = new BigDecimal(p.z()).multiply(new BigDecimal("%s"));
-                        BigDecimal v = n.fbm(x, y, z, %d, new BigDecimal("%s"), new BigDecimal("%s"));
+                        BigDecimal v = BigDecimal.valueOf(n.fbmBinary64V1(x, y, z, %d, new BigDecimal("%s"), new BigDecimal("%s")));
                         BigDecimal absY = new BigDecimal(p.y());
                         BigDecimal vertical = ExactMath.mul(new BigDecimal("%s"),
                                 ExactMath.sub(absY, new BigDecimal("%s")));

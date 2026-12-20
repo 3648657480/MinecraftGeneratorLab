@@ -163,6 +163,47 @@ class ExactPrimitivesTest {
     }
 
     @Test
+    void binary64FbmKeepsExactLatticeCoordinatesAndItsOwnRounding() {
+        ExactGradientNoise noise = new ExactGradientNoise(1729);
+        BigDecimal persistence = new BigDecimal("0.613");
+        BigDecimal lacunarity = new BigDecimal("1.73");
+        BigInteger far = BigInteger.TEN.pow(307);
+        BigDecimal y = scaled(far.negate().add(BigInteger.valueOf(23)));
+        BigDecimal z = scaled(far.add(BigInteger.valueOf(17)));
+        boolean differsFromDecimal = false;
+        for (BigDecimal x : new BigDecimal[]{
+                scaled(far), scaled(far.add(BigInteger.ONE)), scaled(far.negate()),
+                new BigDecimal("-1.00000000000000000000000000000000001"),
+                new BigDecimal("9223372036854775807.875"),
+                new BigDecimal("9223372036854775808.125")}) {
+            double binary = noise.fbmBinary64V1(x, y, z, 4, persistence, lacunarity);
+            double decimal = noise.fbm(x, y, z, 4, persistence, lacunarity).doubleValue();
+            assertEquals(decimal, binary, 2e-14);
+            differsFromDecimal |= Double.doubleToRawLongBits(decimal) != Double.doubleToRawLongBits(binary);
+            assertNotEquals(binary, noise.fbmBinary64V1(x.add(FREQ), y, z, 4, persistence, lacunarity));
+            assertNotEquals(binary, noise.fbmBinary64V1(x, y.add(FREQ), z, 4, persistence, lacunarity));
+            assertNotEquals(binary, noise.fbmBinary64V1(x, y, z.add(FREQ), 4, persistence, lacunarity));
+            ExactGradientNoise.sampleVolume(() -> {
+                for (int repeat = 0; repeat < 2; repeat++) {
+                    assertEquals(Double.doubleToRawLongBits(binary), Double.doubleToRawLongBits(
+                            noise.fbmBinary64V1(x, y, z, 4, persistence, lacunarity)));
+                }
+            });
+        }
+        assertTrue(differsFromDecimal);
+    }
+
+    @Test
+    void binary64V1CanRoundAwayNoiseNearALatticeBoundary() {
+        ExactGradientNoise noise = new ExactGradientNoise(1729);
+        BigDecimal x = new BigDecimal("-1.00000000000000001");
+        BigDecimal zero = BigDecimal.ZERO;
+        BigDecimal one = BigDecimal.ONE;
+        assertDensityBits(0xa33877aa, noise.fbm(x, zero, zero, 1, one, one));
+        assertEquals(0L, Double.doubleToRawLongBits(noise.fbmBinary64V1(x, zero, zero, 1, one, one)));
+    }
+
+    @Test
     void exactMathAndDensityNarrowingAreFixed() {
         BigDecimal a = ExactMath.number("1.5");
         assertEquals(0, ExactMath.add(a, ExactMath.number("3.5")).compareTo(new BigDecimal("5")));

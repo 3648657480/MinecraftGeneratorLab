@@ -268,7 +268,40 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL2.09 exact 性能优化（closed；3D fBm 仍为热点）
+## GL2.10 3D exact 性能（binary64 V1 接入 island/fbm，closed）
+
+Codex CLI 第二轮（[Codex 报告](../build/generatorlab/v2/codex-perf2-final.md)）：
+- `ExactGradientNoise` 新增 **opt-in** `fbmBinary64V1(BigDecimal x,y,z,octaves,persistence,lacunarity)`：
+  octave 坐标缩放/floor/格点选择仍用精确 BigDecimal；格内残差、fade、梯度、插值、振幅归一化用
+  binary64。默认 `fbm`/`ridged` 仍是原 DECIMAL128（旧 raw-float 基线已通过）。边界单测
+  `binary64V1CanRoundAwayNoiseNearALatticeBoundary` 明确记录：在 `-1.00000000000000001` 上
+  DECIMAL128 为 `0xa33877aa`，binary64 会舍入成 0；这是显式语义差别，不声称逐位等价。
+- `Templates.exactIsland` 的 fBm 改调 `fbmBinary64V1`；`GraphMaterializer` 的 exact `noise.fbm`
+  同样改调（`ridged` 仍 DECIMAL128）。新 template/graph 文档 hash 改变了；旧的已绑定 exact
+  生成器包仍保留旧代码。文档 [GENERATORLAB-V2.md](GENERATORLAB-V2.md) 已加 §7.1 说明。
+- 实测 H1（新世界，seed 1729，`testgen.grid=1`，chunk (3,−2)，exact island 默认参数）：
+  old DECIMAL128 bundle `[Bench] totalMs=37166.198`，新 binary64 bundle `totalMs=2421.033`；
+  两次保存后的 98,304 格状态 SHA 都是 `cfdb452e957951ef03b44a3076d13c8df4286c655ca916f7b9950ae45f013ba2`
+  （该固定样例全相同）。证据
+  [perf-h1-exact-island-before.log](../build/generatorlab/v2/perf-h1-exact-island-before.log)、
+  [perf-h1-exact-island-after.log](../build/generatorlab/v2/perf-h1-exact-island-after.log)、
+  [before-states](../build/generatorlab/v2/perf-h1-exact-island-before-states/summary.json)、
+  [after-states](../build/generatorlab/v2/perf-h1-exact-island-after-states/summary.json)。
+- vanilla `generatorlab_runtime` 1.0.4（125,501 字节摊平 jar，含 binary64 API）：同新包
+  `exact_island_fast`（docHash `af6246ce…`、bundleHash `bd32c2ec…`）新世界 forceload 全墙钟
+  **3,797 ms**；保存后区块状态 SHA 与 H1 after 相同 `cfdb452e…`；日志只有一次
+  `Can't keep up ... 3249ms` 警告，无 Watchdog/异常
+  （[perf-runtime-exact-island.log](../build/generatorlab/v2/perf-runtime-exact-island.log)、
+  [perf-runtime-exact-island-rcon.log](../build/generatorlab/v2/perf-runtime-exact-island-rcon.log)、
+  [perf-runtime-exact-island-dump.log](../build/generatorlab/v2/perf-runtime-exact-island-dump.log)）。
+- 微基准（Codex，98,304 samples）：island 3D fBm DECIMAL128 1,514/1,572/1,531 ms (near/+1e307/−1e307)
+  → binary64 V1 82/95/75 ms；H1 matched 对比 14.03s→1.43s（另一轮历史基线 37.17s）。纯 3D
+  ridged 仍走 DECIMAL128，可能是后续热点；其它 exact 值及 H1/vanilla 的线性高度场仍由前轮
+  plane cache 优化。
+- 构建：core tests、mod compile、standalone build 通过；`perf2-wire-tests.log`、`perf2-standalone-build.log`
+  在 build/generatorlab/v2。此优化变更 exact 模板/图生成结果的可能低位差异（样例状态相同但不承诺）。
+
+## GL2.09 exact 性能优化（closed；3D fBm 已由 GL2.10 接手）
 
 Codex CLI 按性能提示实现（[Codex 报告](../build/generatorlab/v2/codex-perf-final.md)，未 commit）：
 - `ExactGradientNoise` 新增 `sampleVolume(Runnable)` 线程局部 volume 缓存：同一次 `sampleVolume`

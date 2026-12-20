@@ -295,11 +295,17 @@ public final class GraphMaterializer {
                 body.append("        ExactGradientNoise n").append(index).append(" = cache").append(index)
                         .append(".computeIfAbsent(p.seed(), s -> new ExactGradientNoise(s ^ (").append(salt)
                         .append("L)));\n");
-                body.append("        BigDecimal ").append(var).append(" = n").append(index).append('.')
-                        .append(type.equals("noise.fbm") ? "fbm" : "ridged").append('(').append(x).append(", ")
-                        .append(y).append(", ").append(z).append(", ").append(octaves)
-                        .append(", new BigDecimal(\"").append(persistenceText).append("\"), new BigDecimal(\"")
-                        .append(lacunarityText).append("\"));\n");
+                if (type.equals("noise.fbm")) {
+                    body.append("        BigDecimal ").append(var).append(" = BigDecimal.valueOf(n").append(index)
+                            .append(".fbmBinary64V1(").append(x).append(", ").append(y).append(", ").append(z)
+                            .append(", ").append(octaves).append(", new BigDecimal(\"").append(persistenceText)
+                            .append("\"), new BigDecimal(\"").append(lacunarityText).append("\")));\n");
+                } else {
+                    body.append("        BigDecimal ").append(var).append(" = n").append(index)
+                            .append(".ridged(").append(x).append(", ").append(y).append(", ").append(z)
+                            .append(", ").append(octaves).append(", new BigDecimal(\"").append(persistenceText)
+                            .append("\"), new BigDecimal(\"").append(lacunarityText).append("\"));\n");
+                }
             }
             case "output" -> body.append("        BigDecimal ").append(var).append(" = v")
                     .append(variable.get(node.inputs().get("value"))).append(";\n");

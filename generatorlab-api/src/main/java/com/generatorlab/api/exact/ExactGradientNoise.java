@@ -70,36 +70,49 @@ public final class ExactGradientNoise {
     }
 
     private BigDecimal sample(BigDecimal x, BigDecimal y, BigDecimal z, VolumeCache cache) {
-        Axis fx = axis(x, cache);
-        Axis fy = axis(y, cache);
-        Axis fz = axis(z, cache);
+        return sample(axis(x, cache), axis(y, cache), axis(z, cache));
+    }
+
+    private BigDecimal sample(Axis fx, Axis fy, Axis fz) {
         BigDecimal u = fx.fade;
         BigDecimal v = fy.fade;
         BigDecimal w = fz.fade;
-        long hx0 = mix64(seedHash ^ fx.cell);
-        long hx1 = mix64(seedHash ^ (fx.cell + 1));
-        long iy0 = fy.cell + 0x9e3779b97f4a7c15L;
-        long iz0 = fz.cell * 0xc2b2ae3d27d4eb4fL;
-        long iz1 = iz0 + 0xc2b2ae3d27d4eb4fL;
-        long h00 = mix64(hx0 ^ iy0);
-        long h10 = mix64(hx1 ^ iy0);
-        long h01 = mix64(hx0 ^ (iy0 + 1));
-        long h11 = mix64(hx1 ^ (iy0 + 1));
-
-        BigDecimal n000 = grad(mix64(h00 ^ iz0), fx.frac, fy.frac, fz.frac);
-        BigDecimal n100 = grad(mix64(h10 ^ iz0), fx.previous, fy.frac, fz.frac);
-        BigDecimal n010 = grad(mix64(h01 ^ iz0), fx.frac, fy.previous, fz.frac);
-        BigDecimal n110 = grad(mix64(h11 ^ iz0), fx.previous, fy.previous, fz.frac);
-        BigDecimal n001 = grad(mix64(h00 ^ iz1), fx.frac, fy.frac, fz.previous);
-        BigDecimal n101 = grad(mix64(h10 ^ iz1), fx.previous, fy.frac, fz.previous);
-        BigDecimal n011 = grad(mix64(h01 ^ iz1), fx.frac, fy.previous, fz.previous);
-        BigDecimal n111 = grad(mix64(h11 ^ iz1), fx.previous, fy.previous, fz.previous);
+        int hashes = cornerGradients(fx.cell, fy.cell, fz.cell);
+        BigDecimal n000 = grad(hashes, fx.frac, fy.frac, fz.frac);
+        BigDecimal n100 = grad(hashes >>> 4, fx.previous, fy.frac, fz.frac);
+        BigDecimal n010 = grad(hashes >>> 8, fx.frac, fy.previous, fz.frac);
+        BigDecimal n110 = grad(hashes >>> 12, fx.previous, fy.previous, fz.frac);
+        BigDecimal n001 = grad(hashes >>> 16, fx.frac, fy.frac, fz.previous);
+        BigDecimal n101 = grad(hashes >>> 20, fx.previous, fy.frac, fz.previous);
+        BigDecimal n011 = grad(hashes >>> 24, fx.frac, fy.previous, fz.previous);
+        BigDecimal n111 = grad(hashes >>> 28, fx.previous, fy.previous, fz.previous);
 
         BigDecimal a = lerp(u, n000, n100);
         BigDecimal b = lerp(u, n010, n110);
         BigDecimal c = lerp(u, n001, n101);
         BigDecimal d = lerp(u, n011, n111);
         return lerp(w, lerp(v, a, b), lerp(v, c, d));
+    }
+
+    private int cornerGradients(long x, long y, long z) {
+        long hx0 = mix64(seedHash ^ x);
+        long hx1 = mix64(seedHash ^ (x + 1));
+        long iy0 = y + 0x9e3779b97f4a7c15L;
+        long iz0 = z * 0xc2b2ae3d27d4eb4fL;
+        long iz1 = iz0 + 0xc2b2ae3d27d4eb4fL;
+        long h00 = mix64(hx0 ^ iy0);
+        long h10 = mix64(hx1 ^ iy0);
+        long h01 = mix64(hx0 ^ (iy0 + 1));
+        long h11 = mix64(hx1 ^ (iy0 + 1));
+        // Pack the eight four-bit gradient selectors in interpolation order.
+        return gradient(h00 ^ iz0) | gradient(h10 ^ iz0) << 4
+                | gradient(h01 ^ iz0) << 8 | gradient(h11 ^ iz0) << 12
+                | gradient(h00 ^ iz1) << 16 | gradient(h10 ^ iz1) << 20
+                | gradient(h01 ^ iz1) << 24 | gradient(h11 ^ iz1) << 28;
+    }
+
+    private static int gradient(long hashInput) {
+        return (int) mix64(hashInput) & 15;
     }
 
     /**
@@ -112,6 +125,85 @@ public final class ExactGradientNoise {
     public BigDecimal fbm(BigDecimal x, BigDecimal y, BigDecimal z, int octaves,
                           BigDecimal persistence, BigDecimal lacunarity) {
         return fractal(x, y, z, octaves, persistence, lacunarity, false);
+    }
+
+    /**
+     * Opt-in binary64 fBm, version 1. Coordinates are scaled and floored in
+     * exact decimal arithmetic at each octave, with the same lattice hash as
+     * {@link #fbm}. The two local offsets are independently narrowed to doubles.
+     * Fades, gradients, interpolation, weights and normalization use IEEE 754
+     * binary64 arithmetic. Results can differ from DECIMAL128, even after float
+     * conversion, and local offsets closer than binary64 resolution can coincide.
+     */
+    public double fbmBinary64V1(BigDecimal x, BigDecimal y, BigDecimal z, int octaves,
+                                BigDecimal persistence, BigDecimal lacunarity) {
+        checkShape(octaves, persistence, lacunarity);
+        VolumeCache cache = VOLUME_CACHE.get();
+        BinaryAxis[] xs = binaryAxes(x, octaves, lacunarity, cache);
+        BinaryAxis[] ys = binaryAxes(y, octaves, lacunarity, cache);
+        BinaryAxis[] zs = binaryAxes(z, octaves, lacunarity, cache);
+        double sum = 0;
+        double total = 0;
+        double amplitude = 1;
+        double decay = persistence.doubleValue();
+        for (int octave = 0; octave < octaves; octave++) {
+            sum += sampleBinary(xs[octave], ys[octave], zs[octave]) * amplitude;
+            total += amplitude;
+            amplitude *= decay;
+        }
+        return sum / total;
+    }
+
+    private double sampleBinary(BinaryAxis x, BinaryAxis y, BinaryAxis z) {
+        int hashes = cornerGradients(x.cell, y.cell, z.cell);
+        double a = lerp(x.fade, grad(hashes, x.frac, y.frac, z.frac),
+                grad(hashes >>> 4, x.previous, y.frac, z.frac));
+        double b = lerp(x.fade, grad(hashes >>> 8, x.frac, y.previous, z.frac),
+                grad(hashes >>> 12, x.previous, y.previous, z.frac));
+        double c = lerp(x.fade, grad(hashes >>> 16, x.frac, y.frac, z.previous),
+                grad(hashes >>> 20, x.previous, y.frac, z.previous));
+        double d = lerp(x.fade, grad(hashes >>> 24, x.frac, y.previous, z.previous),
+                grad(hashes >>> 28, x.previous, y.previous, z.previous));
+        return lerp(z.fade, lerp(y.fade, a, b), lerp(y.fade, c, d));
+    }
+
+    private static double lerp(double t, double a, double b) {
+        return a + t * (b - a);
+    }
+
+    private static double grad(int hash, double x, double y, double z) {
+        int h = hash & 15;
+        double u = h < 8 ? x : y;
+        double v = h < 4 ? y : (h == 12 || h == 14 ? x : z);
+        return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    }
+
+    private static BinaryAxis[] binaryAxes(BigDecimal value, int octaves, BigDecimal lacunarity, VolumeCache cache) {
+        if (cache == null) {
+            return buildBinaryAxes(value, octaves, lacunarity);
+        }
+        OctaveAxis key = new OctaveAxis(value, octaves, lacunarity);
+        BinaryAxis[] axes = cache.binaryAxes.get(key);
+        if (axes == null) {
+            axes = buildBinaryAxes(value, octaves, lacunarity);
+            remember(cache.binaryAxes, key, axes, VolumeCache.OCTAVE_AXIS_LIMIT);
+        }
+        return axes;
+    }
+
+    private static BinaryAxis[] buildBinaryAxes(BigDecimal value, int octaves, BigDecimal lacunarity) {
+        BinaryAxis[] axes = new BinaryAxis[octaves];
+        for (int octave = 0; octave < octaves; octave++) {
+            BigDecimal floor = value.setScale(0, RoundingMode.FLOOR);
+            BigDecimal fraction = value.subtract(floor);
+            double t = fraction.doubleValue();
+            double fade = (t * t * t) * (t * (t * 6 - 15) + 10);
+            axes[octave] = new BinaryAxis(floor.longValue(), t, fraction.subtract(ONE).doubleValue(), fade);
+            if (octave + 1 < octaves) {
+                value = value.multiply(lacunarity);
+            }
+        }
+        return axes;
     }
 
     /**
@@ -154,8 +246,7 @@ public final class ExactGradientNoise {
             sum = sum.add(n.multiply(amplitude, ExactMath.CONTEXT), ExactMath.CONTEXT);
             totalAmplitude = totalAmplitude.add(amplitude, ExactMath.CONTEXT);
             amplitude = amplitude.multiply(persistence, ExactMath.CONTEXT);
-            // Keep coordinate scaling unlimited: DECIMAL128 would lose the
-            // next octave's fractional part at large absolute coordinates.
+            // Unlimited scaling preserves the fraction at distant coordinates.
             fx = fx.multiply(lacunarity);
             fy = fy.multiply(lacunarity);
             fz = fz.multiply(lacunarity);
@@ -224,16 +315,26 @@ public final class ExactGradientNoise {
         return a.add(t.multiply(b.subtract(a, ExactMath.CONTEXT), ExactMath.CONTEXT), ExactMath.CONTEXT);
     }
 
-    private static BigDecimal grad(long hash, BigDecimal x, BigDecimal y, BigDecimal z) {
-        int h = (int) (hash & 15);
+    private static BigDecimal grad(int hash, BigDecimal x, BigDecimal y, BigDecimal z) {
+        int h = hash & 15;
         BigDecimal u = h < 8 ? x : y;
         BigDecimal v = h < 4 ? y : (h == 12 || h == 14 ? x : z);
-        BigDecimal a = (h & 1) == 0 ? u : u.negate();
-        BigDecimal b = (h & 2) == 0 ? v : v.negate();
-        return a.add(b, ExactMath.CONTEXT);
+        // HALF_EVEN rounding is symmetric under negation.
+        return switch (h & 3) {
+            case 0 -> u.add(v, ExactMath.CONTEXT);
+            case 1 -> v.subtract(u, ExactMath.CONTEXT);
+            case 2 -> u.subtract(v, ExactMath.CONTEXT);
+            default -> u.add(v, ExactMath.CONTEXT).negate();
+        };
     }
 
     private record Axis(long cell, BigDecimal frac, BigDecimal previous, BigDecimal fade) {
+    }
+
+    private record BinaryAxis(long cell, double frac, double previous, double fade) {
+    }
+
+    private record OctaveAxis(BigDecimal value, int octaves, BigDecimal lacunarity) {
     }
 
     private record PlanePoint(long seedHash, BigDecimal x, BigDecimal y, BigDecimal z) {
@@ -245,9 +346,11 @@ public final class ExactGradientNoise {
 
     private static final class VolumeCache {
         private static final int AXIS_LIMIT = 8192;
+        private static final int OCTAVE_AXIS_LIMIT = 1024;
         private static final int PLANE_LIMIT = 1024;
 
         private final Map<BigDecimal, Axis> axes = new HashMap<>();
+        private final Map<OctaveAxis, BinaryAxis[]> binaryAxes = new HashMap<>();
         private final Map<PlanePoint, BigDecimal> planeSamples = new HashMap<>();
         private final Map<FractalPoint, BigDecimal> planeFractals = new HashMap<>();
     }
