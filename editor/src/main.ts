@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
+import { publishLibraryPackage } from './publish';
 
 const rootDir = app.isPackaged
   ? process.resourcesPath
@@ -153,19 +154,12 @@ function registerIpc(): void {
       if (!/^[0-9a-f]{64}$/.test(manifest.bundleHash)) {
         throw new Error('bundleHash 非法：' + manifest.bundleHash);
       }
-      const root = path.join(versionDir, 'generatorlab', 'packages', manifest.id);
-      const target = path.join(root, manifest.bundleHash);
-      await fs.mkdir(root, { recursive: true });
-      const staging = target + '.tmp-' + process.pid;
-      await fs.rm(staging, { recursive: true, force: true });
-      await fs.cp(result.outDir, staging, { recursive: true });
-      await fs.rm(target, { recursive: true, force: true });
-      await fs.rename(staging, target);
+      const published = await publishLibraryPackage(versionDir, result.outDir, manifest);
       return {
         canceled: false,
         versionDir,
         worldDir: versionDir,
-        packageDir: target,
+        packageDir: published.packageDir,
         id: manifest.id,
         documentHash: manifest.documentHash,
         bundleHash: manifest.bundleHash,

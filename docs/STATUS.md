@@ -317,8 +317,17 @@ GL2.08 P1 进展：
   `Electron --smoke` 通过（[editor-build4.log](../build/generatorlab/v2/editor-build4.log)、
   [editor-smoke4.log](../build/generatorlab/v2/editor-smoke4.log)）。
 
-**仍待**：Electron 安装发布的 staging/并发/备份恢复；H1 创建世界只列内建 provider；
-包清单 runtime 兼容字段；exact 性能（约 24s/区块）；seed 大整数的 UI 实点回归未加。
+- **Electron 安装发布 staging**：新增 `editor/src/publish.ts` `publishLibraryPackage`。先复制到
+  唯一临时目录 `.tmp-<pid>-<time>-<rand>` 并校验 staged manifest=compiled manifest；同 hash
+  已存在且 manifest 一致则幂等返回（`created:false`）；corrupt/不一致旧目录先改名为
+  `.bak-*`，rename staging 成功后再删除备份，rename 失败回滚旧目录并清 staging。main.ts 的
+  `glab:install-library` 改调该函数。新增 `editor/test/publish.test.mjs` 覆盖发布、幂等、坏目标替换，
+  `npm test` **4 项全过**（[editor-test5.log](../build/generatorlab/v2/editor-test5.log)），
+  Electron smoke 仍通过（[editor-smoke5.log](../build/generatorlab/v2/editor-smoke5.log)）。
+
+**仍待**：H1 创建世界只列内建 provider；包清单 runtime 兼容版本字段；exact 性能（约 24s/区块）；
+seed 大整数的 UI 实点回归未加；并发的同进程 IPC 实跑未做（唯一 staging 与幂等已实现）。
+GL2.08 继续 active。
 GL2.08 继续 active。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
