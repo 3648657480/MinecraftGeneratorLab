@@ -201,6 +201,17 @@ capability=h1-exact`、`exact-terrain-v1 enabled=true`（H1）。代价：单区
 结论更新：原版 runtime 的 exact 包普通坐标域**已通过**（轻量 1 八度包）；4 八度 `exact_hills`
 的 vanilla 失败单独保留为性能限制，不覆盖此结果。更早的 1e307 密度帧无关证据仍是 `exact_hills`。
 
+GL2.07 负向补测（均 `POLICY VIOLATION`，未进入 Done/未运行世界）：
+- `-Dfarlands.noise=generatorlab` 新世界：`noise=generatorlab is retired; use noise=lab:<id>@<bundleHash>`（
+  [h1-old-noise-rejected.log](../build/generatorlab/v2/h1-old-noise-rejected.log)）。
+- 复制 `world-v2-lab` 为 `world-v2-lab-tamper`，翻转快照 `Generator_rolling_hills.class` 一个字节，
+  `noise=lab:rolling_hills@6741cc…` 启动：`class hash mismatch for 'generatorlab.generated.Generator_rolling_hills'`
+  （[h1-tampered-snapshot-rejected.log](../build/generatorlab/v2/h1-tampered-snapshot-rejected.log)）。
+- 新世界选 `noise=lab:rolling_hills@000…0`（库中无此 hash、无世界快照）：`generator package is not
+  installed ...`（[h1-missing-package-rejected.log](../build/generatorlab/v2/h1-missing-package-rejected.log)）。
+尚未补：API 版本不符、库更新同 id 新 hash 的旧世界不受影响（已用空库 reload 验证快照独立）、
+多 hash 同 id 世界选择。旧 `noise=generatorlab` 与 `generatorlab.generator` 退役拒绝已实测。
+
 GL2.07（终验/文档，进行中）：本轮把 v2 显著变化写入 `USAGE.md`、`CONFIG.md`、`README.zh-CN.md`、
 `CHANGELOG.md`、`AGENTS.md` 顶部/对应段（v2 定稿链接、`noise=lab:<id>@<bundleHash>`、旧键退役、
 exact/portable、版本库、`generatorlab_runtime`、已知边界）。离线构建
