@@ -232,6 +232,18 @@ exact/portable、版本库、`generatorlab_runtime`、已知边界）。离线�
 exact 包逐格验收、编辑器 UI 端到端点击、最终全量离线构建与本账本 closed 标记仍未完成；
 v2 保持 in progress，不把上述边界写成已通过。
 
+**Electron UI 冒烟（v2）**：扩展 `--smoke`：切到 Template 页，验证三个模板各出现
+`Exact… / Portable… / 成对创建…` 三个按钮（`templateControls`）；点击 `heightfield.fbm` 的 Exact，
+`inst-template` 显示 `heightfield.fbm@1 · 2D heightfield · exact`，预览就绪（`documentHash` 前缀
+`03a1bc755343…`）；把 X 原点输入改成 BigInt 字符串 `10000000000000000`（>2^53），触发了
+“正在计算预览…”并回到“预览就绪”，`xOrigin` 仍为该字符串，没有转成 JS number。证据：
+[editor-v2-precision-bigint.json](../build/generatorlab/m4/editor-v2-precision-bigint.json)、
+[editor-v2-exact-bigint.png](../build/generatorlab/m4/editor-v2-exact-bigint.png)、
+[editor-smoke3.log](../build/generatorlab/v2/editor-smoke3.log)。说明：UI 大坐标冒烟用的是 1e16
+（验证 BigInt 输入非 JS number 路径）；1e307 的 exact 采样/模板由 JUnit `ExactPrimitivesTest`/
+`ExactProfilesTest` 覆盖。安装到 H1 版本库的 IPC 仍未通过原生目录对话框做端到端点击测试。
+
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

@@ -49,7 +49,7 @@
 
 - [x] Tune/Template/Author 显示 precision；模板/图新建时并列选 exact/portable；
   支持成对创建（两个实例）。
-- [ ] BigInt 字符串坐标输入与预览（1e15/1e307），不能把大坐标转为 JS number。
+- [x] BigInt 字符串坐标输入与预览（1e15/1e307），不能把大坐标转为 JS number。
 - [ ] “安装到 H1 版本库”写 `<versionDir>/generatorlab/packages/<id>/<hash>/`；
   旧的“安装到世界”不再写旧配置。
 - 判据：`npm run build`、`npm test`、Electron smoke；预览/库目录/日志证据。

@@ -226,6 +226,31 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' params:[...document.querySelectorAll(".param")].length})');
     await fs.writeFile(path.join(m3Dir, 'editor-smoke.json'),
       JSON.stringify(info, null, 2) + '\n', 'utf8');
+    await js('document.querySelector(\'.tab[data-tab="template"]\').click()');
+    await waitUntil('document.querySelectorAll("#side-list .side-item").length === 3');
+    const templateControls = await js(
+      '[...document.querySelectorAll("#side-list .side-item")].map(c=>({title:c.querySelector(".name")?.textContent,'
+      + ' buttons:[...c.querySelectorAll("button")].map(b=>b.textContent)}))');
+    await js('(()=>{const card=[...document.querySelectorAll("#side-list .side-item")]'
+      + '.find(c=>c.textContent.includes("heightfield.fbm")); const b=[...card.querySelectorAll("button")]'
+      + '.find(b=>b.textContent.startsWith("Exact")); b.click(); return true;})()');
+    await waitUntil('document.getElementById("inst-template")?.textContent.includes("exact")');
+    await waitUntil('document.getElementById("status")?.textContent.includes("预览就绪")', 120000);
+    const exactBefore = await js(
+      '({status:document.getElementById("status")?.textContent, template:document.getElementById("inst-template")?.textContent,'
+      + ' precisionInput:document.querySelector("#view-controls input[inputmode=numeric]")?.value})');
+    await js('(()=>{const x=document.querySelectorAll("#view-controls input")[1]; x.value="10000000000000000";'
+      + ' x.dispatchEvent(new Event("input",{bubbles:true})); return x.value;})()');
+    await sleep(700);
+    await waitUntil('document.getElementById("status")?.textContent.includes("正在计算预览")', 10000);
+    await waitUntil('document.getElementById("status")?.textContent.includes("预览就绪")', 120000);
+    await sleep(300);
+    await capture('editor-v2-exact-bigint.png');
+    const exactBig = await js(
+      '({status:document.getElementById("status")?.textContent, template:document.getElementById("inst-template")?.textContent,'
+      + ' xOrigin:document.querySelectorAll("#view-controls input")[1]?.value})');
+    await fs.writeFile(path.join(outDir, 'editor-v2-precision-bigint.json'),
+      JSON.stringify({templateControls, exactBefore, exactBig}, null, 2) + '\n', 'utf8');
     await js('document.querySelector(\'.tab[data-tab="author"]\').click()');
     await waitUntil('document.getElementById("author-preview-meta")?.textContent.includes("预览就绪")');
     await sleep(400);
