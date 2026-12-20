@@ -5,9 +5,9 @@
 
 更新：2026-12-20
 
-## GeneratorLab / H1 v2（GL2.00–GL2.07，in progress）
+## GeneratorLab / H1 v2（GL2.00–GL2.07 主交付 closed；paused 项见下）
 
-- **in progress**。第二轮设计定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)，本轮清单
+- **closed（v2 主交付）**。第二轮设计定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)，本轮清单
   [TASK.md](TASK.md)。动机：v1 只做 portable 密度，没有实现用户生成器在 H1 极限坐标测试；
   目标改成“一份运行时无关的生成器包，H1 用绝对坐标/exact 驱动测试极限，原版 26.3 Fabric
   用通用 runtime 的 vanilla 驱动直接玩”。
@@ -16,8 +16,17 @@
   H1 版本目录不可变包库 + 世界钉 hash 快照；Lab 导出 neutral 包，兼容工作在实例 runtime；
   主线是共享 `generatorlab_runtime` + 包，同时保留可选自包含分享 jar；
   第三方坐标破限 Mod 暂缓（将来优先 Ultimate Scaler，不预写适配器）。
-- 验收底线：exact 生成器在 H1 1e15/1e307、换帧原点逐格 0/98,304；同一个包在原版普通坐标域
-  可跑；portable 旧结果不回归；缺包/篡改/API 版本不符明确拒绝。v1 的 closed 记录保持原样。
+- 验收结果：exact 生成器在 H1 的 1e15/1e307、正/负坐标、换帧原点、移动 Y origin 做的是
+  **密度层逐点 raw bits 0 差异**（H1 sampler == core）；整个区块全方块状态在 1e307 并不帧无关
+  （差异来自 H1 其它世界生成阶段，已记录，不算 GeneratorLab 密度）；同一个包在原版普通坐标域
+  可跑（`rolling_hills` portable、`exact_slab` h1-exact）；portable 与四个内建模式回归 0 差异；
+  缺包/篡改/退役配置/多包歧义被拒。v1 的 closed 记录保持原样。
+- **paused 附属项（不阻塞 v2 主交付，边界与重启条件）**：(1) 真实启动器的版本目录默认定位只
+  在 `-Dfarlands.generatorlab.home` 覆盖路径实跑，隔离关闭实机定位待真实启动器 profile；
+  (2) Electron“安装到 H1 版本库”原生目录对话框没有自动化/实机点击，重启条件为有人工 GUI 会话；
+  (3) 真正 wide2560 `farlands.y.window` 世界生成未装（日志 ignored），仅验证 frame origin.y 传递；
+  重启条件为 wide2560 补丁集；(4) `mc263_debug` 需官方 Far Lands 旗标未重跑。4 八度 `exact_hills`
+  在原版 runtime 上因慢触发 Server Watchdog 的失败保留为性能边界，不影响轻量 `exact_slab` 的通过。
 
 GL2.00（docs，完成）：新增 `docs/GENERATORLAB-V2.md`（v2 唯一权威）；重写 TASK 为
 GL2.00–GL2.07；STATUS 标 in progress。旧 v1 文档/证据保留作历史。
@@ -242,6 +251,21 @@ v2 保持 in progress，不把上述边界写成已通过。
 [editor-smoke3.log](../build/generatorlab/v2/editor-smoke3.log)。说明：UI 大坐标冒烟用的是 1e16
 （验证 BigInt 输入非 JS number 路径）；1e307 的 exact 采样/模板由 JUnit `ExactPrimitivesTest`/
 `ExactProfilesTest` 覆盖。安装到 H1 版本库的 IPC 仍未通过原生目录对话框做端到端点击测试。
+
+**负坐标与移动 Y origin 的密度帧无关（labprobe）**：
+- 负坐标：绝对 X≈−1.6e307（section origin A=−10^306；B=−10^306+10，同绝对目标），
+  两帧 `farlands.testgen.labprobe` 连续四列（X+0..3，Y=64）的 H1 sampler raw bits 完全相同：
+  `0, 1053752411, 1062462201, 1067654801`，且每点 H1 sampler == core。证据
+  `build/generatorlab/v2/h1-exact-far307-neg-labprobe-{a,b}.log`。
+- 移动 Y origin：A `testgen.origin=0,1000000,0`、labprobe Y=64；B `0,1000001,0`、labprobe Y=48；
+  两者都得到绝对 Y=16,000,064，X+0..3 的 bits 完全相同（`−881581056, −881581056, −881581057,
+  −881581057`），且每点 H1 sampler == core。证据
+  `build/generatorlab/v2/h1-exact-ywin-labprobe-{a,b}.log`。
+  **限制**：日志同时有 `[FARLANDS-Y] farlands.y.window ignored: the wide2560 patch set is not
+  installed`，所以这次只验证了 frame origin.y 移动时密度/绝对 Y 传递，不是实际 wide2560
+  垂直窗口世界生成；该完整 Y-window 验收列为 paused。
+结合正坐标 1e307 两帧结果，密度层帧无关已覆盖正/负 X 和移动 Y origin；全方块状态仍未要求通过。
+
 
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）

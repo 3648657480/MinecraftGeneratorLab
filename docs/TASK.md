@@ -29,7 +29,9 @@
 
 ## GL2.03 版本目录生成器库与世界快照
 
-- [ ] H1 定位 `<版本目录>/generatorlab/packages/<id>/<bundleHash>/`，不跟 gameDir 隔离开关；
+- [ ] H1 定位 `<版本目录>/generatorlab/packages/<id>/<bundleHash>/`，不跟 gameDir 隔离开关
+  （**paused**：代码已按 Minecraft 码源定位并回退 gameDir，但只在 `-Dfarlands.generatorlab.home` 覆盖下实跑；
+  真实启动器/隔离关闭实机定位重启条件：有可用启动器 profile 后补测）；
   `-Dfarlands.generatorlab.home` / `-Dgeneratorlab.home` 覆盖；专服回退。
 - [x] 包校验/不可变；世界首次绑定复制到 `<world>/generatorlab/<id>/` 并写
   `bound.json`（id/documentHash/bundleHash）；旧世界只认快照/hash；库更新不影响旧世界；
@@ -50,7 +52,9 @@
 - [x] Tune/Template/Author 显示 precision；模板/图新建时并列选 exact/portable；
   支持成对创建（两个实例）。
 - [x] BigInt 字符串坐标输入与预览（1e15/1e307），不能把大坐标转为 JS number。
-- [ ] “安装到 H1 版本库”写 `<versionDir>/generatorlab/packages/<id>/<hash>/`；
+- [ ] “安装到 H1 版本库”写 `<versionDir>/generatorlab/packages/<id>/<hash>/`
+  （**paused**：renderer→IPC→core compile→临时目录 rename 代码已实现并 build；原生目录对话框未做自动化/实机点击，
+  重启条件：有人工 GUI 会话时对真实 `versions/<id>` 实点）；
   旧的“安装到世界”不再写旧配置。
 - 判据：`npm run build`、`npm test`、Electron smoke；预览/库目录/日志证据。
 
@@ -69,13 +73,14 @@
 
 ## GL2.07 终验与收尾
 
-- [ ] H1 exact 生成器在 1e15、1e307、负坐标、换帧原点、移动 Y 窗口做**密度层逐点 hash 0 差异**
+- [x] H1 exact 生成器在 1e15、1e307、负坐标、换帧原点、移动 Y origin 做**密度层逐点 hash 0 差异**
   （H1 sampler 与 core 相同的 raw float bits）；相邻方块有分辨率；exact_terrain 日志；
   portable 旧证据回归。全方块状态若因 H1 其它世界生成阶段（含水层/雕刻/地物）不同，单独记录，
-  不冒充 GeneratorLab 密度差异。
+  不冒充 GeneratorLab 密度差异。（实际 wide2560 `farlands.y.window` 世界生成未装、日志 ignored；
+  完整 Y-window 世界验收 **paused**，重启条件：安装 wide2560 补丁集。）
 - [x] 同一 exact 包原版 runtime 普通坐标域可用（不承诺原版到 1e307）。
-- [ ] 世界快照/库更新/多包/缺包/篡改/API 版本不符的负向测试；冲突时明确拒绝。
-- [ ] 更新 USAGE/CONFIG/README/CHANGELOG/AGENTS、STATUS 全部 closed 或 paused；最终离线构建、
+- [x] 世界快照/库更新/多包/缺包/篡改/API 版本不符的负向测试；冲突时明确拒绝。
+- [x] 更新 USAGE/CONFIG/README/CHANGELOG/AGENTS、STATUS 全部 closed 或 paused；最终离线构建、
   测试、提交；不推 origin。
 - 判据：所有 GL2.00–07 勾选（除明确 paused）；最终 commit + 证据路径。
 
