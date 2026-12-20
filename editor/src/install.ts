@@ -40,6 +40,7 @@ export interface H1InstallResult {
   modJar: string;
   packageDir: string;
   readmePath: string;
+  disabledMods: string[];
 }
 
 export interface StandaloneInstallResult {
@@ -232,9 +233,34 @@ export async function installModFile(versionDir: string, sourceJar: string, patt
   return target;
 }
 
+/** H1 does not support Fabric API; rename any version-local fabric-api*.jar out of Loader's reach. */
+async function disableFabricApiMods(versionDir: string): Promise<string[]> {
+  const modsDir = path.join(path.resolve(versionDir), 'mods');
+  let entries: string[];
+  try {
+    entries = await fs.readdir(modsDir);
+  } catch {
+    return [];
+  }
+  for (const entry of entries.sort()) {
+    if (!/^fabric-api.*\.jar$/i.test(entry)) {
+      continue;
+    }
+    const source = path.join(modsDir, entry);
+    let target = source + '.disabled';
+    if (await exists(target)) {
+      target = source + '.disabled-' + randomToken();
+    }
+    await fs.rename(source, target);
+  }
+  return (await fs.readdir(modsDir)).filter((entry) => /^fabric-api.*\.jar\.disabled(?:-.*)?$/i.test(entry))
+    .sort().map((entry) => path.join(modsDir, entry));
+}
+
 function buildH1Readme(input: {
   version: Fabric263Version; manifest: PublishManifest; displayName: string;
   backupName: string; modName: string; installed: InstalledGeneratorInfo[];
+  disabledMods: string[];
 }): string {
   const { version, manifest, displayName } = input;
   return [
@@ -250,6 +276,7 @@ function buildH1Readme(input: {
     `- 原版客户端备份：\`${input.backupName}\`。`,
     `- H1 模组：\`mods/${input.modName}\`。`,
     `- 生成器包：\`generatorlab/packages/${manifest.id}/${manifest.bundleHash}/\`。`,
+    ...input.disabledMods.map((file) => `- 检测到 Fabric API（H1 不需要，说明要求不装），已自动禁用：\`mods/${path.basename(file)}\`。若需恢复，关闭游戏后去掉 \`.disabled\` 后缀。`),
     '',
     '## 这个版本里已安装的生成器（可放多个）',
     ...input.installed.map((item) => `- \`lab:${item.id}@${item.bundleHash}\` — ${item.name}`),
@@ -365,6 +392,7 @@ export async function installH1Version(options: {
   }
   const modJar = await installModFile(versionDir, options.h1ModJar, /^farlands-g1-mod.*\.jar$/i);
   const published = await publishLibraryPackage(versionDir, options.outDir, options.manifest);
+  const disabledMods = await disableFabricApiMods(versionDir);
   const displayName = await readGeneratorName(options.outDir, options.manifest.id);
   const installed = await listInstalledGenerators(versionDir);
   const readmePath = path.join(versionDir, H1_README);
@@ -375,6 +403,7 @@ export async function installH1Version(options: {
     backupName: path.basename(backupJar),
     modName: path.basename(modJar),
     installed,
+    disabledMods,
   });
   await fs.writeFile(readmePath, readme, 'utf8');
   await writeJsonAtomic(markerPath, {
@@ -387,7 +416,7 @@ export async function installH1Version(options: {
   });
   return { mode: 'h1', versionDir, jar: version.jar, backupJar,
     patchedNow: !alreadyPatched, alreadyPatched, patchedClasses, modJar,
-    packageDir: published.packageDir, readmePath };
+    packageDir: published.packageDir, readmePath, disabledMods };
 }
 
 function buildStandaloneReadme(input: {

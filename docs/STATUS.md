@@ -268,6 +268,19 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.19 H1 自动禁用 Fabric API 与自动打开 README（closed）
+
+- **自动禁用 Fabric API**：H1 安装成功发布包后扫描版本自己的 `mods/` 中
+  `/^fabric-api.*\.jar$/i`，逐个改名为 `<name>.jar.disabled`（重名加随机后缀），使 Fabric
+  Loader 不再加载；README 会列出已禁用文件名与恢复方法；重复安装会继续返回已禁用的列表。
+  H1 之外仍不主动改其它模式/其它 mod。
+- **自动打开 README**：Electron 主进程在 H1 或独立版安装成功后 `shell.openPath(readmePath)`；
+  返回的打开错误通过 `readmeOpenError` 回传，renderer 状态显示“已打开 README”或打开失败原因
+  （安装本身仍算成功）。没有做 GUI 实点，只有编译/逻辑测试。
+- 测试：H1 流程加入 `fabric-api-0.170.0+26.3.jar`，验证被改名为 `.jar.disabled`、原文件消失、
+  README 包含禁用记录；`npm test` 8 项通过（[editor-test13.log](../build/generatorlab/v2/editor-test13.log)），
+  Electron smoke 通过（[editor-smoke13.log](../build/generatorlab/v2/editor-smoke13.log)）。
+
 ## GL2.18 HMCL 合并版本 JSON（patches[]）识别（closed）
 
 用户实测版本 `D:\Minecraft\.minecraft\versions\Project-H1-1` 仍被拒：其

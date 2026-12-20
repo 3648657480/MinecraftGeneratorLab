@@ -77,6 +77,7 @@ interface GlabApi {
     canceled: boolean; mode?: 'h1' | 'standalone' | 'export'; versionDir?: string; packageDir?: string;
     id?: string; documentHash?: string; bundleHash?: string; filePath?: string; readmePath?: string;
     patchedNow?: boolean; alreadyPatched?: boolean; modJar?: string; backupJar?: string; entries?: string[];
+    disabledMods?: string[]; readmeOpenError?: string;
   }>;
   materialize(input: unknown): Promise<JavaDocument>;
   example(which: string): Promise<GraphProject | JavaDocument>;
@@ -723,9 +724,12 @@ async function installProject(project: unknown): Promise<void> {
     }
     if (result.mode === 'h1') {
       setStatus('已在 H1 版本打好补丁并安装：' + (result.versionDir ?? '') + ' · ' + (result.id ?? '')
-        + ' · ' + (result.patchedNow ? 'jar 已打补丁' : '已有 H1 补丁（未重打）'), 'ok');
+        + ' · ' + (result.patchedNow ? 'jar 已打补丁' : '已有 H1 补丁（未重打）')
+        + (result.disabledMods?.length ? ' · 已自动禁用 Fabric API ' + result.disabledMods.length + ' 个' : '')
+        + (result.readmeOpenError ? ' · README 打开失败：' + result.readmeOpenError : ' · 已打开 README'), 'ok');
     } else if (result.mode === 'standalone') {
-      setStatus('已安装独立 Fabric 版本：' + (result.versionDir ?? '') + ' · ' + (result.id ?? ''), 'ok');
+      setStatus('已安装独立 Fabric 版本：' + (result.versionDir ?? '') + ' · ' + (result.id ?? '')
+        + (result.readmeOpenError ? ' · README 打开失败：' + result.readmeOpenError : ' · 已打开 README'), 'ok');
     } else {
       setStatus('已导出 ZIP：' + (result.filePath ?? ''), 'ok');
     }

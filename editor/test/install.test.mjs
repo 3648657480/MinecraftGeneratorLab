@@ -42,6 +42,7 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
   try {
     const versionDir = await makeVersion(temp);
     const { out, manifest } = await makeBundle(temp, 'h1demo');
+    await fs.writeFile(path.join(versionDir, 'mods', 'fabric-api-0.170.0+26.3.jar'), 'fabric-api-bytes');
     const h1ModJar = path.join(temp, 'farlands-g1-mod-test.jar');
     const patcherJar = path.join(temp, 'patcher-test.jar');
     await fs.writeFile(h1ModJar, 'h1-mod-bytes');
@@ -67,10 +68,15 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     assert.ok((await fs.readFile(first.jar)).subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])));
     assert.ok(await fs.readFile(first.modJar, 'utf8') === 'h1-mod-bytes');
     assert.ok(await fs.readFile(path.join(first.packageDir, 'manifest.json'), 'utf8'));
+    assert.equal(first.disabledMods.length, 1);
+    assert.match(path.basename(first.disabledMods[0]), /^fabric-api-0\.170\.0\+26\.3\.jar\.disabled$/);
+    assert.equal(await fs.readFile(first.disabledMods[0], 'utf8'), 'fabric-api-bytes');
+    assert.ok(!(await fs.readdir(path.join(versionDir, 'mods'))).includes('fabric-api-0.170.0+26.3.jar'));
     const readme = await fs.readFile(first.readmePath, 'utf8');
     assert.match(readme, /法律声明/);
     assert.match(readme, /lab:h1demo@/);
     assert.match(readme, /\.before-generatorlab/);
+    assert.match(readme, /已自动禁用.*fabric-api-0\.170\.0\+26\.3\.jar\.disabled/);
     const marker = JSON.parse(await fs.readFile(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), 'utf8'));
     assert.equal(marker.patchedJarSha256.length, 64);
     const second = await installH1Version({

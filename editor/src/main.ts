@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
@@ -16,6 +16,15 @@ const rootDir = app.isPackaged
   : path.resolve(__dirname, '..', '..');
 const bridge = new CoreBridge(rootDir);
 let mainWindow: BrowserWindow | null = null;
+
+async function openReadmeAfterInstall(filePath: string): Promise<string | undefined> {
+  try {
+    const error = await shell.openPath(filePath);
+    return error || undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
 
 async function resolveInstallArtifacts(): Promise<InstallArtifacts> {
   const version = (await fs.readFile(path.join(rootDir, 'VERSION'), 'utf8')).trim();
@@ -226,20 +235,24 @@ function registerIpc(): void {
           versionDir, outDir: result.outDir, manifest,
           h1ModJar: artifacts.h1ModJar, patcherJar: artifacts.patcherJar,
         });
+        const readmeOpenError = await openReadmeAfterInstall(installed.readmePath);
         return { canceled: false, mode: 'h1', versionDir: installed.versionDir, id: manifest.id,
           documentHash: manifest.documentHash, bundleHash: manifest.bundleHash,
           patchedNow: installed.patchedNow, alreadyPatched: installed.alreadyPatched,
           patchedClasses: installed.patchedClasses,
           backupJar: installed.backupJar, modJar: installed.modJar,
-          packageDir: installed.packageDir, readmePath: installed.readmePath };
+          packageDir: installed.packageDir, readmePath: installed.readmePath,
+          disabledMods: installed.disabledMods, readmeOpenError };
       }
       if (mode === 'standalone') {
         const installed = await installStandaloneVersion({
           versionDir, outDir: result.outDir, manifest, runtimeJar: artifacts.runtimeJar,
         });
+        const readmeOpenError = await openReadmeAfterInstall(installed.readmePath);
         return { canceled: false, mode: 'standalone', versionDir: installed.versionDir, id: manifest.id,
           documentHash: manifest.documentHash, bundleHash: manifest.bundleHash,
-          modJar: installed.modJar, packageDir: installed.packageDir, readmePath: installed.readmePath };
+          modJar: installed.modJar, packageDir: installed.packageDir, readmePath: installed.readmePath,
+          readmeOpenError };
       }
       const exported = await exportGeneratorZip({
         outDir: result.outDir, manifest, destination, artifacts,

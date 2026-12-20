@@ -117,3 +117,6 @@
   内容读取，不再用目录名或 `versionId` 推断；测试名 26.3 但 JSON 无版本字段时拒绝（editor-test11）。
 - [x] 细节修正（GL2.18）：支持 HMCL 合并版本 JSON 的 `patches[game=26.3, fabric=0.19.5]` 字段；
   用户实际 `Project-H1-1` 目录只读校验通过（editor-test12）。
+- [x] 细节修正（GL2.19）：H1 安装自动把版本 `mods/` 的 `fabric-api*.jar` 改名为 `.jar.disabled`
+  并写入 README 恢复说明；H1/独立版安装成功自动 `shell.openPath` 打开 README 并回传打开失败；
+  测试通过（editor-test13）、smoke 通过（editor-smoke13）。
