@@ -2,6 +2,7 @@ package com.generatorlab.core.cli;
 
 import com.generatorlab.api.GeneratorLabApi;
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.Precision;
 import com.generatorlab.core.bundle.GeneratorBundle;
 import com.generatorlab.core.compile.CompiledGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
@@ -170,7 +171,8 @@ public final class Main {
             }
             overrides = object;
         }
-        TemplateInstance instance = Templates.get(templateId).instantiate(id, name, description, overrides);
+        Precision precision = Precision.parse(options.getOrDefault("--precision", "portable"), "--precision");
+        TemplateInstance instance = Templates.get(templateId).instantiate(id, name, description, overrides, precision);
         Path output = Path.of(required(options, "--out"));
         if (output.toAbsolutePath().getParent() != null) {
             Files.createDirectories(output.toAbsolutePath().getParent());

@@ -2,6 +2,7 @@ package com.generatorlab.core.template;
 
 import com.generatorlab.api.GeneratorLabApi;
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.Precision;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
 import com.google.gson.Gson;
@@ -23,7 +24,7 @@ public final class TemplateDefinition {
 
     @FunctionalInterface
     public interface Emitter {
-        String emit(String className, Params params);
+        String emit(String className, Params params, Precision precision);
     }
 
     private final String id;
@@ -88,11 +89,21 @@ public final class TemplateDefinition {
             list.add(spec.toJson());
         }
         object.add("parameters", list);
+        var precisions = new com.google.gson.JsonArray();
+        precisions.add("portable");
+        precisions.add("exact");
+        object.add("precisions", precisions);
         return object;
     }
 
     /** Creates an instance using defaults plus the given overrides. */
     public TemplateInstance instantiate(String id, String name, String description, JsonObject overrides) {
+        return instantiate(id, name, description, overrides, Precision.PORTABLE);
+    }
+
+    /** Creates an instance with an explicit parallel precision profile. */
+    public TemplateInstance instantiate(String id, String name, String description, JsonObject overrides,
+            Precision precision) {
         JsonObject params = new JsonObject();
         for (ParameterSpec spec : parameters) {
             params.addProperty(spec.key(), spec.defaultValue());
@@ -108,7 +119,7 @@ public final class TemplateDefinition {
         }
         validate(params);
         TemplateInstance instance = new TemplateInstance(id, name, description == null ? "" : description,
-                this.id, version, params);
+                this.id, version, params, precision == null ? Precision.PORTABLE : precision);
         // Enforce the instance codec's id/name rules for direct callers too.
         return TemplateInstanceCodec.parse(TemplateInstanceCodec.pretty(instance));
     }
@@ -154,7 +165,8 @@ public final class TemplateDefinition {
         }
         validate(instance.parameters());
         String className = "Generator_" + instance.id();
-        String source = emitter.emit(className, new Params(instance.parameters()));
+        Precision precision = instance.precision();
+        String source = emitter.emit(className, new Params(instance.parameters()), precision);
         JsonObject files = new JsonObject();
         files.addProperty("generatorlab/generated/" + className + ".java", source);
         JsonObject doc = new JsonObject();
@@ -166,7 +178,7 @@ public final class TemplateDefinition {
                         : ": " + instance.description());
         doc.addProperty("description", description);
         doc.addProperty("apiVersion", GeneratorLabApi.VERSION);
-        doc.addProperty("capability", DocumentCodec.CAPABILITY_PORTABLE);
+        doc.addProperty("capability", precision.capability());
         doc.addProperty("kind", DocumentCodec.KIND_JAVA);
         JsonObject sourceObject = new JsonObject();
         sourceObject.addProperty("entryClass", "generatorlab.generated." + className);

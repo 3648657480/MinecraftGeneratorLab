@@ -197,6 +197,41 @@ public abstract class MinecraftServerTestGenMixin {
     private static void runTestGen(MinecraftServer self) {
         String spec = FarConfig.testgen();
         if (spec == null || spec.isEmpty()) return;
+        String labProbe = System.getProperty("farlands.testgen.labprobe");
+        if (labProbe != null && !labProbe.isEmpty() && FarConfig.generatorLabNoise()) {
+            // Diagnostic probe for GL2.07: same absolute blocks under the current
+            // frame must produce the same H1 sampler and core generator values.
+            String[] lp = labProbe.split(",");
+            int lcx = Integer.parseInt(lp[0].trim());
+            int lcz = Integer.parseInt(lp[1].trim());
+            int ly = Integer.parseInt(lp[2].trim());
+            var probeLevel = farlands$testLevel(self);
+            var probeState = probeLevel.getChunkSource().randomState();
+            var probeRouter = com.farlands.g1.worldgen.generatorlab.GeneratorLabNoiseSystem.router(probeState);
+            var probeSampler = probeState.getSampler(probeRouter.finalDensity());
+            var probeCtx = net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED;
+            var probeFrame = com.farlands.g1.window.FrameCoordinates.of(probeLevel);
+            var probeLoaded = com.farlands.g1.worldgen.generatorlab.GeneratorLabRuntime.active();
+            com.farlands.g1.util.FarProjection.withCwgSectionY(probeFrame.sectionOrigin().y(), () ->
+                    com.farlands.g1.util.FarProjection.withGenerationFrame(probeFrame,
+                            new net.minecraft.world.level.ChunkPos(lcx, lcz), () -> {
+                                for (int offset = 0; offset < 4; offset++) {
+                                    int bx = lcx * 16 + offset;
+                                    int bz = lcz * 16;
+                                    var ax = com.farlands.g1.util.FarProjection.exactSamplerX(bx);
+                                    var ay = com.farlands.g1.util.FarProjection.exactCwgY(ly);
+                                    var az = com.farlands.g1.util.FarProjection.exactSamplerZ(bz);
+                                    float h1 = probeSampler.sampleValue(probeCtx, bx, ly, bz);
+                                    float core = probeLoaded.compiled().sample(ax, ay, az, probeState.seed());
+                                    System.out.println("[LABPROBE] localChunk=(" + lcx + "," + lcz + ") abs=("
+                                            + ax + "," + ay + "," + az + ") h1=" + Float.floatToRawIntBits(h1)
+                                            + " core=" + Float.floatToRawIntBits(core)
+                                            + " match=" + (Float.floatToRawIntBits(h1) == Float.floatToRawIntBits(core)));
+                                }
+                                System.out.flush();
+                                return null;
+                            }));
+        }
         if (Integer.getInteger("farlands.testgen.scan", 0) == 1) {
             farlands$runScan(self, farlands$testLevel(self), spec);
             return;

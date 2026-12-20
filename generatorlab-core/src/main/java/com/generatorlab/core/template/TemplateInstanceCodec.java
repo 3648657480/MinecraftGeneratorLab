@@ -1,6 +1,7 @@
 package com.generatorlab.core.template;
 
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.Precision;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -23,7 +24,7 @@ public final class TemplateInstanceCodec {
     private static final Pattern ID = Pattern.compile(INSTANCE_ID);
     private static final Pattern TEMPLATE = Pattern.compile(TEMPLATE_ID);
     private static final Set<String> FIELDS = Set.of(
-            "schema", "template", "templateVersion", "id", "name", "description", "parameters");
+            "schema", "template", "templateVersion", "id", "name", "description", "parameters", "precision");
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
 
     private TemplateInstanceCodec() {
@@ -76,7 +77,9 @@ public final class TemplateInstanceCodec {
         if (!(parameters instanceof JsonObject params)) {
             throw new GeneratorLabException("instance.parameters: must be an object");
         }
-        return new TemplateInstance(id, name, description, template, templateVersion, params);
+        Precision precision = root.has("precision")
+                ? Precision.parse(string(root, "precision"), "instance.precision") : Precision.PORTABLE;
+        return new TemplateInstance(id, name, description, template, templateVersion, params, precision);
     }
 
     public static JsonObject toJson(TemplateInstance instance) {
@@ -86,6 +89,7 @@ public final class TemplateInstanceCodec {
         root.addProperty("templateVersion", instance.templateVersion());
         root.addProperty("id", instance.id());
         root.addProperty("name", instance.name());
+        root.addProperty("precision", instance.precision().id());
         if (instance.description() != null && !instance.description().isEmpty()) {
             root.addProperty("description", instance.description());
         }

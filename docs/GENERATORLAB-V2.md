@@ -27,6 +27,9 @@ H1 的目的不只是“做一个地形编辑器”：**玩家在 H1 驱动下�
     绝对坐标不经过 double；
   - 哈希：BigInteger 格点低位混合到确定性梯度表（64 位混合，固定常量）；
   - 插值：`BigDecimal` 的 quintic fade / 梯度点积 / 线性插值，`MathContext.DECIMAL128`；
+    **坐标缩放与加减乘/lerp 必须不限精度**（不能先用 DECIMAL128 舍入坐标，否则 1e307 的
+    个位小数会在进入噪声前被舍掉）；只有除法与噪声残差/插值用 DECIMAL128。此条由
+    GL2.04 远域测试暴露并已修正，后续实现必须遵守。
   - 噪声：exact gradient noise、fBm、ridged（归一化规则固定）；算术节点
     `const/x/y/z/add/sub/mul/div/min/max/abs/neg/clamp/lerp`；最终密度按固定规则窄化 float。
   - 运行速度不是第一优先级；结果先正确、可复现。

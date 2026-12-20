@@ -1,6 +1,7 @@
 package com.generatorlab.core.template;
 
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.Precision;
 import com.generatorlab.core.doc.GeneratorDocument;
 import com.google.gson.JsonObject;
 import java.util.List;
@@ -64,13 +65,19 @@ public final class Templates {
         return TemplateInstanceCodec.parse(TemplateInstanceCodec.pretty(instance));
     }
 
+    public static TemplateInstance instantiate(String templateId, String id, String name, String description,
+            JsonObject overrides, Precision precision) {
+        TemplateInstance instance = get(templateId).instantiate(id, name, description, overrides, precision);
+        return TemplateInstanceCodec.parse(TemplateInstanceCodec.pretty(instance));
+    }
+
     private static TemplateDefinition heightfieldFbm() {
         List<ParameterSpec> params = List.of(SEED_SALT, BASE_HEIGHT, AMPLITUDE, FREQUENCY, OCTAVES,
                 PERSISTENCE, LACUNARITY);
         return new TemplateDefinition("heightfield.fbm", 1, "分形高度场 (heightfield fBm)", "2D heightfield",
                 "用三维 Perlin 噪声在固定 y=0 平面采样的 fBm 高度场：密度 = baseHeight + amplitude * fBm(x,z) - y。",
                 params,
-                (className, p) -> """
+                (className, p, precision) -> precision == Precision.EXACT ? exactHeightfield(className, p) : """
                         package generatorlab.generated;
 
                         import com.generatorlab.api.DensityGenerator;
@@ -115,7 +122,7 @@ public final class Templates {
         return new TemplateDefinition("island.fbm3d", 1, "三维密度场 (island fBm3D)", "3D density",
                 "三维 fBm 加上垂直衰减：密度 = amplitude * fBm(x,y,z) - verticalFalloff * (y - centerY)。",
                 params,
-                (className, p) -> """
+                (className, p, precision) -> precision == Precision.EXACT ? exactIsland(className, p) : """
                         package generatorlab.generated;
 
                         import com.generatorlab.api.DensityGenerator;
@@ -151,7 +158,7 @@ public final class Templates {
         return new TemplateDefinition("mountain.ridged", 1, "脊状山脉 (mountain ridged)", "2D heightfield",
                 "脊状分形高度场：密度 = baseHeight + amplitude * ridged(x,z) - y；ridged 的每个八度为 (1-|noise|)^2。",
                 params,
-                (className, p) -> """
+                (className, p, precision) -> precision == Precision.EXACT ? exactMountain(className, p) : """
                         package generatorlab.generated;
 
                         import com.generatorlab.api.DensityGenerator;
@@ -177,5 +184,111 @@ public final class Templates {
                         TemplateDefinition.num(p.d("frequency")), p.i("octaves"),
                         TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
                         TemplateDefinition.num(p.d("baseHeight")), TemplateDefinition.num(p.d("amplitude"))));
+    }
+
+    private static String exactHeightfield(String className, TemplateDefinition.Params p) {
+        return """
+                package generatorlab.generated;
+
+                import com.generatorlab.api.DensityGenerator;
+                import com.generatorlab.api.SamplePoint;
+                import com.generatorlab.api.exact.ExactGradientNoise;
+                import com.generatorlab.api.exact.ExactMath;
+                import java.math.BigDecimal;
+                import java.util.concurrent.ConcurrentHashMap;
+
+                public final class %s implements DensityGenerator {
+                    private final ConcurrentHashMap<Long, ExactGradientNoise> noises = new ConcurrentHashMap<>();
+
+                    private ExactGradientNoise noise(long seed) {
+                        return noises.computeIfAbsent(seed, s -> new ExactGradientNoise(s ^ (%dL)));
+                    }
+
+                    @Override
+                    public float density(SamplePoint p) {
+                        ExactGradientNoise n = noise(p.seed());
+                        BigDecimal freq = new BigDecimal("%s");
+                        BigDecimal x = new BigDecimal(p.x()).multiply(freq);
+                        BigDecimal z = new BigDecimal(p.z()).multiply(freq);
+                        BigDecimal h = n.fbm(x, BigDecimal.ZERO, z, %d, new BigDecimal("%s"), new BigDecimal("%s"));
+                        BigDecimal surface = ExactMath.add(new BigDecimal("%s"), ExactMath.mul(new BigDecimal("%s"), h));
+                        return ExactMath.toDensity(ExactMath.sub(surface, new BigDecimal(p.y())));
+                    }
+                }
+                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequency")), p.i("octaves"),
+                TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
+                TemplateDefinition.num(p.d("baseHeight")), TemplateDefinition.num(p.d("amplitude")));
+    }
+
+    private static String exactIsland(String className, TemplateDefinition.Params p) {
+        return """
+                package generatorlab.generated;
+
+                import com.generatorlab.api.DensityGenerator;
+                import com.generatorlab.api.SamplePoint;
+                import com.generatorlab.api.exact.ExactGradientNoise;
+                import com.generatorlab.api.exact.ExactMath;
+                import java.math.BigDecimal;
+                import java.util.concurrent.ConcurrentHashMap;
+
+                public final class %s implements DensityGenerator {
+                    private final ConcurrentHashMap<Long, ExactGradientNoise> noises = new ConcurrentHashMap<>();
+
+                    private ExactGradientNoise noise(long seed) {
+                        return noises.computeIfAbsent(seed, s -> new ExactGradientNoise(s ^ (%dL)));
+                    }
+
+                    @Override
+                    public float density(SamplePoint p) {
+                        ExactGradientNoise n = noise(p.seed());
+                        BigDecimal x = new BigDecimal(p.x()).multiply(new BigDecimal("%s"));
+                        BigDecimal y = new BigDecimal(p.y()).multiply(new BigDecimal("%s"));
+                        BigDecimal z = new BigDecimal(p.z()).multiply(new BigDecimal("%s"));
+                        BigDecimal v = n.fbm(x, y, z, %d, new BigDecimal("%s"), new BigDecimal("%s"));
+                        BigDecimal absY = new BigDecimal(p.y());
+                        BigDecimal vertical = ExactMath.mul(new BigDecimal("%s"),
+                                ExactMath.sub(absY, new BigDecimal("%s")));
+                        return ExactMath.toDensity(ExactMath.sub(ExactMath.mul(new BigDecimal("%s"), v), vertical));
+                    }
+                }
+                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequencyXZ")),
+                TemplateDefinition.num(p.d("frequencyY")), TemplateDefinition.num(p.d("frequencyXZ")),
+                p.i("octaves"), TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
+                TemplateDefinition.num(p.d("verticalFalloff")), TemplateDefinition.num(p.d("centerY")),
+                TemplateDefinition.num(p.d("amplitude")));
+    }
+
+    private static String exactMountain(String className, TemplateDefinition.Params p) {
+        return """
+                package generatorlab.generated;
+
+                import com.generatorlab.api.DensityGenerator;
+                import com.generatorlab.api.SamplePoint;
+                import com.generatorlab.api.exact.ExactGradientNoise;
+                import com.generatorlab.api.exact.ExactMath;
+                import java.math.BigDecimal;
+                import java.util.concurrent.ConcurrentHashMap;
+
+                public final class %s implements DensityGenerator {
+                    private final ConcurrentHashMap<Long, ExactGradientNoise> noises = new ConcurrentHashMap<>();
+
+                    private ExactGradientNoise noise(long seed) {
+                        return noises.computeIfAbsent(seed, s -> new ExactGradientNoise(s ^ (%dL)));
+                    }
+
+                    @Override
+                    public float density(SamplePoint p) {
+                        ExactGradientNoise n = noise(p.seed());
+                        BigDecimal freq = new BigDecimal("%s");
+                        BigDecimal x = new BigDecimal(p.x()).multiply(freq);
+                        BigDecimal z = new BigDecimal(p.z()).multiply(freq);
+                        BigDecimal ridge = n.ridged(x, BigDecimal.ZERO, z, %d, new BigDecimal("%s"), new BigDecimal("%s"));
+                        BigDecimal surface = ExactMath.add(new BigDecimal("%s"), ExactMath.mul(new BigDecimal("%s"), ridge));
+                        return ExactMath.toDensity(ExactMath.sub(surface, new BigDecimal(p.y())));
+                    }
+                }
+                """.formatted(className, p.i("seedSalt"), TemplateDefinition.num(p.d("frequency")), p.i("octaves"),
+                TemplateDefinition.num(p.d("persistence")), TemplateDefinition.num(p.d("lacunarity")),
+                TemplateDefinition.num(p.d("baseHeight")), TemplateDefinition.num(p.d("amplitude")));
     }
 }

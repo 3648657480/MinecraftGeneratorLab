@@ -39,10 +39,10 @@
 
 ## GL2.04 模板/节点图 precision 并行
 
-- [ ] instance、graph、document 增加/兼容 precision；旧文档无字段 = portable。
-- [ ] 3 个模板各出 portable 与 exact 变体（同参数 schema/结构）；可成对创建（两独立 id/hash）。
-- [ ] 节点图 same node types in exact profile = BigDecimal/exact noise codegen；不混用两套原语。
-- [ ] 现有 portable 基线不变；exact 模板语料核心采样与直写 exact 参考一致。
+- [x] instance、graph、document 增加/兼容 precision；旧文档无字段 = portable。
+- [x] 3 个模板各出 portable 与 exact 变体（同参数 schema/结构）；可成对创建（两独立 id/hash）。
+- [x] 节点图 same node types in exact profile = BigDecimal/exact noise codegen；不混用两套原语。
+- [x] 现有 portable 基线不变；exact 模板语料核心采样与直写 exact 参考一致。
 - 判据：JUnit 通过；每种精度生成/编译/采样；exact 1e307 有分辨率；文档/清单 capability 正确。
 
 ## GL2.05 Electron：双精度与 H1 版本库
@@ -69,8 +69,10 @@
 
 ## GL2.07 终验与收尾
 
-- [ ] H1 exact 生成器在 1e15、1e307、负坐标、换帧原点、移动 Y 窗口逐格 0/98,304；
-  相邻方块有分辨率；exact_terrain 日志；portable 旧证据回归。
+- [ ] H1 exact 生成器在 1e15、1e307、负坐标、换帧原点、移动 Y 窗口做**密度层逐点 hash 0 差异**
+  （H1 sampler 与 core 相同的 raw float bits）；相邻方块有分辨率；exact_terrain 日志；
+  portable 旧证据回归。全方块状态若因 H1 其它世界生成阶段（含水层/雕刻/地物）不同，单独记录，
+  不冒充 GeneratorLab 密度差异。
 - [ ] 同一 exact 包原版 runtime 普通坐标域可用（不承诺原版到 1e307）。
 - [ ] 世界快照/库更新/多包/缺包/篡改/API 版本不符的负向测试；冲突时明确拒绝。
 - [ ] 更新 USAGE/CONFIG/README/CHANGELOG/AGENTS、STATUS 全部 closed 或 paused；最终离线构建、

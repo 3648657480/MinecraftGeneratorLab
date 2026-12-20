@@ -86,9 +86,12 @@ public final class ExactGradientNoise {
             sum = sum.add(sample(fx, fy, fz).multiply(amplitude, ExactMath.CONTEXT), ExactMath.CONTEXT);
             totalAmplitude = totalAmplitude.add(amplitude, ExactMath.CONTEXT);
             amplitude = amplitude.multiply(persistence, ExactMath.CONTEXT);
-            fx = fx.multiply(lacunarity, ExactMath.CONTEXT);
-            fy = fy.multiply(lacunarity, ExactMath.CONTEXT);
-            fz = fz.multiply(lacunarity, ExactMath.CONTEXT);
+            // Coordinate scaling must stay unlimited precision: at 1e307 a
+            // 34-digit multiply would erase the fractional part needed by the
+            // next octave. The individual octave sample splits the residual.
+            fx = fx.multiply(lacunarity);
+            fy = fy.multiply(lacunarity);
+            fz = fz.multiply(lacunarity);
         }
         return sum.divide(totalAmplitude, ExactMath.CONTEXT);
     }
@@ -111,9 +114,9 @@ public final class ExactGradientNoise {
             sum = sum.add(n.multiply(n, ExactMath.CONTEXT).multiply(amplitude, ExactMath.CONTEXT), ExactMath.CONTEXT);
             totalAmplitude = totalAmplitude.add(amplitude, ExactMath.CONTEXT);
             amplitude = amplitude.multiply(persistence, ExactMath.CONTEXT);
-            fx = fx.multiply(lacunarity, ExactMath.CONTEXT);
-            fy = fy.multiply(lacunarity, ExactMath.CONTEXT);
-            fz = fz.multiply(lacunarity, ExactMath.CONTEXT);
+            fx = fx.multiply(lacunarity);
+            fy = fy.multiply(lacunarity);
+            fz = fz.multiply(lacunarity);
         }
         return sum.divide(totalAmplitude, ExactMath.CONTEXT);
     }

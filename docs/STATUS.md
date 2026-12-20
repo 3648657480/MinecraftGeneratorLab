@@ -70,7 +70,46 @@ GL2.02–03（provider 统一 + 版本库/世界快照，实现，收尾验收�
   核实；不能用这份结果声称“全方块状态 0/98,304”。证据：
   [h1-exact-far15.log](../build/generatorlab/v2/h1-exact-far15.log)、
   [h1-exact-far15-b.log](../build/generatorlab/v2/h1-exact-far15-b.log) 与
-  `build/generatorlab/v2/h1-exact-far15*-states/`。
+ `build/generatorlab/v2/h1-exact-far15*-states/`。
+
+GL2.04（precision 并行，实现中）：新增 `Precision` enum；`TemplateInstance`/`TemplateInstanceCodec`
+新增可选 `precision`（缺省 portable，旧文档兼容；新序列化显式写 `portable`）；`TemplateDefinition`
+emitter 按 precision 分派，三个模板各有 portable/exact 代码生成，模板描述列
+`precisions:["portable","exact"]`；`GraphDocument`/`GraphCodec` 新增 `precision`，缺省 portable；
+GraphMaterializer 的 exact 分支用 BigDecimal+ExactMath/ExactGradientNoise，不调用 xd/yd/zd。
+CLI `instantiate` 新增 `--precision portable|exact`。新增 `ExactProfilesTest` 3 项：三个模板默认
+参数 exact/portable 两份、exact 源码无 double 坐标访问、x≈1e307 处相邻方块 float 密度不同；
+exact graph 同测；旧 instance JSON 无 precision 解析为 portable；非法 precision 拒绝。
+**关键修正**：初版 `ExactMath` 的 add/sub/mul/lerp 用 DECIMAL128，导致模板 exact 在 1e307 处
+坐标缩放先被舍入到 34 位、个位残差丢失（`ExactProfilesTest` 首跑 2 失败）；改成坐标缩放与
+加减乘/lerp 不限精度，仅除法及噪声残差/插值用 DECIMAL128；`ExactGradientNoise.fbm/ridged`
+的 lacunarity 缩放也改不限精度；模板 exact 发射取消坐标 multiply 的 MathContext。
+修正后 `:generatorlab-core:test` 33 tests / 0 fail（log：gl2-04-tests.log）。CLI instantiate
+新增 `--precision`。模板/graph exact 的样例数值来自 `ExactProfilesTest`：x=10^307+64 处相邻
+方块的 float 密度不同（三个模板 + exact graph 都通过）。
+
+**H1 1e307 实测与一个必须写明的边界**：将 `exact_hills` 探针改不限精度坐标缩放后重编
+（docHash `b0219578…`、bundleHash `a3914668…`），在新世界 `world-v2-far307` 以
+section origin `10^306`（绝对块 X≈1.6e307）、目标绝对 chunk `10^306,0` 跑 `testgen.grid=1`
+FULL，成功并保存：`center topY=63`；帧 B 把 origin 改为 `10^306+10`、同绝对目标：
+`center topY=69`。两帧全方块状态 98,304 中 **404 行不同**；用 seam 的 TERRAIN-only 模式
+（同样两帧）也只剩 **56 行不同**，全是 Y=12..16 的 water/air/stone/diorite（H1 的含水层/雕刻等
+非 GeneratorLab 阶段），A/B terrain fingerprint 分别 `2ca6296a…` 与 `51ce6f4d…` 不一致。
+因此**不能**声称“H1 1e307 全方块状态换帧逐格 0/98,304”。
+
+但密度层已直接证实帧无关：H1 `farlands.testgen.labprobe` 探针（build 内诊断，testgen 用）在同一
+绝对块 X=1.6e307、Y=64 的连续四列 X+0..3 上，两帧 localChunk 0 与 -10 的 H1 sampler
+float raw bits 完全相同：`0, 1053752411, 1062462201, 1067654801`；且每点
+`H1 sampler == active.compiled().sample(absolute) == true`。证据：
+[h1-exact-far307-labprobe-a.log](../build/generatorlab/v2/h1-exact-far307-labprobe-a.log)、
+[h1-exact-far307-labprobe-b.log](../build/generatorlab/v2/h1-exact-far307-labprobe-b.log)、
+[h1-exact-far307-seam-a.log](../build/generatorlab/v2/h1-exact-far307-seam-a.log)、
+[h1-exact-far307-seam-b.log](../build/generatorlab/v2/h1-exact-far307-seam-b.log)、
+[h1-exact-far307-dump.log](../build/generatorlab/v2/h1-exact-far307-dump.log)、
+[h1-exact-far307-b-dump.log](../build/generatorlab/v2/h1-exact-far307-b-dump.log)。
+结论边界：GeneratorLab 的 exact 噪声与 H1 传给它的绝对坐标在 1.6e307 换帧逐点一致；
+世界落地后其它 H1 阶段仍可能按帧不同，这不在本生成器/本轮可修范围；若用户要求全方块
+同帧一致，是另一个 H1 世界生成议题，不能算作 GeneratorLab 已通过。
 
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 

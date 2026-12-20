@@ -6,11 +6,13 @@ import java.math.MathContext;
 /**
  * Arithmetic used by the GeneratorLab-defined exact profile.
  *
- * <p>These helpers do not try to reproduce Minecraft/CWG rounding. Inputs are
- * absolute coordinates or scaled coordinates represented by {@link BigDecimal};
- * operations keep 34 significant digits ({@link MathContext#DECIMAL128}) except
- * for the final density narrowing rule below. Portable generators should keep
- * using the double helpers in {@code GenMath}.</p>
+ * <p>These helpers do not try to reproduce Minecraft/CWG rounding. Coordinate
+ * scaling and add/sub/mul/lerp are <em>unlimited precision</em>: rounding a
+ * 1e307 coordinate to 34 significant digits would erase the per-block
+ * fractional part before a noise primitive can see it. Division uses
+ * {@link MathContext#DECIMAL128}; noise interpolation uses 34-digit residuals
+ * after splitting an unlimited-precision coordinate. Portable generators
+ * should keep using the double helpers in {@code GenMath}.</p>
  */
 public final class ExactMath {
     public static final MathContext CONTEXT = MathContext.DECIMAL128;
@@ -20,15 +22,15 @@ public final class ExactMath {
     }
 
     public static BigDecimal add(BigDecimal a, BigDecimal b) {
-        return a.add(b, CONTEXT);
+        return a.add(b);
     }
 
     public static BigDecimal sub(BigDecimal a, BigDecimal b) {
-        return a.subtract(b, CONTEXT);
+        return a.subtract(b);
     }
 
     public static BigDecimal mul(BigDecimal a, BigDecimal b) {
-        return a.multiply(b, CONTEXT);
+        return a.multiply(b);
     }
 
     public static BigDecimal div(BigDecimal a, BigDecimal b) {
@@ -44,11 +46,11 @@ public final class ExactMath {
     }
 
     public static BigDecimal abs(BigDecimal value) {
-        return value.abs(CONTEXT);
+        return value.abs();
     }
 
     public static BigDecimal neg(BigDecimal value) {
-        return value.negate(CONTEXT);
+        return value.negate();
     }
 
     public static BigDecimal clamp(BigDecimal value, BigDecimal min, BigDecimal max) {

@@ -1,6 +1,7 @@
 package com.generatorlab.core.graph;
 
 import com.generatorlab.core.GeneratorLabException;
+import com.generatorlab.core.Precision;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -23,7 +24,7 @@ public final class GraphCodec {
     public static final String SCHEMA = "generatorlab.graph/1";
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
     private static final Pattern NODE_ID = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,31}");
-    private static final Set<String> ROOT_FIELDS = Set.of("schema", "id", "name", "description", "nodes");
+    private static final Set<String> ROOT_FIELDS = Set.of("schema", "id", "name", "description", "precision", "nodes");
     private static final Set<String> NODE_FIELDS = Set.of("id", "type", "inputs", "params", "x", "y");
 
     private record Shape(Set<String> inputs, Set<String> params) {
@@ -88,6 +89,8 @@ public final class GraphCodec {
         if (description.length() > 2000) {
             throw new GeneratorLabException("graph.description: longer than 2000 characters");
         }
+        Precision precision = root.has("precision")
+                ? Precision.parse(string(root, "precision"), "graph.precision") : Precision.PORTABLE;
         JsonElement nodesElement = root.get("nodes");
         if (!(nodesElement instanceof com.google.gson.JsonArray array) || array.isEmpty()
                 || array.size() > 256) {
@@ -176,7 +179,7 @@ public final class GraphCodec {
         if (order == null) {
             throw new GeneratorLabException("graph contains a cycle");
         }
-        return new GraphDocument(id, name, description, nodes);
+        return new GraphDocument(id, name, description, precision, nodes);
     }
 
     private static void validateParams(String type, JsonObject params, String where) {
