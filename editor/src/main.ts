@@ -2,11 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
-import { validateFabric263VersionDirectory } from './publish';
+import { findFarlandsMods, validateFabric263VersionDirectory } from './publish';
 import {
+  deleteVersionGenerator,
   exportGeneratorZip,
   installH1Version,
   installStandaloneVersion,
+  listVersionGenerators,
   type InstallArtifacts,
   validateExportPath,
 } from './install';
@@ -259,6 +261,56 @@ function registerIpc(): void {
       });
       return { canceled: false, mode: 'export', filePath: exported.filePath, id: manifest.id,
         documentHash: manifest.documentHash, bundleHash: manifest.bundleHash, entries: exported.entries };
+    } finally {
+      await fs.rm(path.dirname(result.outDir), { recursive: true, force: true });
+    }
+  });
+
+  ipcMain.handle('glab:manager-open', async () => {
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择要管理的 Minecraft 26.3 + Fabric Loader 0.19.5 版本目录',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || picked.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    const versionDir = picked.filePaths[0];
+    await validateFabric263VersionDirectory(versionDir);
+    return { canceled: false, versionDir, entries: await listVersionGenerators(versionDir) };
+  });
+
+  ipcMain.handle('glab:manager-delete', async (_event, versionDir: string, id: string, bundleHash: string) =>
+    deleteVersionGenerator(versionDir, id, bundleHash));
+
+  ipcMain.handle('glab:manager-add', async (_event, project: Instance, versionDir: string) => {
+    await validateFabric263VersionDirectory(versionDir);
+    const result = await bridge.compile(project);
+    try {
+      const artifacts = await resolveInstallArtifacts();
+      const manifest = result.manifest;
+      let h1 = false;
+      try {
+        h1 = (await fs.stat(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'))).isFile();
+      } catch {
+        h1 = false;
+      }
+      if (!h1) {
+        h1 = (await findFarlandsMods(versionDir)).length > 0;
+      }
+      if (h1) {
+        const installed = await installH1Version({
+          versionDir, outDir: result.outDir, manifest,
+          h1ModJar: artifacts.h1ModJar, patcherJar: artifacts.patcherJar,
+        });
+        return { mode: 'h1', id: manifest.id, patchedNow: installed.patchedNow,
+          alreadyPatched: installed.alreadyPatched, disabledMods: installed.disabledMods,
+          entries: await listVersionGenerators(versionDir) };
+      }
+      const installed = await installStandaloneVersion({
+        versionDir, outDir: result.outDir, manifest, runtimeJar: artifacts.runtimeJar,
+      });
+      return { mode: 'standalone', id: manifest.id,
+        entries: await listVersionGenerators(versionDir), modJar: installed.modJar };
     } finally {
       await fs.rm(path.dirname(result.outDir), { recursive: true, force: true });
     }

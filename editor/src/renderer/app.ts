@@ -38,6 +38,12 @@ interface PresetInfo {
   instance: Instance;
 }
 
+interface VersionGeneratorEntry {
+  id: string;
+  bundleHash: string;
+  name: string;
+}
+
 interface PreviewView {
   seed: string;
   xOrigin: string;
@@ -78,6 +84,14 @@ interface GlabApi {
     id?: string; documentHash?: string; bundleHash?: string; filePath?: string; readmePath?: string;
     patchedNow?: boolean; alreadyPatched?: boolean; modJar?: string; backupJar?: string; entries?: string[];
     disabledMods?: string[]; readmeOpenError?: string;
+  }>;
+  managerOpen(): Promise<{ canceled: boolean; versionDir?: string; entries?: VersionGeneratorEntry[] }>;
+  managerAdd(project: unknown, versionDir: string): Promise<{
+    mode?: 'h1' | 'standalone'; id?: string; patchedNow?: boolean; alreadyPatched?: boolean;
+    disabledMods?: string[]; entries?: VersionGeneratorEntry[]; modJar?: string;
+  }>;
+  managerDelete(versionDir: string, id: string, bundleHash: string): Promise<{
+    versionDir: string; id: string; bundleHash: string; removed: string; entries: VersionGeneratorEntry[];
   }>;
   materialize(input: unknown): Promise<JavaDocument>;
   example(which: string): Promise<GraphProject | JavaDocument>;
@@ -121,6 +135,7 @@ const byId = <T extends Element>(id: string): T => document.getElementById(id) a
 
 let templates: TemplateInfo[] = [];
 let presets: PresetInfo[] = [];
+let managerState: { versionDir: string; entries: VersionGeneratorEntry[] } | null = null;
 let activeTab: Tab = 'tune';
 let current: Instance | null = null;
 let currentFile: string | null = null;
@@ -238,6 +253,11 @@ function wireStaticEvents(): void {
       setStatus('ID 必须匹配 [a-z][a-z0-9_]{1,31}', 'err');
     }
   });
+  byId<HTMLButtonElement>('manager-close').addEventListener('click', () => {
+    byId('generator-manager').classList.add('hidden');
+    managerState = null;
+  });
+  byId<HTMLButtonElement>('manager-add').addEventListener('click', () => void managerAddCurrent());
 }
 
 function setActiveTab(tab: Tab, initial: boolean): void {
@@ -345,6 +365,11 @@ function renderSidebar(): void {
   openButton.textContent = '打开实例…';
   openButton.addEventListener('click', () => void openInstanceDialog());
   actions.appendChild(openButton);
+  const manageButton = document.createElement('button');
+  manageButton.className = 'btn';
+  manageButton.textContent = '管理版本生成器…';
+  manageButton.addEventListener('click', () => void openManager());
+  actions.appendChild(manageButton);
   if (activeTab === 'template') {
     const note = document.createElement('p');
     note.className = 'hint';
@@ -743,6 +768,102 @@ async function installCurrent(): Promise<void> {
     return;
   }
   await installProject(clone(current));
+}
+
+function renderManager(): void {
+  if (!managerState) {
+    return;
+  }
+  byId('manager-version').textContent = '版本目录：' + managerState.versionDir;
+  const builtins = byId<HTMLDivElement>('manager-builtins');
+  builtins.textContent = 'pre118 · post118 · mc263 · mc263_debug · cwg（H1 内置，不可删除）';
+  const list = byId<HTMLDivElement>('manager-list');
+  list.innerHTML = '';
+  if (managerState.entries.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'manager-empty';
+    empty.textContent = '还没有自定义生成器。可点“添加当前生成器到此版本”。';
+    list.appendChild(empty);
+    return;
+  }
+  for (const entry of managerState.entries) {
+    const row = document.createElement('div');
+    row.className = 'manager-row';
+    const info = document.createElement('div');
+    info.className = 'manager-info';
+    const name = document.createElement('div');
+    name.className = 'manager-name';
+    name.textContent = entry.name + '  (' + entry.id + ')';
+    const meta = document.createElement('div');
+    meta.className = 'manager-meta';
+    meta.textContent = 'lab:' + entry.id + '@' + entry.bundleHash;
+    info.append(name, meta);
+    const remove = document.createElement('button');
+    remove.className = 'btn';
+    remove.textContent = '删除';
+    remove.addEventListener('click', () => void managerDeleteEntry(entry));
+    row.append(info, remove);
+    list.appendChild(row);
+  }
+}
+
+async function openManager(): Promise<void> {
+  try {
+    const result = await window.glab.managerOpen();
+    if (result.canceled || !result.versionDir) {
+      return;
+    }
+    managerState = { versionDir: result.versionDir, entries: result.entries ?? [] };
+    byId('manager-status').textContent = '';
+    renderManager();
+    byId('generator-manager').classList.remove('hidden');
+  } catch (error) {
+    setStatus('打开管理器失败：' + shortError(error), 'err');
+  }
+}
+
+async function managerDeleteEntry(entry: VersionGeneratorEntry): Promise<void> {
+  if (!managerState) {
+    return;
+  }
+  const ok = window.confirm('从版本库删除生成器？\n\n' + entry.name + '（' + entry.id + '）\n'
+    + entry.bundleHash + '\n\n已有世界保存的快照不受影响；新世界将不能再选它。继续？');
+  if (!ok) {
+    return;
+  }
+  try {
+    const result = await window.glab.managerDelete(managerState.versionDir, entry.id, entry.bundleHash);
+    managerState.entries = result.entries;
+    byId('manager-status').textContent = '已从版本库删除 ' + entry.id + '@' + entry.bundleHash.slice(0, 12) + '…';
+    renderManager();
+    setStatus('已删除生成器 ' + entry.id + '（已有世界快照不变）', 'ok');
+  } catch (error) {
+    byId('manager-status').textContent = '删除失败：' + shortError(error);
+  }
+}
+
+async function managerAddCurrent(): Promise<void> {
+  if (!managerState) {
+    return;
+  }
+  const project = activeTab === 'author' ? authorProject() : current;
+  if (!project) {
+    byId('manager-status').textContent = '当前没有可添加的生成器：请先在调参/模板中打开实例，或到编写页准备项目。';
+    return;
+  }
+  byId('manager-status').textContent = '正在编译并添加到版本…';
+  try {
+    const result = await window.glab.managerAdd(project, managerState.versionDir);
+    managerState.entries = result.entries ?? managerState.entries;
+    renderManager();
+    byId('manager-status').textContent = '已添加 ' + (result.id ?? '生成器')
+      + (result.mode === 'h1'
+        ? ('（H1' + (result.patchedNow ? '，本次补丁了 jar' : '，已有补丁未重打') + '）')
+        : '（独立 Fabric，runtime 已就绪）');
+    setStatus('已添加生成器到版本库：' + (result.id ?? ''), 'ok');
+  } catch (error) {
+    byId('manager-status').textContent = '添加失败：' + shortError(error);
+  }
 }
 
 interface NodeParamSpec {

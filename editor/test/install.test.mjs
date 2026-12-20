@@ -4,9 +4,11 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  deleteVersionGenerator,
   exportGeneratorZip,
   installH1Version,
   installStandaloneVersion,
+  listVersionGenerators,
   validateExportPath,
 } from '../dist/install.js';
 
@@ -184,6 +186,30 @@ test('export writes a ZIP with all bundle entries and rejects invalid paths', as
       await assert.rejects(validateExportPath(path.join(temp, 'bad<name>.zip')), /文件名非法/);
       await assert.rejects(validateExportPath(path.join(temp, 'CON.zip')), /文件名非法/);
     }
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('manager lists packages, deletes one package, and refuses built-in noise ids', async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'generatorlab-manage-'));
+  try {
+    const versionDir = await makeVersion(temp);
+    const first = await makeBundle(temp, 'managed');
+    const second = await makeBundle(temp, 'fixed_isles', 'd'.repeat(64), 'e'.repeat(64));
+    const runtimeJar = path.join(temp, 'generatorlab-standalone-test.jar');
+    await fs.writeFile(runtimeJar, 'runtime-bytes');
+    await installStandaloneVersion({ versionDir, outDir: first.out, manifest: first.manifest, runtimeJar });
+    await installStandaloneVersion({ versionDir, outDir: second.out, manifest: second.manifest, runtimeJar });
+    const listed = await listVersionGenerators(versionDir);
+    assert.deepEqual(listed.map((entry) => entry.id), ['fixed_isles', 'managed']);
+    assert.match(listed[0].bundleHash, /^d{64}$/);
+    const removed = await deleteVersionGenerator(versionDir, 'managed', HASH);
+    assert.deepEqual(removed.entries.map((entry) => entry.id), ['fixed_isles']);
+    await assert.rejects(fs.stat(path.join(versionDir, 'generatorlab', 'packages', 'managed')), /ENOENT/);
+    assert.ok(await fs.readFile(path.join(removed.removed, 'manifest.json')).catch(() => null) === null);
+    await assert.rejects(deleteVersionGenerator(versionDir, 'pre118', HASH), /内置噪声不可删除/);
+    await assert.rejects(deleteVersionGenerator(versionDir, '../evil', HASH), /非法/);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }

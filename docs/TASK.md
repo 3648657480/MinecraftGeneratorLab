@@ -123,3 +123,8 @@
 - [x] 细节修正（GL2.20）：H1 创建世界噪声选择显示 package `generator.json` 的 name，而不是
   hash；同名多 hash 追加 8 位 hash 区分；写入配置的值仍为 `lab:id@hash`。判据：`:mod:build`
   通过；GUI 实点未做。
+- [x] 细节修正（GL2.21）：独立 Fabric runtime 创建世界时把包复制到世界
+  `generatorlab-export/snapshot/`；已有 marker 优先读快照；实测删库包后同世界可重启加载
+  （snapshot-runtime-first/second.log）。
+- [x] 细节修正（GL2.22）：编辑器版本生成器管理器：列内置五项（不可删）+ 自定义包、删除包、
+  添加当前生成器（自动 H1/独立模式）；测试 9 项通过（editor-test14）、smoke 通过，GUI 未实点。

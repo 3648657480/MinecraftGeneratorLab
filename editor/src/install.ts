@@ -95,11 +95,13 @@ async function readGeneratorName(outDir: string, fallbackId: string): Promise<st
   }
 }
 
-interface InstalledGeneratorInfo {
+export interface InstalledGeneratorInfo {
   id: string;
   bundleHash: string;
   name: string;
 }
+
+export const BUILTIN_NOISE_IDS = ['pre118', 'post118', 'mc263', 'mc263_debug', 'cwg'] as const;
 
 async function listInstalledGenerators(versionDir: string): Promise<InstalledGeneratorInfo[]> {
   const root = path.join(versionDir, 'generatorlab', 'packages');
@@ -120,6 +122,46 @@ async function listInstalledGenerators(versionDir: string): Promise<InstalledGen
     // no package directory yet
   }
   return found.sort((a, b) => (a.id + '@' + a.bundleHash).localeCompare(b.id + '@' + b.bundleHash));
+}
+
+export async function listVersionGenerators(versionDir: string): Promise<InstalledGeneratorInfo[]> {
+  return await listInstalledGenerators(path.resolve(versionDir));
+}
+
+export async function deleteVersionGenerator(versionDir: string, id: string, bundleHash: string): Promise<{
+  versionDir: string; id: string; bundleHash: string; removed: string; entries: InstalledGeneratorInfo[];
+}> {
+  const dir = path.resolve(versionDir);
+  if ((BUILTIN_NOISE_IDS as readonly string[]).includes(id)) {
+    throw new Error('内置噪声不可删除：' + id);
+  }
+  if (!/^[a-z][a-z0-9_]{1,31}$/.test(id) || !/^[0-9a-f]{64}$/.test(bundleHash)) {
+    throw new Error('生成器 id/bundleHash 非法，拒绝删除');
+  }
+  const packagesRoot = path.join(dir, 'generatorlab', 'packages');
+  const target = path.resolve(packagesRoot, id, bundleHash);
+  const relative = path.relative(packagesRoot, target);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error('生成器路径越界，拒绝删除：' + target);
+  }
+  let stat;
+  try {
+    stat = await fs.lstat(target);
+  } catch {
+    throw new Error('生成器包不存在：' + id + '@' + bundleHash);
+  }
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new Error('生成器包不是可删除的普通目录：' + target);
+  }
+  await fs.rm(target, { recursive: true, force: false });
+  try {
+    if ((await fs.readdir(path.join(packagesRoot, id))).length === 0) {
+      await fs.rmdir(path.join(packagesRoot, id));
+    }
+  } catch {
+    // cleanup of the empty id directory is best-effort
+  }
+  return { versionDir: dir, id, bundleHash, removed: target, entries: await listInstalledGenerators(dir) };
 }
 
 function randomToken(): string {

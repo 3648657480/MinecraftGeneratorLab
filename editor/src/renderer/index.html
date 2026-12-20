@@ -145,6 +145,21 @@
       </div>
     </div>
   </div>
+  <div id="generator-manager" class="modal-backdrop hidden">
+    <div class="modal manager-modal">
+      <h3>版本生成器管理</h3>
+      <p id="manager-version" class="manager-version"></p>
+      <div class="manager-section-title">内置噪声（不可删除）</div>
+      <div id="manager-builtins" class="manager-builtins"></div>
+      <div class="manager-section-title">已安装的自定义生成器</div>
+      <div id="manager-list" class="manager-list"></div>
+      <p id="manager-status" class="hint"></p>
+      <div class="modal-actions">
+        <button id="manager-add" class="btn primary">添加当前生成器到此版本</button>
+        <button id="manager-close" class="btn">关闭</button>
+      </div>
+    </div>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

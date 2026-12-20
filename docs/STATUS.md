@@ -268,6 +268,39 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.22 版本生成器管理器（closed，GUI 未实点）
+
+- 编辑器侧栏新增「管理版本生成器…」：先选版本目录（仍要求 JSON 内容为 MC 26.3 + Fabric
+  0.19.5）；弹窗列出 H1 内置五项（`pre118/post118/mc263/mc263_debug/cwg`，标明不可删除）、
+  版本库里的自定义生成器（名称、id、完整 bundleHash）。每项可删除；「添加当前生成器到此版本」
+  会编译当前 Tune/Template 实例或 Author 项目并加入该版本。新增 IPC：`glab:manager-open` /
+  `manager-add` / `manager-delete`。
+- 后端 `listVersionGenerators` / `deleteVersionGenerator`：拒绝内置 id、非法 id/hash、越界路径、
+  符号链接和非目录；只删 `<versionDir>/generatorlab/packages/<id>/<hash>`，空 id 目录顺手清理，
+  不触碰世界快照。`manager-add` 根据 marker/farlands-g1 自动走 H1（已有补丁不重打）或独立
+  Fabric 模式（runtime 复用校验仍生效）。删除不会重写安装时生成的 README 列表（下一次安装会
+  重写）；管理器 GUI 没有人工点击，后端单测通过。
+- 测试：新增 manager 用例（列两个包、删一个、空 id 目录清理、拒绝 `pre118` 与 `../evil`），
+  `npm test` **9 项通过**（[editor-test14.log](../build/generatorlab/v2/editor-test14.log)）、
+  Electron smoke 通过（[editor-smoke14.log](../build/generatorlab/v2/editor-smoke14.log)）。
+  对用户实际 `Project-H1-1` 只读 `listVersionGenerators` 返回 `floating_isles` 与 `test`
+  两个包（名称“浮空岛群 Floating Isles”）。
+
+## GL2.21 独立 runtime 世界快照（closed）
+
+- 独立 Fabric runtime 之前只在 marker 里记 `id@hash`，世界仍读版本库；删包会坏档。现在
+  `StandaloneGeneratorRuntime.bindWorld` 将新世界选中的包复制到
+  `<world>/generatorlab-export/snapshot/`；存在 marker 时**优先只读该快照**，不再查库。
+  旧 marker 没有快照而库里还有包时，首次加载自动补建快照；快照和库都没有才报错。
+  H1 先前已有 `<world>/generatorlab/<id>/` + `bound.json` 快照/绑定，沿用不动。
+- 实测：runtime 1.0.5（新摊平 jar 127,097 字节）独立世界 `world-runtime-snapshot-test` 首次启动
+  日志 `snapshot id=rolling_hills … path=…generatorlab-export\snapshot`，世界下生成
+  `snapshot/manifest.json|generator.json|classes`；停服后把版本库的 rolling_hills 包移走
+  （`.removed-for-test`），同世界重启日志 `active=marker id=rolling_hills`，没有异常，说明删库包
+  不再导致世界报废。证据 [snapshot-runtime-first.log](../build/generatorlab/v2/snapshot-runtime-first.log)、
+  [snapshot-runtime-second.log](../build/generatorlab/v2/snapshot-runtime-second.log)。
+  `:generatorlab-standalone:build` 与 runtime-rig 使用 1.0.5（`generatorlab-runtime-rig/build.gradle`）。
+
 ## GL2.20 H1 创建世界噪声选择显示生成器名（closed，GUI 未实点）
 
 用户反馈世界里噪声选择显示的是 `lab:<id>@<hash>`。`GeneratorLibrary.providerOptions()` 现在

@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -142,24 +143,30 @@ public final class StandaloneGeneratorRuntime {
     }
 
     /**
-     * Existing world marker path: load exactly id@bundleHash from the library,
-     * independent of config and of how many other packages are installed.
+     * Existing world marker path: prefer the world's own snapshot. If this is
+     * an old world without a snapshot, copy the bound library package into the
+     * world once so later library deletion cannot break the save.
      */
-    private static void loadExternalForMarker(String markerId, String markerDocument, String markerBundle) {
+    private static void loadExternalForMarker(String markerId, String markerDocument, String markerBundle,
+                                              Path snapshot) throws IOException {
         require(ID.matcher(markerId).matches(), "invalid marker id: " + markerId);
         require(HEX64.matcher(markerDocument).matches() && HEX64.matcher(markerBundle).matches(),
                 "invalid marker hashes");
-        Path selected = libraryRoot().resolve("packages").resolve(markerId).resolve(markerBundle);
-        if (!Files.isDirectory(selected)) {
-            throw new IllegalStateException("world marker requires generator package " + markerId + "@"
-                    + markerBundle + " but it is not installed at " + selected);
+        LoadedGenerator loaded;
+        if (Files.isDirectory(snapshot)) {
+            loaded = GeneratorBundle.read(snapshot);
+            requireMarkerMatch(loaded, markerId, markerDocument, markerBundle, snapshot);
+        } else {
+            Path library = libraryRoot().resolve("packages").resolve(markerId).resolve(markerBundle);
+            if (!Files.isDirectory(library)) {
+                throw new IllegalStateException("world marker generator snapshot is missing at " + snapshot
+                        + " and library package is not installed at " + library);
+            }
+            LoadedGenerator source = GeneratorBundle.read(library);
+            requireMarkerMatch(source, markerId, markerDocument, markerBundle, library);
+            loaded = snapshotFromLibrary(source, snapshot);
         }
-        LoadedGenerator loaded = GeneratorBundle.read(selected);
-        require(markerId.equals(loaded.document().id()) && markerBundle.equals(loaded.bundleHash()),
-                "library package directory does not match its manifest");
-        require(markerDocument.equals(loaded.documentHash()),
-                "bound generator document hash does not match the package");
-        applyExternal(loaded, selected);
+        applyExternal(loaded, snapshot);
     }
 
     /**
@@ -167,7 +174,7 @@ public final class StandaloneGeneratorRuntime {
      * config/generatorlab.properties generator=<id> or <id>@<bundleHash>.
      * Returns false when no packages are installed (new world remains vanilla).
      */
-    private static boolean selectAndLoadExternalForNewWorld() throws IOException {
+    private static boolean selectAndLoadExternalForNewWorld(Path snapshot) throws IOException {
         Path root = libraryRoot();
         Path packagesRoot = root.resolve("packages");
         List<Path> packages = new ArrayList<>();
@@ -232,8 +239,84 @@ public final class StandaloneGeneratorRuntime {
         LoadedGenerator loaded = GeneratorBundle.read(selected);
         require(packageId.equals(loaded.document().id()) && packageHash.equals(loaded.bundleHash()),
                 "library package directory does not match its manifest");
-        applyExternal(loaded, selected);
+        LoadedGenerator frozen = snapshotFromLibrary(loaded, snapshot);
+        applyExternal(frozen, snapshot);
         return true;
+    }
+
+    private static void requireMarkerMatch(LoadedGenerator loaded, String markerId, String markerDocument,
+                                           String markerBundle, Path where) {
+        require(markerId.equals(loaded.document().id()) && markerBundle.equals(loaded.bundleHash()),
+                "world generator snapshot does not match its binding (id/bundleHash): " + where);
+        require(markerDocument.equals(loaded.documentHash()),
+                "world generator snapshot does not match its binding (documentHash): " + where);
+    }
+
+    private static LoadedGenerator snapshotFromLibrary(LoadedGenerator source, Path destination) throws IOException {
+        Path sourceDir = source.directory();
+        Path staging = destination.resolveSibling(destination.getFileName() + ".tmp-"
+                + ProcessHandle.current().pid() + "-" + System.nanoTime());
+        try {
+            Files.createDirectories(staging);
+            try (Stream<Path> walk = Files.walk(sourceDir)) {
+                for (Path entry : walk.sorted().toList()) {
+                    if (entry.equals(sourceDir)) {
+                        continue;
+                    }
+                    Path relative = sourceDir.relativize(entry);
+                    Path target = staging.resolve(relative.toString());
+                    if (Files.isSymbolicLink(entry)) {
+                        throw new IOException("generator package contains a symbolic link: " + relative);
+                    }
+                    if (Files.isDirectory(entry)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.createDirectories(target.getParent());
+                        Files.copy(entry, target, StandardCopyOption.COPY_ATTRIBUTES);
+                    }
+                }
+            }
+            LoadedGenerator copied = GeneratorBundle.read(staging);
+            require(copied.document().id().equals(source.document().id())
+                            && copied.documentHash().equals(source.documentHash())
+                            && copied.bundleHash().equals(source.bundleHash()),
+                    "copied generator snapshot does not match its library package");
+            try {
+                Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(staging, destination);
+            }
+            LoadedGenerator published = GeneratorBundle.read(destination);
+            require(published.document().id().equals(source.document().id())
+                            && published.documentHash().equals(source.documentHash())
+                            && published.bundleHash().equals(source.bundleHash()),
+                    "published generator snapshot does not match its library package: " + destination);
+            System.out.println("[GeneratorLab] " + VERSION + " snapshot id=" + published.document().id()
+                    + " documentHash=" + published.documentHash() + " bundleHash=" + published.bundleHash()
+                    + " path=" + destination);
+            System.out.flush();
+            return published;
+        } catch (IOException | RuntimeException error) {
+            deleteTreeQuietly(staging);
+            throw error;
+        }
+    }
+
+    private static void deleteTreeQuietly(Path root) {
+        if (!Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.sorted(Comparator.reverseOrder()).forEach((entry) -> {
+                try {
+                    Files.deleteIfExists(entry);
+                } catch (IOException ignored) {
+                    // best-effort cleanup of a failed staging directory
+                }
+            });
+        } catch (IOException ignored) {
+            // best-effort cleanup of a failed staging directory
+        }
     }
 
     private static void require(boolean condition, String message) {
@@ -263,6 +346,7 @@ public final class StandaloneGeneratorRuntime {
         Path worldDir = server.getWorldPath(LevelResource.ROOT);
         Path root = worldDir.resolve("generatorlab-export");
         Path marker = root.resolve("binding.json");
+        Path snapshot = root.resolve("snapshot");
         try {
             if (Files.isRegularFile(marker)) {
                 JsonObject bound;
@@ -280,7 +364,7 @@ public final class StandaloneGeneratorRuntime {
                                 && HEX64.matcher(markerBundle).matches(),
                         "GeneratorLab binding is malformed: " + marker);
                 if (externalMode) {
-                    loadExternalForMarker(markerId, markerDocument, markerBundle);
+                    loadExternalForMarker(markerId, markerDocument, markerBundle, snapshot);
                 } else if (!id.equals(markerId) || !documentHash.equals(markerDocument)
                         || !bundleHash.equals(markerBundle)) {
                     throw new IllegalStateException("GeneratorLab: world is bound to a different generator build ("
@@ -301,7 +385,7 @@ public final class StandaloneGeneratorRuntime {
                 System.out.flush();
                 return;
             }
-            if (externalMode && !selectAndLoadExternalForNewWorld()) {
+            if (externalMode && !selectAndLoadExternalForNewWorld(snapshot)) {
                 return;
             }
             JsonObject binding = new JsonObject();
