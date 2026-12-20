@@ -57,6 +57,13 @@ test('version validation accepts only Minecraft 26.3 + Fabric Loader 0.19.5 with
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ ...metadata, clientVersion: '26.2' }));
     await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Minecraft 26\.3/);
+    // A folder/id that merely says 26.3 is not enough: the JSON must carry the MC version.
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({ id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries }));
+    await assert.rejects(validateFabric263VersionDirectory(version), /不会用版本目录\/文件名推断/);
+    await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
+      JSON.stringify({ id: metadata.id, mainClass: metadata.mainClass, libraries: metadata.libraries, inheritsFrom: '26.3' }));
+    assert.equal((await validateFabric263VersionDirectory(version)).clientVersion, '26.3');
     await fs.writeFile(path.join(version, '26.3-Fabric 0.19.5.json'),
       JSON.stringify({ ...metadata, libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.4' }] }));
     await assert.rejects(validateFabric263VersionDirectory(version), /仅支持 Fabric Loader 0\.19\.5/);

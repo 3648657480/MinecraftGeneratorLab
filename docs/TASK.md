@@ -113,3 +113,5 @@
 - [x] 细节修正（GL2.16）：已有 runtime 必须先通过 SHA-256 与当前 Lab runtime 一致性检测才复用，
   不一致/多个 runtime 拒绝写生成器包；测试覆盖不兼容 sentinel、多 runtime 与同内容复用
   （editor-test10）。
+- [x] 细节修正（GL2.17）：MC 版本只能从版本 JSON 的 `clientVersion`/`inheritsFrom`/`libraries`
+  内容读取，不再用目录名或 `versionId` 推断；测试名 26.3 但 JSON 无版本字段时拒绝（editor-test11）。

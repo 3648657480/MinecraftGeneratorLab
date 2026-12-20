@@ -73,10 +73,15 @@ export async function validateFabric263VersionDirectory(versionDir: string): Pro
     clientVersion = version.inheritsFrom;
   }
   if (!clientVersion) {
-    clientVersion = versionId.match(/^\d+\.\d+(?:\.\d+)?/)?.[0];
+    const minecraftLibrary = libraries.find((entry) => typeof entry?.name === 'string'
+      && /^(?:com\.mojang|net\.minecraft):minecraft:/.test(entry.name));
+    if (minecraftLibrary) {
+      clientVersion = String(minecraftLibrary.name).split(':')[2];
+    }
   }
   if (clientVersion !== '26.3') {
-    throw new Error('仅支持 Minecraft 26.3，当前为 ' + (clientVersion ?? '未知'));
+    throw new Error('仅支持 Minecraft 26.3（需版本 JSON 的 clientVersion、inheritsFrom 或 libraries 内容为 26.3，'
+      + '不会用版本目录/文件名推断），当前为 ' + (clientVersion ?? '未知'));
   }
   const jarCandidates = [path.join(dir, versionId + '.jar'), path.join(dir, base + '.jar')];
   let jar: string | null = null;

@@ -268,6 +268,17 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.17 版本识别不再从目录/id 推断 MC 版本（closed）
+
+用户指出版本识别不应只看名字。`validateFabric263VersionDirectory` 删除了 `versionId` 前缀
+匹配的 fallback；现在 Minecraft 版本必须来自版本 JSON 的 `clientVersion`、`inheritsFrom`
+或 `libraries` 中 `com.mojang|net.minecraft:minecraft:<版本>` 的内容。仅有名为
+`26.3-Fabric 0.19.5` 的目录/id、JSON 没写版本 → 拒绝。Fabric Loader 0.19.5 仍从 JSON
+`libraries` 的 `net.fabricmc:fabric-loader:` 解析；mainClass/jar 仍按内容检查。
+新增测试：名称伪装 26.3、但 JSON 无版本字段的版本被拒绝；JSON 写 `inheritsFrom: 26.3` 通过；
+`clientVersion: 26.2`、Loader 0.19.4 仍被拒绝。`npm test` 8 项通过
+（[editor-test11.log](../build/generatorlab/v2/editor-test11.log)）。
+
 ## GL2.16 独立版本已有 runtime 兼容性检测（closed）
 
 修正 GL2.15 的“已有 runtime 直接复用”缺少校验的缺陷：独立版本安装若发现一个现存
