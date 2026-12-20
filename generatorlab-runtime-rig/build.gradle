@@ -1,0 +1,47 @@
+plugins {
+    id 'java'
+}
+
+apply plugin: 'fabric-loom'
+
+// Acceptance-only vanilla rig: MC 26.3 + Fabric Loader + the generic
+// GeneratorLab runtime mod only. No generator is embedded in this mod; the
+// neutral package is loaded from generatorlab/packages/<id>/<hash>/.
+
+repositories {
+    mavenLocal()
+    maven { url 'https://maven.aliyun.com/repository/public' }
+    maven {
+        url = rootProject.layout.buildDirectory.dir('generatorlab/v2/localrepo').get().asFile.toURI()
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.layered { mappings file(rootProject.file('mappings.tiny')) }
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation 'com.generatorlab:runtime:1.0.0'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+loom {
+    runConfigs {
+        server {
+            System.getProperties().each { key, value ->
+                String k = key.toString()
+                if (k == 'max.bg.threads' || k == 'farlands.generatorlab.home' || k == 'generatorlab.home') {
+                    property k, value.toString()
+                }
+            }
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

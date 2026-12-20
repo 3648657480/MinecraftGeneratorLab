@@ -69,4 +69,9 @@ public final class CompiledGenerator {
     public ClassLoader classLoader() {
         return classLoader;
     }
+
+    /** The instantiated generator, exposed to runtimes that load a neutral package. */
+    public DensityGenerator generator() {
+        return generator;
+    }
 }

@@ -124,6 +124,28 @@ instance；Author 节点图头部新增精度 `<select>`，切换写 `graph.prec
 exact+portable 两实例）、Tune 页 precision 只读显示、UI 级大坐标输入/预览与安装库端到端冒烟；
 这些留待本轮收尾。
 
+GL2.06（neutral 包 + 通用 runtime，进行中）：`generatorlab-standalone` 的 runtime 现在在
+没有 `/generatorlab-export.json` 时进入**外部包模式**：从 `generatorlab/packages/<id>/<hash>/`
+（或 `-Dfarlands.generatorlab.home`）扫描；只装一个包时自动选；多个包时读
+`config/generatorlab.properties` 的 `generator=<id>`（可带 `@<hash>`）；用
+`GeneratorBundle.read` 校验后取 `CompiledGenerator.generator()`，无嵌入生成器也设定
+id/name/documentHash/bundleHash 并激活 current 的 vanilla 驱动。允许 capability=`h1-exact`
+（embedded 与 external 都允许）。新增 `tools/build-generatorlab-runtime.py`：把
+`generatorlab-standalone` 的 api/core 嵌套 jar 摊平成通用 runtime jar（Fabric Loom dev 不加载嵌套
+jar）；本次产出 `build/generatorlab/v2/runtime/generatorlab-runtime-flat.jar`。新增验收-only
+`generatorlab-runtime-rig`（settings 已 include）：MC 26.3 + Fabric Loader + 上述 runtime jar，
+**无 GeneratorLab 源码/无嵌入生成器**；带 `-Dfarlands.generatorlab.home=runtime-library` 启动，
+日志 `loaded-external id=rolling_hills ... capability=portable ... package=...`、
+`active=new-world`、`router seed=1729`、`Done (4.933s)`；RCON forceload (3,−2) 保存后
+98,304 格状态 SHA-256 `063b6b5a…`，与 H1 portable 基线 **0 差异**；世界写
+`generatorlab-export/binding.json`。证据：
+[runtime-rig-server.log](../build/generatorlab/v2/runtime-rig-server.log)、
+[runtime-rig-rcon.log](../build/generatorlab/v2/runtime-rig-rcon.log)、
+[runtime-rig-dump.log](../build/generatorlab/v2/runtime-rig-dump.log)。
+**仍待完成**：把 runtime 作为真正共享 Mod 的稳定 mod id/发布名（当前沿用 `generatorlab_export`
+1.1.0）、多个包冲突的 runtime 实跑负向、H1 里同一 neutral 包的实跑（H1 库已读同一格式，但
+exact_hills 探针不是模板输出）、编辑器“导出 neutral 包”UI 与旧 `export` fat jar 的定位、成对创建。
+
 ## GeneratorLab / H1（GL.00–16 v1 主交付，closed；paused 项见下）
 
 - **closed（v1 主交付，M0–M6）**。起点 `aafef72`（G1.1 1.1.0 `main`），工作分支 `generatorlab`；

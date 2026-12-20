@@ -1,6 +1,8 @@
 package com.generatorlab.standalone;
 
 import com.generatorlab.api.DensityGenerator;
+import com.generatorlab.core.bundle.GeneratorBundle;
+import com.generatorlab.core.bundle.LoadedGenerator;
 import com.generatorlab.standalone.mixin.StandaloneRandomStateAccessor;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -12,6 +14,9 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -48,7 +53,7 @@ public final class StandaloneGeneratorRuntime {
     public static void initialize() {
         try (InputStream in = StandaloneGeneratorRuntime.class.getResourceAsStream("/generatorlab-export.json")) {
             if (in == null) {
-                System.out.println("[GeneratorLab] " + VERSION + " no embedded generator (export metadata missing)");
+                loadExternalPackage();
                 return;
             }
             JsonObject meta = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
@@ -63,7 +68,9 @@ public final class StandaloneGeneratorRuntime {
             require(HEX64.matcher(documentHash).matches() && HEX64.matcher(bundleHash).matches(),
                     "invalid export hashes");
             require(meta.get("apiVersion").getAsInt() == 1, "unsupported apiVersion");
-            require("portable".equals(meta.get("capability").getAsString()), "only portable export is supported");
+            String capability = meta.get("capability").getAsString();
+            require("portable".equals(capability) || "h1-exact".equals(capability),
+                    "unsupported export capability: " + capability);
             require("26.3".equals(meta.get("minecraft").getAsString()), "unexpected target Minecraft version");
             Class<?> raw;
             try {
@@ -80,6 +87,118 @@ public final class StandaloneGeneratorRuntime {
         } catch (Throwable error) {
             throw new IllegalStateException("GeneratorLab export initialization failed: " + error, error);
         }
+    }
+
+    /**
+     * Generic-runtime mode: no embedded generator, load one neutral package from
+     * the version-scoped library. One package is automatic; several require
+     * config/generatorlab.properties generator=<id> or <id>@<bundleHash>.
+     */
+    private static void loadExternalPackage() {
+        try {
+            Path root = libraryRoot();
+            Path packagesRoot = root.resolve("packages");
+            List<Path> packages = new ArrayList<>();
+            if (Files.isDirectory(packagesRoot)) {
+                try (Stream<Path> ids = Files.list(packagesRoot)) {
+                    for (Path idDir : ids.filter(Files::isDirectory).sorted().toList()) {
+                        try (Stream<Path> hashes = Files.list(idDir)) {
+                            hashes.filter(Files::isDirectory).sorted().forEach(packages::add);
+                        }
+                    }
+                }
+            }
+            if (packages.isEmpty()) {
+                System.out.println("[GeneratorLab] " + VERSION + " no embedded or library generator under " + root);
+                System.out.flush();
+                return;
+            }
+            Path selected = packages.get(0);
+            if (packages.size() > 1) {
+                Path configFile = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                        .resolve("generatorlab.properties");
+                String selection = "";
+                if (Files.isRegularFile(configFile)) {
+                    Properties properties = new Properties();
+                    try (InputStream config = Files.newInputStream(configFile)) {
+                        properties.load(config);
+                    }
+                    selection = properties.getProperty("generator", "").trim();
+                }
+                if (selection.isEmpty()) {
+                    throw new IllegalStateException("multiple generator packages in " + packagesRoot
+                            + "; set generator=<id> (or <id>@<bundleHash>) in " + configFile);
+                }
+                String wantedId;
+                String wantedHash = "";
+                int at = selection.indexOf('@');
+                if (at >= 0) {
+                    wantedId = selection.substring(0, at);
+                    wantedHash = selection.substring(at + 1);
+                } else {
+                    wantedId = selection;
+                }
+                selected = null;
+                for (Path candidate : packages) {
+                    String candidateId = candidate.getParent().getFileName().toString();
+                    String candidateHash = candidate.getFileName().toString();
+                    if (candidateId.equals(wantedId) && (wantedHash.isEmpty() || candidateHash.equals(wantedHash))) {
+                        if (selected != null) {
+                            throw new IllegalStateException("generator selection '" + selection
+                                    + "' matches more than one package; add @<bundleHash>");
+                        }
+                        selected = candidate;
+                    }
+                }
+                if (selected == null) {
+                    throw new IllegalStateException("generator selection '" + selection + "' not found in " + packagesRoot);
+                }
+            }
+            String packageId = selected.getParent().getFileName().toString();
+            String packageHash = selected.getFileName().toString();
+            LoadedGenerator loaded = GeneratorBundle.read(selected);
+            require(packageId.equals(loaded.document().id()) && packageHash.equals(loaded.bundleHash()),
+                    "library package directory does not match its manifest");
+            String loadedCapability = loaded.document().capability();
+            require("portable".equals(loadedCapability) || "h1-exact".equals(loadedCapability),
+                    "unsupported package capability: " + loadedCapability);
+            id = loaded.document().id();
+            name = loaded.document().name();
+            entryClass = loaded.document().entryClass();
+            documentHash = loaded.documentHash();
+            bundleHash = loaded.bundleHash();
+            generator = loaded.compiled().generator();
+            System.out.println("[GeneratorLab] " + VERSION + " loaded-external id=" + id + " name=" + name
+                    + " entryClass=" + entryClass + " capability=" + loadedCapability
+                    + " documentHash=" + documentHash + " bundleHash=" + bundleHash
+                    + " package=" + selected);
+            System.out.flush();
+        } catch (Throwable error) {
+            throw new IllegalStateException("GeneratorLab external package initialization failed: " + error, error);
+        }
+    }
+
+    private static Path libraryRoot() {
+        String override = System.getProperty("farlands.generatorlab.home");
+        if (override == null || override.isBlank()) {
+            override = System.getProperty("generatorlab.home");
+        }
+        if (override != null && !override.isBlank()) {
+            return Path.of(override.trim()).toAbsolutePath().normalize();
+        }
+        try {
+            var location = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
+            Path path = Path.of(location.toURI()).toAbsolutePath().normalize();
+            Path directory = Files.isRegularFile(path) ? path.getParent() : path;
+            if (directory != null && directory.getParent() != null
+                    && "versions".equals(directory.getParent().getFileName().toString())) {
+                return directory.resolve("generatorlab");
+            }
+        } catch (RuntimeException | java.net.URISyntaxException ignored) {
+            // fall through to gameDir
+        }
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize()
+                .resolve("generatorlab");
     }
 
     private static void require(boolean condition, String message) {
