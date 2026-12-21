@@ -205,7 +205,16 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、UI/编辑器
     确认、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
     阶段，含 features/structure placement，不含 carvers/mobs），H1 enabled 路径未实测。
-  - [ ] M5a 安全出生点（`TerrainGenerator.spawn` API 已有但运行时尚未使用/校验）。
+  - [x] M5a 第一切片（Runtime optional spawn）：`StandaloneServerMixin.createLevels` RETURN 调
+    `StandaloneTerrainRuntime.applySpawn`，用 overworld seed/minY/height 构造 `TerrainWorld`，
+    调 `TerrainGenerator.spawn`；非空时做 Y 边界检查并写
+    `server.getWorldData().overworldData().setSpawn(RespawnData.of(OVERWORLD,pos,0,0))`，
+    日志 `terrain spawn applied x,y,z`。fixture `spawn_terrain`（重写 spawn 返回 7,6,9）
+    pack hash `9e757faa…` 安装 world-m5-spawn，Runtime 1.0.19 Done (0.742s)、日志 applied
+    7,6,9；保存后读 level.dat `Data.spawn.pos=[7,6,9]`，dimension overworld。
+    未做 solid/headroom/chunk 安全校验和 fallback，H1 spawn 未接线；默认 spawn absent 时
+    不覆盖原版（A pack 未改）。证据 `m5-spawn-*.log`、`spawn-document.json`。
+  - [ ] M5a 剩余：安全出生点的实际落脚安全校验/fallback、H1 接线、编辑器声明/配置。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在

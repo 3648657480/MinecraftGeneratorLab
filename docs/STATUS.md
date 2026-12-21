@@ -678,6 +678,26 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   confirmation 独立测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；
   M5a 安全出生点尚未实现（API default spawn 未使用）。下一步继续开关/安全出生点。
 
+### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点
+
+Runtime 1.0.19（`generatorlab-runtime-rig/build.gradle`）。`StandaloneServerMixin` 在
+`createLevels` RETURN 调 `StandaloneTerrainRuntime.applySpawn`：用 overworld 的
+seed/minY/height 构造 `TerrainWorld`，调用 `TerrainGenerator.spawn(TerrainWorld)`；
+非空时检查 y 在世界边界内，写
+`server.getWorldData().overworldData().setSpawn(LevelData.RespawnData.of(OVERWORLD,
+new BlockPos(x,y,z),0,0))` 并打印 `[GeneratorLab] terrain spawn applied x,y,z`。默认
+`spawn()` 返回 empty 时不覆盖原版出生点（A pack 仍走原路径）。
+
+- 测试 fixture `spawn-document.json`（PatternTerrain 改名 SpawnTerrain，重写 spawn 返回
+  `SpawnPoint(7,6,9)`），pack hash `9e757faa…`；CLI install 到 `world-m5-spawn`，Runtime
+  启动日志 bound-world/world-bootstrap/`terrain spawn applied 7,6,9`/`Done (0.742s)`。
+  保存后 `level.dat` 的 `Data.spawn` = `pos=[7,6,9]`, dimension overworld, yaw/pitch 0
+  （`m5-spawn-leveldat.log`）。证据：`m5-spawn-compile1.log`、`m5-spawn-build.log`、
+  `m5-spawn-pack-build.log`、`m5-spawn-install.log`、`m5-spawn-server.log`、
+  `m5-spawn-rcon.log`、`m5-spawn-leveldat.log`。
+- **边界**：只做 Y 范围检查；没有检查脚底 solid/头部空气/区块是否生成、没有安全搜索或
+  fallback；H1 spawn 未接线；没有编辑器表单/确认/文档说明；M5a 未关闭。
+
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
 - 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选
