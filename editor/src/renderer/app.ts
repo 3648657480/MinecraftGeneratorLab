@@ -76,7 +76,8 @@ interface GlabApi {
   terrainStarter(): import('../terrain').TerrainDraft;
   terrainPreview(draft: import('../terrain').TerrainDraft, view: import('../terrain-preview').TerrainView):
     Promise<import('../terrain-preview').TerrainPreview>;
-  terrainBuild(draft: import('../terrain').TerrainDraft): Promise<import('../terrain-worker').TerrainBuild | null>;
+  terrainBuild(draft: import('../terrain').TerrainDraft, switches?: string[]):
+    Promise<import('../terrain-worker').TerrainBuild | null>;
   terrainExportZip(packDir: string): Promise<(import('../terrain-worker').TerrainZipExport & { filePath: string }) | null>;
   terrainImportZip(): Promise<import('../terrain-worker').TerrainBuild | null>;
   terrainLoadPackDocument(packDir: string): Promise<import('../terrain').TerrainDraft>;

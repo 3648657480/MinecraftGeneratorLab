@@ -674,9 +674,19 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   Runtime rig server.properties/config 已恢复。
 - **M5 未做 / 边界**：没有实现独立 `carvers`、`features`、`structures`、`mobs` 开关；
   `vanillaDecoration` 是 vanilla biome decoration 阶段（features + structure placement），
-  carvers 仍在被取消的 buildTerrain 内、initial mobs 未验证。没有编辑器 UI/确认步骤或伪造
-  confirmation 独立测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；
-  M5a 安全出生点尚未实现（API default spawn 未使用）。下一步继续开关/安全出生点。
+  carvers 仍在被取消的 buildTerrain 内、initial mobs 未验证。伪造 confirmation 没有独立
+  攻击测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；M5a 目前只做
+  单点 solid/headroom 校验，没有附近安全点搜索、H1 不安全 spawn 独立证据或编辑器 spawn
+  声明/配置。下一步继续开关/安全出生点。
+- **编辑器开关确认（本轮）**：Terrain 页 checkbox「开启原版 vanilla decoration（默认关…）」；
+  `terrainBuild(draft, switches)` IPC，main 校验白名单/不重复，版本确认之后再弹
+  「确认开启原版 worldgen 开关」warning（默认按钮取消）；确认才向 core CLI 传
+  `--switch` + `--confirm`。`TerrainBuild.switches` 显示已启用开关；导入 ZIP 从
+  terrain.json 读 switches。`npm test` 24/24；Electron smoke `TERRAIN SMOKE OK`：直接调用
+  worker 的 enabled build 断言 hash ≠ default、terrain.json switches=true、
+  confirmedSwitches=[vanillaDecoration]、validate 通过（`editor-terrain-smoke.json`、
+  `m5-editor-switch-smoke2.log`）。**原生 warning 对话框没有自动化点击**；H1 enabled
+  路径仍未实测；独立 carvers/features/structures/mobs 开关仍待做。
 
 ### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 

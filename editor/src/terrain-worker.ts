@@ -78,10 +78,14 @@ export interface TerrainBuild {
   id: string;
   hash: string;
   packDir: string;
+  switches: string[];
 }
 
-export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, versionDir: string): Promise<TerrainBuild> {
+export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, versionDir: string,
+                                       switches: string[] = []): Promise<TerrainBuild> {
   const document = terrainDocument(draft);
+  if (switches.some((name) => name !== 'vanillaDecoration')) throw new Error('未知地形开关');
+  if (new Set(switches).size !== switches.length) throw new Error('地形开关不能重复');
   return withVersionLock(versionDir, async () => {
     await validateFabric263VersionDirectory(versionDir);
     const libraryRoot = path.join(versionDir, 'generatorlab', 'terrains', document.id);
@@ -92,13 +96,13 @@ export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, ve
       await fs.writeFile(path.join(datapack, 'pack.mcmeta'), JSON.stringify({
         pack: { min_format: 121, max_format: 121, description: 'GeneratorLab terrain pack' },
       }), 'utf8');
-      const { stdout } = await core.run([
-        'terrain-pack-build', file, '--datapack', datapack, '--version', versionDir,
-      ], TIMEOUT_MS, 65536);
+      const args = ['terrain-pack-build', file, '--datapack', datapack, '--version', versionDir];
+      for (const name of switches) args.push('--switch', name, '--confirm', name);
+      const { stdout } = await core.run(args, TIMEOUT_MS, 65536);
       const match = /^OK terrain-built id=([a-z0-9_]+) hash=([a-f0-9]{64}) bundleHash=[a-f0-9]{64} path=/m.exec(stdout);
       if (!match || match[1] !== document.id) throw new Error('无法读取 terrain-pack-build 的包 ID 和 hash');
       const [, id, hash] = match;
-      return { id, hash, packDir: path.join(libraryRoot, hash) };
+      return { id, hash, packDir: path.join(libraryRoot, hash), switches: [...switches] };
     });
   });
 }
@@ -125,7 +129,11 @@ export async function importTerrainZip(core: CoreBridge, zip: string, versionDir
     const { stdout } = await core.run(['terrain-pack-import-zip', zip, '--version', versionDir], 60000, 65536);
     const match = /^OK terrain-pack-import id=([a-z0-9_]+) hash=([a-f0-9]{64}) path=(.+)$/m.exec(stdout.trim());
     if (!match) throw new Error('无法读取 terrain-pack-import 的输出');
-    return { id: match[1], hash: match[2], packDir: match[3].trim() };
+    const packDir = match[3].trim();
+    const manifest = JSON.parse(await fs.readFile(path.join(packDir, 'terrain.json'), 'utf8'));
+    const switches = Object.entries(manifest.switches ?? {})
+      .filter(([, enabled]) => enabled === true).map(([name]) => String(name));
+    return { id: match[1], hash: match[2], packDir, switches };
   });
 }
 

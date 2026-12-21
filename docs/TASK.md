@@ -202,9 +202,18 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     Done (0.695s)，chunk (0,0) `non_air=672`（默认 CLI A 416），出现 `stone=255` +
     `cobblestone=1`（the_void 的 vanilla decoration 平台），证明 switch 真的生效；
     默认 off 的 A 仍为 416/CLI 相等。`m5-enabled-*.log`、`enabled-chunk_0_0/`。
-  - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、UI/编辑器
-    确认、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
+  - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、独立开关
+    编辑器 UI、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
     阶段，含 features/structure placement，不含 carvers/mobs），H1 enabled 路径未实测。
+  - [x] M5b 编辑器/确认入口：Terrain 页新增 checkbox「开启原版 vanilla decoration（默认关…）」；
+    `terrainBuild(draft, switches)` IPC，main 校验白名单/重复，版本确认后再弹
+    「确认开启原版 worldgen 开关」warning（默认取消），确认后才向 core CLI 传
+    `--switch vanillaDecoration --confirm vanillaDecoration`；worker `TerrainBuild.switches`
+    返回并显示启用列表；导入 ZIP 从 terrain.json 读取 switches。`npm test` 24/24；
+    Electron smoke 通过（`TERRAIN SMOKE OK`），断言 enabled pack hash ≠ default、manifest
+    switches.vanillaDecoration=true、confirmedSwitches=[vanillaDecoration]、
+    `terrain-pack-validate` 通过。证据 `m5-editor-switch-smoke2.log`、
+    `editor-terrain-smoke.json`。未自动化点原生 warning 对话框。
   - [x] M5a 第一切片（Runtime optional spawn）：`StandaloneServerMixin.createLevels` RETURN 调
     `StandaloneTerrainRuntime.applySpawn`，用 overworld seed/minY/height 构造 `TerrainWorld`，
     调 `TerrainGenerator.spawn`；非空时做 Y 边界检查并写

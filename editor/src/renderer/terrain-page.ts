@@ -26,6 +26,7 @@ function wireTerrainEvents(): void {
     localZ: input('localZ').valueAsNumber, sliceY: input('sliceY').valueAsNumber,
     bottomY: input('bottomY').valueAsNumber, topY: input('topY').valueAsNumber,
   });
+  const requestedSwitches = () => (input('switchVanillaDecoration').checked ? ['vanillaDecoration'] : []);
   const refreshPath = () => {
     pathLabel.textContent = input('entryClass').value.trim().replaceAll('.', '/') + '.java';
   };
@@ -139,13 +140,15 @@ function wireTerrainEvents(): void {
   });
   buildButton.addEventListener('click', () => {
     void run('正在选择版本目录…', async () => {
-      const result = await window.glab.terrainBuild(draft());
+      const result = await window.glab.terrainBuild(draft(), requestedSwitches());
       if (!result) {
         status.textContent = '已取消构建';
         return;
       }
       status.textContent = '地形包构建完成';
-      installed.textContent = result.packDir + '\nconfig/generatorlab.properties\n'
+      installed.textContent = result.packDir + '\n'
+        + (result.switches.length ? `已启用 worldgen 开关: ${result.switches.join(', ')}\n` : 'worldgen 开关: 全部默认关闭\n')
+        + 'config/generatorlab.properties\n'
         + `terrain=${result.id}@${result.hash}\n`
         + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';
       installed.classList.remove('hidden');
@@ -184,7 +187,9 @@ function wireTerrainEvents(): void {
       lastPack = result;
       refreshButtons();
       status.textContent = '地形包已导入版本库并回填源码（请重新勾选信任后预览）';
-      installed.textContent = result.packDir + '\nconfig/generatorlab.properties\n'
+      installed.textContent = result.packDir + '\n'
+        + (result.switches.length ? `已启用 worldgen 开关: ${result.switches.join(', ')}\n` : 'worldgen 开关: 全部默认关闭\n')
+        + 'config/generatorlab.properties\n'
         + `terrain=${result.id}@${result.hash}\n`
         + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';
       installed.classList.remove('hidden');

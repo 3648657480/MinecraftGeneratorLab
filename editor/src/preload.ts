@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('glab', {
   defaultWorldProfile,
   terrainStarter,
   terrainPreview: (draft: unknown, view: unknown) => ipcRenderer.invoke('glab:terrain-preview', draft, view),
-  terrainBuild: (draft: unknown) => ipcRenderer.invoke('glab:terrain-build', draft),
+  terrainBuild: (draft: unknown, switches?: string[]) => ipcRenderer.invoke('glab:terrain-build', draft, switches),
   terrainExportZip: (packDir: string) => ipcRenderer.invoke('glab:terrain-export-zip', packDir),
   terrainImportZip: () => ipcRenderer.invoke('glab:terrain-import-zip'),
   terrainLoadPackDocument: (packDir: string) => ipcRenderer.invoke('glab:terrain-load-pack-document', packDir),

@@ -106,8 +106,11 @@ function registerIpc(): void {
   };
   ipcMain.handle('glab:terrain-preview', (event, draft: TerrainDraft, view: TerrainView) =>
     runTerrain(event, () => previewTerrain(bridge, draft, view)));
-  ipcMain.handle('glab:terrain-build', (event, draft: TerrainDraft) => runTerrain(event, async () => {
+  ipcMain.handle('glab:terrain-build', (event, draft: TerrainDraft, requestedSwitches?: string[]) => runTerrain(event, async () => {
     const document = terrainDocument(draft);
+    const switches = requestedSwitches ?? [];
+    if (!Array.isArray(switches) || switches.some((name) => name !== 'vanillaDecoration')
+      || new Set(switches).size !== switches.length) throw new Error('无效的地形开关');
     const picked = await dialog.showOpenDialog(mainWindow!, {
       title: '选择 Minecraft 26.3 + Fabric Loader 版本目录',
       properties: ['openDirectory'],
@@ -125,7 +128,22 @@ function registerIpc(): void {
       defaultId: 0,
       cancelId: 1,
     });
-    return confirmation.response === 0 ? buildTerrainPack(bridge, draft, versionDir) : null;
+    if (confirmation.response !== 0) return null;
+    if (switches.length) {
+      const enabled = await dialog.showMessageBox(mainWindow!, {
+        type: 'warning',
+        title: '确认开启原版 worldgen 开关',
+        message: document.name + ' 将启用原版世界生成阶段',
+        detail: '默认关闭的开关：' + switches.join(', ') + '\n'
+          + '开启后会运行原版 biome decoration（包括 features 和 structure placement），不再保证自定义地形是唯一方块来源。\n'
+          + '请确认仍要将这些开关写入地形包。',
+        buttons: ['确认启用', '取消'],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (enabled.response !== 0) return null;
+    }
+    return buildTerrainPack(bridge, draft, versionDir, switches);
   }));
   ipcMain.handle('glab:terrain-export-zip', (event, packDir: string) => runTerrain(event, async () => {
     if (typeof packDir !== 'string' || !packDir) throw new Error('缺少地形包目录');
@@ -679,12 +697,18 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     assert.deepEqual(await buildTerrainPack(bridge, draft, versionDir), built);
     const edited = await buildTerrainPack(bridge, { ...draft, name: 'Edited Pattern Terrain' }, versionDir);
     assert.notEqual(edited.hash, built.hash);
+    const enabled = await buildTerrainPack(bridge, draft, versionDir, ['vanillaDecoration']);
+    assert.notEqual(enabled.hash, built.hash);
+    const enabledManifest = JSON.parse(await fs.readFile(path.join(enabled.packDir, 'terrain.json'), 'utf8'));
+    assert.equal(enabledManifest.switches.vanillaDecoration, true);
+    assert.deepEqual(enabledManifest.confirmedSwitches, ['vanillaDecoration']);
+    await bridge.run(['terrain-pack-validate', enabled.packDir]);
     const { stdout: verification } = await bridge.run(['terrain-pack-validate', built.packDir]);
     const packMeta = JSON.parse(await fs.readFile(path.join(built.packDir, 'datapack', 'pack.mcmeta'), 'utf8'));
     assert.equal(packMeta.pack.min_format, 121);
     assert.equal(packMeta.pack.max_format, 121);
     await fs.writeFile(path.join(terrainDir, 'editor-terrain-smoke.json'), JSON.stringify({
-      terrainForm, first, reseeded, moved, diagnostic, built, edited, verification: verification.trim(), packMeta,
+      terrainForm, first, reseeded, moved, diagnostic, built, edited, enabled, verification: verification.trim(), packMeta,
     }, null, 2) + '\n');
     console.log('TERRAIN SMOKE OK');
     console.log('SMOKE', JSON.stringify(summary));
