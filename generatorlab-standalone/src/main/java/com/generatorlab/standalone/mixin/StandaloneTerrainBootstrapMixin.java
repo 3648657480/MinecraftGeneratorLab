@@ -1,7 +1,9 @@
 package com.generatorlab.standalone.mixin;
 
 import com.generatorlab.standalone.StandaloneTerrainRuntime;
+import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.llamalad7.mixinextras.sugar.Local;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -20,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** M1 developer-only: add the env-selected terrain pack's embedded datapack pre-registry. */
+/** M1/M2 developer gate: bring a terrain datapack into the world before registry loading. */
 @Mixin(WorldLoader.class)
 public class StandaloneTerrainBootstrapMixin {
     private static boolean glab$sourceAdded;
@@ -29,6 +31,36 @@ public class StandaloneTerrainBootstrapMixin {
     @Inject(method = "load", at = @At("HEAD"))
     private static void glab$addTerrainDatapack(CallbackInfoReturnable<CompletableFuture<?>> ci,
             @Local(argsOnly = true) WorldLoader.InitConfig initConfig) {
+        String worldEnv = System.getenv(StandaloneTerrainRuntime.ENV_WORLD_DIR);
+        if (worldEnv != null && !worldEnv.isBlank()) {
+            Path world = Paths.get(worldEnv).toAbsolutePath().normalize();
+            try {
+                TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
+                TerrainWorldStore.ensureManagedPack(world, binding);
+                StandaloneTerrainRuntime.initializeFromWorld(world);
+                PackRepository repository = initConfig.packConfig().packRepository();
+                repository.reload();
+                String wanted = binding.managedPack();
+                String packId = repository.getAvailableIds().stream()
+                        .filter(id -> id.equals("file/" + wanted) || id.endsWith("/" + wanted))
+                        .findFirst().orElse(null);
+                if (packId == null) {
+                    throw new IllegalStateException("managed terrain datapack is not available: " + wanted
+                            + " available=" + repository.getAvailableIds());
+                }
+                boolean enabled = repository.getSelectedIds().contains(packId) || repository.addPack(packId);
+                System.out.println("[GeneratorLab] " + StandaloneTerrainRuntime.VERSION + " world-bootstrap id="
+                        + binding.id() + " terrainHash=" + binding.terrainHash() + " packId=" + packId
+                        + " enabled=" + enabled + " selected=" + repository.getSelectedIds());
+                System.out.flush();
+                if (!enabled) {
+                    throw new IllegalStateException("cannot enable managed terrain datapack " + packId);
+                }
+                return;
+            } catch (IOException e) {
+                throw new IllegalStateException("GeneratorLab M2 terrain world bootstrap failed for " + world, e);
+            }
+        }
         String rootEnv = System.getenv(StandaloneTerrainRuntime.ENV_ROOT);
         if (rootEnv == null || rootEnv.isBlank()) {
             return;

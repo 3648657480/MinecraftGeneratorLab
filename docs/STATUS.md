@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，下一步 M2）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -296,8 +296,9 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 
 **M0 技术门关闭**（主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过；
 剩余观测边界移 M2/M3/M5a/M6）。M0 探针、构建、世界、日志在
-`build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**：API/compiler/bundle/CLI/
-Runtime 最小竖切 + 逆序/并发 gate 通过，证据见下方 M1 段；下一门 M2。
+`build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**（API/compiler/bundle/CLI/Runtime
+最小竖切 + 逆序/并发 gate），**M2 进行中**：TerrainPack manifest/hash + world binding/snapshot/
+managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径等尚未收尾。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -442,6 +443,42 @@ Runtime 最小竖切 + 逆序/并发 gate 通过，证据见下方 M1 段；下�
   （M2）；H1 适配 (M3)；`terrain-fill` 的 spawn 逻辑/2D/3D 编辑器 (M4/M5a/M5b)。M1 已按已完成
   的 gate 关闭，不把未测 light/registry 算作已验证。探针 fixture 不发行、不叫 Backrooms；
   所有 fixture/世界/日志都在 `build/`。
+
+### GL3.10 M2 进行中：TerrainPack manifest/hash、world binding/snapshot、managed datapack
+
+证据目录 `build/generatorlab/v3/terrain/M2/`（未提交）。M2 尚未关闭，剩余选择入口等见 TASK。
+
+- **TerrainPack / world store (core)**：`TerrainPack` 校验 `terrain.json`
+  schema `generatorlab.terrain/1`、id/name、bundle hash/document hash、datapack digest 与 terrain
+  hash（hash=sha256(`generatorlab.terrain/1\nid\nbundleHash\ndataPackDigest\n`)）；
+  `dataPackDigest` 按 relative path + NUL + sha256(bytes) 的排序树摘要。`TerrainWorldStore`：
+  snapshot `generatorlab-export/terrain/snapshot/`、binding
+  `generatorlab-export/terrain/binding.json`（schema `generatorlab.terrain.binding/1`）、
+  managed pack `datapacks/generatorlab-terrain-<terrainHash>/`；install 先复制 snapshot/managed
+  再写 binding；ensureManagedPack 仅在 managed 缺失时从 snapshot 重建，存在但 digest 不匹配即拒绝。
+  新 CLI `terrain-pack-validate`、`terrain-install-world <pack> --world <worldDir>`。
+  当前 fixture pack hash `fb532aa3b0150e8a…`、dataPackDigest `8cdfd7f4e73c39b5…`，
+  bundleHash `fd53dcd6…`。
+- **core tests**：`TerrainCoreTest` 增至 5 项；全 core **45 tests / 0 failure**
+  （`m2-core-test-summary.txt`）。新测试：pack seal/hash、world binding、managed 缺失重建、
+  modified managed 拒绝、datapack 增文件 → pack digest mismatch 拒绝。
+- **Runtime world-bound dev gate**（env `GENERATORLAB_M2_WORLD_DIR`）：
+  - CLI `terrain-install-world` 把 fixture pack 安装到新世界 `world-m2-a`（managed pack +
+    snapshot + binding；`m2-install-world.log`），无 density generator 绑定；
+  - 以 env world dir 启动 26.3 服务端（空库、无 config）：`Done (0.596s)`，日志
+    `bound-world id=m1_fixture terrainHash=fb532aa3… bundleHash=fd53dcd6… snapshot=…`、
+    `world-bootstrap … packId=file/generatorlab-terrain-fb532aa3… enabled=true selected=[…]`、
+    `generatorlab-standalone-v1 terrain-bound world=true density=skipped terrainHash=…`；
+  - RCON forceload 5 signed seam chunk 后 save/dump：每个 98,304 行与 M1 CLI `terrain-fill`
+    排序后逐行 `equal_sorted=True`（`m2-world-a-parity.log`，states 在 `world-a-states/`）；
+  - 删除 managed datapack 后重启：由 snapshot 重建并再次启用（`Done (0.387s)`，
+    `m2-world-a-restart.log`），新 chunk (2,0) 与 CLI `equal_sorted=True`
+    （`m2-world-a-restart-parity.log`）。
+- **M2 未完成 / 边界**：用户可见地形包枚举与选择（目前是 CLI install + env world dir 的
+  developer gate）；同一 id 两 hash 的选择/无效 hash/preset 拒绝/取消重试/旧世界不迁移/
+  density & vanilla 默认回归/集成客户端 creation timing 均未做；install 不是完整事务
+  （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
+  terrain pack，WorldProfile 自定义维度路径继续独立保留。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

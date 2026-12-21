@@ -1,0 +1,155 @@
+package com.generatorlab.core.terrain;
+
+import com.generatorlab.core.GeneratorLabException;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.stream.Stream;
+
+/**
+ * Minimal M2 Runtime-side install/binding for world-bound terrain packs.
+ * Snapshot = world/generatorlab-export/terrain/snapshot; binding =
+ * world/generatorlab-export/terrain/binding.json; managed vanilla datapack =
+ * world/datapacks/generatorlab-terrain-&lt;terrainHash&gt;.
+ */
+public final class TerrainWorldStore {
+    public static final String SCHEMA = "generatorlab.terrain.binding/1";
+    public static final String EXPORT_DIR = "generatorlab-export";
+    public static final String TERRAIN_DIR = "generatorlab-export/terrain";
+    public static final String BINDING = "generatorlab-export/terrain/binding.json";
+    public static final String SNAPSHOT = "generatorlab-export/terrain/snapshot";
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
+
+    public record Binding(String id, String name, String terrainHash, String bundleHash,
+                          String documentHash, String dataPackDigest) {
+        public String managedPack() {
+            return "generatorlab-terrain-" + terrainHash;
+        }
+    }
+
+    private TerrainWorldStore() {
+    }
+
+    public static Binding readBinding(Path worldDir) throws IOException {
+        Path file = worldDir.resolve(BINDING);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new GeneratorLabException("terrain binding not found: " + file);
+        }
+        JsonObject root;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            if (!(parsed instanceof JsonObject object)) throw new GeneratorLabException("terrain binding must be an object");
+            root = object;
+        } catch (RuntimeException e) {
+            if (e instanceof GeneratorLabException g) throw g;
+            throw new GeneratorLabException("terrain binding is unreadable: " + file, e);
+        }
+        if (!SCHEMA.equals(string(root, "schema")) || !"terrain".equals(string(root, "kind"))) {
+            throw new GeneratorLabException("terrain binding schema/kind mismatch: " + file);
+        }
+        Binding binding = new Binding(string(root, "id"), string(root, "name"), string(root, "terrainHash"),
+                string(root, "bundleHash"), string(root, "documentHash"), string(root, "dataPackDigest"));
+        String expected = TerrainPack.computeHash(binding.id(), binding.bundleHash(), binding.dataPackDigest());
+        if (!expected.equals(binding.terrainHash())) {
+            throw new GeneratorLabException("terrain binding hash does not match its fields: " + file);
+        }
+        return binding;
+    }
+
+    public static void install(Path worldDir, Path packDir) throws IOException {
+        TerrainPack pack = TerrainPack.read(packDir);
+        Path world = worldDir.toAbsolutePath().normalize();
+        Files.createDirectories(world);
+        Path export = world.resolve(EXPORT_DIR);
+        if (Files.isRegularFile(export.resolve("binding.json"), LinkOption.NOFOLLOW_LINKS)) {
+            throw new GeneratorLabException("world already has a density generator binding: " + world);
+        }
+        Path snapshot = world.resolve(SNAPSHOT);
+        if (Files.exists(snapshot, LinkOption.NOFOLLOW_LINKS)) {
+            TerrainPack existing = TerrainPack.read(snapshot);
+            if (!existing.hash().equals(pack.hash())) {
+                throw new GeneratorLabException("world already has a different terrain snapshot: " + snapshot);
+            }
+        } else {
+            copyTree(packDir, snapshot);
+        }
+        Binding binding = new Binding(pack.id(), pack.name(), pack.hash(), pack.bundleHash(),
+                pack.documentHash(), pack.dataPackDigest());
+        ensureManagedPack(world, binding);
+        Path bindingFile = world.resolve(BINDING);
+        Files.createDirectories(bindingFile.getParent());
+        JsonObject root = new JsonObject();
+        root.addProperty("schema", SCHEMA);
+        root.addProperty("kind", "terrain");
+        root.addProperty("id", binding.id());
+        root.addProperty("name", binding.name());
+        root.addProperty("terrainHash", binding.terrainHash());
+        root.addProperty("bundleHash", binding.bundleHash());
+        root.addProperty("documentHash", binding.documentHash());
+        root.addProperty("dataPackDigest", binding.dataPackDigest());
+        Files.writeString(bindingFile, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
+    }
+
+    /** Ensures the world-local managed datapack exists and matches the terrain snapshot. */
+    public static Path ensureManagedPack(Path worldDir, Binding binding) throws IOException {
+        Path world = worldDir.toAbsolutePath().normalize();
+        Path snapshot = world.resolve(SNAPSHOT);
+        TerrainPack snap = TerrainPack.read(snapshot);
+        if (!snap.hash().equals(binding.terrainHash()) || !snap.bundleHash().equals(binding.bundleHash())
+                || !snap.documentHash().equals(binding.documentHash())
+                || !snap.dataPackDigest().equals(binding.dataPackDigest())) {
+            throw new GeneratorLabException("terrain snapshot does not match binding for " + world);
+        }
+        Path managed = world.resolve("datapacks").resolve(binding.managedPack());
+        if (!Files.isDirectory(managed, LinkOption.NOFOLLOW_LINKS)) {
+            copyTree(snapshot.resolve(TerrainPack.DATAPACK), managed);
+        }
+        String actual = TerrainPack.treeDigest(managed);
+        if (!actual.equals(binding.dataPackDigest())) {
+            throw new GeneratorLabException("managed terrain datapack digest mismatch: " + managed);
+        }
+        return managed;
+    }
+
+    private static void copyTree(Path from, Path to) throws IOException {
+        if (!Files.isDirectory(from, LinkOption.NOFOLLOW_LINKS)) {
+            throw new GeneratorLabException("cannot copy non-directory terrain tree: " + from);
+        }
+        if (Files.exists(to, LinkOption.NOFOLLOW_LINKS)) {
+            throw new GeneratorLabException("terrain destination already exists: " + to);
+        }
+        Path source = from.toAbsolutePath().normalize();
+        Path target = to.toAbsolutePath().normalize();
+        try (Stream<Path> walk = Files.walk(source)) {
+            for (Path entry : walk.sorted(Comparator.naturalOrder()).toList()) {
+                Path relative = source.relativize(entry);
+                Path destination = target.resolve(relative.toString());
+                if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.createDirectories(destination);
+                } else if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.createDirectories(destination.getParent());
+                    Files.copy(entry, destination, StandardCopyOption.COPY_ATTRIBUTES);
+                } else {
+                    throw new GeneratorLabException("terrain tree contains a link or special file: " + entry);
+                }
+            }
+        }
+    }
+
+    private static String string(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            throw new GeneratorLabException("terrain binding missing string field " + key);
+        }
+        return value.getAsString();
+    }
+}

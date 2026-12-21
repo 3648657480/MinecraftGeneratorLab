@@ -4,7 +4,7 @@
 > 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；M0、M1 已关闭，下一步 M2）
+## GL3.10 Terrain Pack v1（in progress；M0、M1 已关闭，M2 进行中）
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
@@ -73,6 +73,25 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - 边界：Runtime 激活是 developer env，不是用户选择；快照/绑定/管理器属 M2；H1 属 M3；
     无自定义方块/实体/结构模板/visual 编辑器。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
+  - [x] `TerrainPack`（terrain.json schema `generatorlab.terrain/1`、bundle/document/dataPackDigest/
+    terrain hash 校验）与 `TerrainWorldStore`（snapshot `generatorlab-export/terrain/snapshot`、
+    binding `generatorlab-export/terrain/binding.json` schema `generatorlab.terrain.binding/1`、
+    managed data pack `datapacks/generatorlab-terrain-<terrainHash>`）；CLI
+    `terrain-pack-validate`、`terrain-install-world <pack> --world <dir>`；
+    managed 缺失从 snapshot 重建、被篡改 digest 拒绝。core 45 tests 0 failure。
+  - [x] Runtime world-bound dev gate（env `GENERATORLAB_M2_WORLD_DIR`）：`WorldLoader.load` HEAD
+    读 binding/snapshot、ensureManagedPack、reload PackRepository 并启用 managed pack；
+    `StandaloneGeneratorRuntime.bindWorld` 见 terrain binding 时跳过 density；新世界
+    `world-m2-a`（CLI install 后）启动 Done (0.596s)，日志 `bound-world terrainHash=fb532aa3…`、
+    `world-bootstrap packId=file/generatorlab-terrain-fb532aa3… enabled=true`、
+    `terrain-bound world=true density=skipped`；5 个 signed seam chunk 98,304 行与 M1 CLI 全部
+    `equal_sorted=True`；删除 managed datapack 后重启由 snapshot 重建（Done 0.387s），
+    chunk (2,0) 与 CLI `equal_sorted=True`。
+  - [ ] M2 剩余 gate：用户可见的地形包枚举/选择入口（当前 env world-dir + CLI install）、
+    同一 id 两个 hash 的选择、invalid hash/preset、取消/重试、旧世界不迁移、density/vanilla
+    默认路径回归、集成客户端 creation timing；未完成不关闭 M2。
+  - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
+    先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、

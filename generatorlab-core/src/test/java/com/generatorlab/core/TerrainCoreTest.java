@@ -15,6 +15,8 @@ import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
+import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -163,5 +165,45 @@ class TerrainCoreTest {
         assertTrue(Files.size(tsv) > 100000);
         assertEquals('-' , Files.readAllLines(tsv).get(0).charAt(0));
         assertTrue(err.toString(StandardCharsets.UTF_8).isEmpty(), err.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void terrainPackSealAndWorldBindingRestoreManagedDatapack(@TempDir Path dir) throws Exception {
+        Path pack = dir.resolve("pack");
+        CompiledTerrainGenerator compiled = JavaTerrainCompiler.compile(document());
+        TerrainBundle.write(pack, compiled);
+        Files.createDirectories(pack.resolve("datapack"));
+        Files.writeString(pack.resolve("datapack/pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        String digest = TerrainPack.datapackDigest(pack);
+        LoadedTerrainGenerator written = TerrainBundle.read(pack);
+        String hash = TerrainPack.computeHash("m1_fixture", written.bundleHash(), digest);
+        JsonObject manifest = new JsonObject();
+        manifest.addProperty("schema", TerrainPack.SCHEMA);
+        manifest.addProperty("id", "m1_fixture");
+        manifest.addProperty("name", "M1 fixture pack");
+        manifest.addProperty("hash", hash);
+        manifest.addProperty("bundleHash", written.bundleHash());
+        manifest.addProperty("documentHash", written.documentHash());
+        manifest.addProperty("dataPackDigest", digest);
+        Files.writeString(pack.resolve(TerrainPack.MANIFEST), GSON.toJson(manifest), StandardCharsets.UTF_8);
+        assertEquals(hash, TerrainPack.read(pack).hash());
+
+        Path world = dir.resolve("world");
+        TerrainWorldStore.install(world, pack);
+        TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
+        assertEquals(hash, binding.terrainHash());
+        Path managed = world.resolve("datapacks").resolve(binding.managedPack());
+        assertEquals(digest, TerrainPack.treeDigest(managed));
+        assertTrue(Files.isRegularFile(world.resolve(TerrainWorldStore.SNAPSHOT).resolve(TerrainPack.MANIFEST)));
+        var tree = Files.walk(managed).sorted(java.util.Comparator.reverseOrder()).toList();
+        for (Path path : tree) Files.delete(path);
+        assertTrue(Files.notExists(managed));
+        TerrainWorldStore.ensureManagedPack(world, binding);
+        assertEquals(digest, TerrainPack.treeDigest(managed));
+        Files.writeString(managed.resolve("pack.mcmeta"), "tampered", StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.ensureManagedPack(world, binding));
+
+        Files.writeString(pack.resolve("datapack/extra.json"), "{}", StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainPack.read(pack));
     }
 }

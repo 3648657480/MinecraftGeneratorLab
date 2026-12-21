@@ -4,8 +4,11 @@ import com.generatorlab.api.terrain.TerrainChunk;
 import com.generatorlab.core.terrain.TerrainBlockState;
 import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainBundle;
+import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.generatorlab.core.terrain.LoadedTerrainGenerator;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -22,15 +25,18 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * M1 developer-only block-level terrain runtime. Selection is an environment
- * variable pointing to a pre-staged terrain-pack directory; M2 replaces this
- * with normal creation/config selection, world binding and snapshots.
+ * M1/M2 developer-gated block-level terrain runtime. M1 can load an env pack
+ * root; M2 loads a world-local binding + verified snapshot. User-facing
+ * selection (M4) still calls the same world binding format.
  */
 public final class StandaloneTerrainRuntime {
     public static final String VERSION = "generatorlab-terrain-v1";
     public static final String ENV_ROOT = "GENERATORLAB_M1_TERRAIN_PACK_ROOT";
+    public static final String ENV_WORLD_DIR = "GENERATORLAB_M2_WORLD_DIR";
     private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
     private static volatile LoadedTerrainGenerator loaded;
+    private static volatile Path boundWorld;
+    private static volatile TerrainWorldStore.Binding binding;
 
     private StandaloneTerrainRuntime() {
     }
@@ -58,6 +64,41 @@ public final class StandaloneTerrainRuntime {
 
     public static boolean isActiveFor(ResourceKey<Level> dimension) {
         return loaded != null && dimension == Level.OVERWORLD;
+    }
+
+    /** M2 developer gate: activate from world/generatorlab-export/terrain/binding.json + snapshot. */
+    public static synchronized void initializeFromWorld(Path worldDir) {
+        try {
+            Path world = worldDir.toAbsolutePath().normalize();
+            TerrainWorldStore.Binding bound = TerrainWorldStore.readBinding(world);
+            TerrainPack snapshot = TerrainPack.read(world.resolve(TerrainWorldStore.SNAPSHOT));
+            if (!snapshot.id().equals(bound.id()) || !snapshot.hash().equals(bound.terrainHash())
+                    || !snapshot.bundleHash().equals(bound.bundleHash())
+                    || !snapshot.documentHash().equals(bound.documentHash())
+                    || !snapshot.dataPackDigest().equals(bound.dataPackDigest())) {
+                throw new IllegalStateException("terrain snapshot does not match world binding: " + world);
+            }
+            loaded = snapshot.bundle();
+            boundWorld = world;
+            binding = bound;
+            System.out.println("[GeneratorLab] " + VERSION + " bound-world id=" + bound.id()
+                    + " terrainHash=" + bound.terrainHash() + " bundleHash=" + bound.bundleHash()
+                    + " documentHash=" + bound.documentHash() + " snapshot="
+                    + world.resolve(TerrainWorldStore.SNAPSHOT));
+            System.out.flush();
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalStateException("GeneratorLab terrain world binding initialization failed", e);
+        }
+    }
+
+    public static boolean isBoundTo(Path worldDir) {
+        return loaded != null && boundWorld != null
+                && boundWorld.equals(worldDir.toAbsolutePath().normalize());
+    }
+
+    public static String boundTerrainHash() {
+        TerrainWorldStore.Binding current = binding;
+        return current == null ? "" : current.terrainHash();
     }
 
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {

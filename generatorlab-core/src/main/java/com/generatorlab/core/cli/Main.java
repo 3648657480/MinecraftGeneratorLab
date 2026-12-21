@@ -26,6 +26,8 @@ import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
+import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -84,6 +86,8 @@ public final class Main {
                 case "terrain-validate" -> terrainValidate(args, out);
                 case "terrain-compile" -> terrainCompile(args, out);
                 case "terrain-fill" -> terrainFill(args, out);
+                case "terrain-pack-validate" -> terrainPackValidate(args, out);
+                case "terrain-install-world" -> terrainInstallWorld(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -117,6 +121,8 @@ public final class Main {
         out.println("  terrain-compile <terrain-document.json> --out <terrainBundleDir>");
         out.println("  terrain-fill <terrain-document.json|terrainBundleDir> --chunk-x <int> --chunk-z <int>");
         out.println("          [--seed <long>] [--min-y <int>] [--max-y <int>] --out <chunk.tsv>");
+        out.println("  terrain-pack-validate <terrainPackDir>");
+        out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
     }
 
     private static int version(PrintStream out) {
@@ -174,6 +180,26 @@ public final class Main {
                 + " blocks=" + buffer.blockCount() + " nonAir=" + buffer.nonAirCount()
                 + " writes=" + buffer.writes() + " minY=" + minY + " maxY=" + maxY
                 + " sha256=" + sha + " out=" + target.toAbsolutePath());
+        return 0;
+    }
+
+    private static int terrainPackValidate(String[] args, PrintStream out) throws IOException {
+        TerrainPack pack = TerrainPack.read(Path.of(args[1]));
+        out.println("OK terrain-pack id=" + pack.id() + " hash=" + pack.hash()
+                + " bundleHash=" + pack.bundleHash() + " dataPackDigest=" + pack.dataPackDigest());
+        return 0;
+    }
+
+    private static int terrainInstallWorld(String[] args, PrintStream out) throws IOException {
+        Path pack = Path.of(args[1]);
+        Map<String, String> options = options(args, 2);
+        Path world = Path.of(required(options, "--world"));
+        TerrainWorldStore.Binding binding = null;
+        TerrainWorldStore.install(world, pack);
+        binding = TerrainWorldStore.readBinding(world);
+        out.println("OK terrain-installed-world world=" + world.toAbsolutePath()
+                + " id=" + binding.id() + " terrainHash=" + binding.terrainHash()
+                + " managedPack=" + binding.managedPack());
         return 0;
     }
 

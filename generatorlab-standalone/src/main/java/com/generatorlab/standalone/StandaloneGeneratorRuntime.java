@@ -330,6 +330,16 @@ public final class StandaloneGeneratorRuntime {
         Path marker = root.resolve("binding.json");
         Path snapshot = root.resolve("snapshot");
         try {
+            if (Files.exists(root.resolve("terrain/binding.json"), LinkOption.NOFOLLOW_LINKS)) {
+                if (!StandaloneTerrainRuntime.isBoundTo(worldDir)) {
+                    throw new IllegalStateException("GeneratorLab terrain binding exists for " + worldDir
+                            + " but the terrain runtime was not activated");
+                }
+                System.out.println("[GeneratorLab] " + VERSION + " terrain-bound world=true density=skipped terrainHash="
+                        + StandaloneTerrainRuntime.boundTerrainHash() + " world=" + worldDir);
+                System.out.flush();
+                return;
+            }
             loadExtraDimensions(root);
             if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
                 require(Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS), "invalid binding file: " + marker);
