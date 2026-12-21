@@ -7,7 +7,6 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
@@ -23,11 +22,12 @@ public class StandaloneChunkMapMixin {
     private RandomState glab$createRouter(HolderGetter<NormalNoise> noises, long seed,
             NoiseGeneratorSettings settings, Operation<RandomState> original,
             @Local(argsOnly = true) ServerLevel level) {
-        if (level.dimension() == Level.OVERWORLD && StandaloneGeneratorRuntime.isActive()) {
+        if (StandaloneGeneratorRuntime.appliesTo(level.dimension())) {
             var router = StandaloneGeneratorRuntime.createRouter(settings.noiseRouter(), seed);
             System.out.println("[GeneratorLab] " + StandaloneGeneratorRuntime.VERSION + " router seed=" + seed
                     + " id=" + StandaloneGeneratorRuntime.generatorId()
-                    + " documentHash=" + StandaloneGeneratorRuntime.documentHash());
+                    + " documentHash=" + StandaloneGeneratorRuntime.documentHash()
+                    + " dimension=" + level.dimension().identifier());
             System.out.flush();
             return RandomState.create(noises, seed, settings.useLegacyRandomSource(),
                     settings.defaultBlock(), settings.seaLevel(), router);

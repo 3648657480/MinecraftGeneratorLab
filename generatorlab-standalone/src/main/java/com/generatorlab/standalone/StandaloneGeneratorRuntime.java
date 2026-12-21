@@ -7,6 +7,7 @@ import com.generatorlab.core.bundle.LoadedGenerator;
 import com.generatorlab.standalone.mixin.StandaloneRandomStateAccessor;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -19,11 +20,16 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.storage.LevelResource;
@@ -40,6 +46,7 @@ public final class StandaloneGeneratorRuntime {
     public static final String BINDING_SCHEMA = "generatorlab.binding/1";
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
     private static final Pattern HEX64 = Pattern.compile("[0-9a-f]{64}");
+    private static final String EXTRA_DIMENSIONS_SCHEMA = "generatorlab.dimensions/1";
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
 
     private static volatile boolean externalMode;
@@ -51,6 +58,7 @@ public final class StandaloneGeneratorRuntime {
     private static volatile DensityGenerator generator;
     private static final AtomicBoolean logOnce = new AtomicBoolean();
     private static volatile boolean active;
+    private static volatile Set<String> extraDimensions = Set.of();
 
     private StandaloneGeneratorRuntime() {
     }
@@ -300,6 +308,12 @@ public final class StandaloneGeneratorRuntime {
         return active;
     }
 
+    /** Whether the active GeneratorLab router should replace a dimension's final_density. */
+    public static boolean appliesTo(ResourceKey<Level> dimension) {
+        return active && generator != null
+                && (dimension == Level.OVERWORLD || extraDimensions.contains(dimension.identifier().toString()));
+    }
+
     /**
      * Called at {@code MinecraftServer.createLevels} HEAD. In external mode the
      * world marker is resolved before any config/single-package default; an
@@ -307,6 +321,7 @@ public final class StandaloneGeneratorRuntime {
      */
     public static synchronized void bindWorld(MinecraftServer server) {
         active = false;
+        extraDimensions = Set.of();
         if (!externalMode && generator == null) {
             return;
         }
@@ -315,6 +330,7 @@ public final class StandaloneGeneratorRuntime {
         Path marker = root.resolve("binding.json");
         Path snapshot = root.resolve("snapshot");
         try {
+            loadExtraDimensions(root);
             if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
                 require(Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS), "invalid binding file: " + marker);
                 JsonObject bound;
@@ -376,6 +392,43 @@ public final class StandaloneGeneratorRuntime {
             System.out.flush();
         } catch (IOException e) {
             throw new IllegalStateException("GeneratorLab cannot bind world: " + e, e);
+        }
+    }
+
+    /**
+     * Optional world-local extra dimensions that should receive the active
+     * GeneratorLab final_density in addition to the overworld. Runtime probe
+     * format for WorldProfile integration; the editor will eventually write it.
+     */
+    private static void loadExtraDimensions(Path root) throws IOException {
+        Path extra = root.resolve("dimensions.json");
+        if (!Files.isRegularFile(extra, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        JsonObject config;
+        try {
+            config = JsonParser.parseString(Files.readString(extra, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("GeneratorLab dimensions config is unreadable: " + extra, e);
+        }
+        require(config.has("schema") && EXTRA_DIMENSIONS_SCHEMA.equals(config.get("schema").getAsString()),
+                "GeneratorLab dimensions config schema must be " + EXTRA_DIMENSIONS_SCHEMA + ": " + extra);
+        require(config.has("dimensions") && config.get("dimensions").isJsonArray(),
+                "GeneratorLab dimensions config requires a dimensions array: " + extra);
+        LinkedHashSet<String> parsed = new LinkedHashSet<>();
+        for (JsonElement element : config.getAsJsonArray("dimensions")) {
+            require(element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString(),
+                    "GeneratorLab dimensions config contains a non-string dimension id: " + extra);
+            try {
+                parsed.add(Identifier.parse(element.getAsString()).toString());
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("invalid dimension id in " + extra + ": " + element, e);
+            }
+        }
+        extraDimensions = Set.copyOf(parsed);
+        if (!parsed.isEmpty()) {
+            System.out.println("[GeneratorLab] " + VERSION + " extra-dimensions=" + parsed);
+            System.out.flush();
         }
     }
 

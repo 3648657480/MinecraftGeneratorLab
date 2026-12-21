@@ -175,3 +175,12 @@
   矩阵、GUI 实点、发行打包、跨进程事务、编辑器与 Java 全量校验一致、删除后 README、H1 长标签/
   失效选择、ZIP 流式写入。上述列出的是边界，不在本轮声称已修完。
 - 判据：editor tests 与离线 Java build/test 通过；越界测试保留外部哨兵；真实世界恢复保留原绑定 hash。
+
+## GL3.02 自定义维度 runtime 接入 spike（closed）
+
+- [x] standalone runtime 读取世界内 `generatorlab-export/dimensions.json` 的自定义维度列表，
+  `ChunkMap` 的 `RandomState.create` hook 对列出的维度（不只 overworld）用 active GeneratorLab
+  `NoiseRouter`；日志记录 dimension id。
+- [x] 验证：用 26.3 服务端 + glabtest:test_custom 数据包 + 有生成器包的新世界，RCON 在自定义维度
+  forceload，验证日志/router 注入、保存区域与方块非空；与 final_density=0 的未注入结果对比。
+- 边界：此步只是 runtime probe（世界文件手工写），不是 WorldProfile 编辑器/安装器；H1 不在此步。

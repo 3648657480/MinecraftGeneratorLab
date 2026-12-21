@@ -268,6 +268,33 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL3.02 自定义维度 runtime 注入 generator（closed）
+
+验证自定义维度不只是能加载，而且能让 GeneratorLab 生成器接管该维度的 final_density。
+
+- `StandaloneGeneratorRuntime` 读取世界内 `generatorlab-export/dimensions.json`
+  （probe schema `generatorlab.dimensions/1`，`dimensions` 字符串数组）；`ChunkMap` 的
+  `RandomState.create` hook 从“只 overworld”改为 `appliesTo(level.dimension())`：overworld 或
+  配置列出的自定义维度都替换为 active GeneratorLab `NoiseRouter`（只替换 `final_density`）。
+  `dimension.id` 进入 router 日志。未配置的自定义维度仍走原版 router。
+- 真实 26.3 无头验收（Fabric Loader 0.19.5，runtime 1.0.7，世界 `world-customdim-glab`）：
+  - `dimensions.json` 写 `["glabtest:test_custom"]`；library 单包 `rolling_hills`
+    （bundleHash `6741cc05…`，doc `c0deba0b…`）；
+  - 新世界启动日志：`extra-dimensions=[glabtest:test_custom]`、`active=new-world id=rolling_hills`、
+    `router … dimension=minecraft:overworld` 和 `router … dimension=glabtest:test_custom`；
+  - RCON `execute in glabtest:test_custom run forceload add 0 0` 成功；`forceload query` 确认；
+  - 保存后 `world/dimensions/glabtest/test_custom/region/*.mca` 存在。用 dump_states 对 chunk
+    (0,0) 统计：注入后 `non_air=33512, highest_non_air_y=69, sha256=5f9021d6…`；同一 test_custom
+    的 datapack probe（`final_density=0.0`，未注入）`non_air=11782, highest_non_air_y=62,
+    sha256=832b8a3f…`。结果明显不同，证明生成器真正接管该维度而不只是加载数据包。
+  - 证据：`build/generatorlab/v3/customdim-server.log`、`customdim-rcon.log`、
+    `customdim-glab-dump.log`、`customdim-zero-dump.log`；编译/构建日志 `customdim-compile.log`、
+    `customdim-build.log`。runtime 摊平 jar 132,396 字节（1.0.7），rig 已切 1.0.7。
+- 边界：`dimensions.json` 是手工 probe 配置，**尚不是** WorldProfile/schema/编辑器；
+  只验证一个 active 生成器给列出的全部自定义维度共用；没有给非 overworld 维度单独做快照/绑定；
+  没有 H1、world preset 路径或用户 GUI。后续要把这个 probe 提升为版本世界安装/WorldProfile。
+  测试后 runtime-rig 的 `server.properties` level-name 已恢复。
+
 ## GL3.01 自定义维度数据包 spike（closed）
 
 下一步「普通生成器编辑器/自定义维度」的第一个服务端 spike，目标只是确认 26.3 的数据包加载路径，
