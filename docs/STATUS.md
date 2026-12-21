@@ -294,8 +294,8 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。计划定义 DoD、包/API 形状、M0–M6
 门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。
 
-**M0 当前进度：Runtime 侧通过；H1 侧未做，M0 仍未 overall close。** 本轮的探针、构建、世界、
-日志都在 `build/generatorlab/v3/terrain/M0/`（未提交）。
+**M0 当前进度：Runtime 侧与 H1 零 frame 方块钩子通过；M0 仍未 overall close。** 本轮的探针、
+构建、世界、日志都在 `build/generatorlab/v3/terrain/M0/`（未提交）。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -335,8 +335,31 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 - **状态清理**：临时 probe 源码/混入配置/rig 版本升级已从 tracked 源码还原；保存为
   `m0-runtime-probe-tracked.patch` 与 `probe-source/` 供复查。rig `server.properties` 恢复
   `level-name=world-runtime-snapshot-test2`，config 恢复 `generator=rolling_hills`；探针世界和
-  `world-m0-*` 留在 rig run（build ignored）。下一步：做 H1 零 frame 侧对应的 buildTerrain hook
-  与 feature gate，或决定 M0 是否只需要 Runtime 证据；未做 H1 前不能把 M0 标 complete。
+  `world-m0-*` 留在 rig run（build ignored）。
+- **M0.5 H1 零 frame 侧通过**：在 `mod` 临时加同一对 probe mixin（package
+  `com.farlands.g1.mixin`，`farlands-world.mixins.json` 注册），`mod/run/world-m0-h1`
+  新世界预置 `farlands.properties` 为 `noise=mc263, terrain.mode=vanilla, exact_terrain=false`，
+  数据包 `m0-hook-datapack`，环境变量 `GENERATORLAB_TERRAIN_PROBE=1` / `..._FEATURES=off`，
+  `:mod:runServer`。日志：`[GeneratorLab] M0 H1 terrain probe wrote chunk [0, 0] minY=-64`；
+  `[FarLands] world-noise-v1 noise=mc263`；`MovingOriginStorage` 明确
+  `[FarStore] origin path=...\world-m0-h1\dimensions\minecraft\overworld\farlands-origin.txt
+  section=Address[x=0, y=0, z=0]` 与 `[Frame] ... startup ... section=Address[x=0,y=0,z=0]`
+  （三个维度都是 zero frame）；`Done (1.198s)`。RCON forceload 6 chunk 后 dump 5 个 signed seam
+  chunk（[-1,-1]..[1,0]）逐格校验：491,520 blocks，**0 mismatch**，计数与 Runtime 相同
+  （air 488250、gold 1280、diamond 800、emerald 700、lapis 490，每 chunk 654 non-air）。
+  **H1 与 Runtime 5 个 chunk 的 SHA-256 完全相同**：c810d864…、663a951f…、42bc9486…、
+  a70742b7…、33242385…（较 Runtime M0.3 的同坐标列表）。证据：
+  `m0-h1-server-featgate.log`、`m0-h1-rcon.log`、`m0-h1-states/dump.log`、
+  `m0-h1-pattern-verify.log`、`m0-h1-compile.log`。
+- 出生点观察：两套 probe 世界保存的 `level.dat` 的 `Data.spawn.pos` 都是 `[96, 6, 16]`，
+  其中 y=5 是 diamond_block、y=6/7 是 air；即服务端把 spawn 放到了 probe 墙顶的可站立面
+  （仅保存后读取，未用游戏客户端实际登录/落地）。证据：`m0-spawn-check2.log`、
+  `m0-spawn-{runtime,h1}-chunk_6_1/`。
+- **M0 尚未关闭的项**：从版本目录 `generatorlab/terrains` 选择地形包并在 registry 加载前把
+  内嵌数据包装入/选择（本轮是手工预放 `world/datapacks`，不是正式选择路径）；H1 侧
+  Nether/End 样本与 H1 restart 尚未单独采样；height/light 中 light 未观测；真实客户端出生落地
+  未做。探针源码已还原（H1 patch 保存在 `m0-h1-probe-tracked.patch`、`h1-probe-source/`），
+  `mod/run/server.properties` 恢复 `level-name=world-v2-perf-island-after`；探针世界留 build。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

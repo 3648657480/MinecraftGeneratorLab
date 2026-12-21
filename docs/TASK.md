@@ -26,7 +26,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `applyBiomeDecoration`；5 chunk / 491,520 方块逐格对照绝对坐标公式 0 mismatch，
     仅 gold/diamond/emerald/lapis/air，无原版残块。
   - [x] M0.4 重启同一世界，新 chunk (2,0) 仍 exact；Nether/End 样本为正常 netherrack/end_stone
-    且无 probe 哨兵。只完成 Runtime 侧；H1 侧和 M0 整体关闭仍待下一轮。
+    且无 probe 哨兵。Runtime 侧重启/其他维度验证。
+  - [x] M0.5 H1 零 frame 侧 probe：临时 H1 mixin + 预置 `farlands.properties` 的
+    `world-m0-h1`，forceload signed seam；5 chunk/491,520 方块逐格 0 mismatch，且
+    5 个 chunk SHA-256 与 Runtime 同坐标完全相同；`MovingOriginStorage`/`[Frame]` 日志确认
+    overworld/nether/end 均 zero frame。
+  - [x] 观察保护：Runtime/H1 保存的 `spawn.pos=[96,6,16]` 下方 y=5 diamond、y=6/7 air
+    （仅 level.dat/区块 dump，未做真实客户端落地）。
+  - [ ] M0 剩余门：从版本库选择内嵌数据包并在 registry 加载前装入（不是手工 world datapacks）；
+    H1 Nether/End 独立采样与 restart；light 观测；真实客户端出生落地。未勾选前不关闭 M0。
 - [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
   证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
