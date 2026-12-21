@@ -294,8 +294,9 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。计划定义 DoD、包/API 形状、M0–M6
 门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。
 
-**M0 当前进度：Runtime 侧与 H1 零 frame 方块钩子通过；M0 仍未 overall close。** 本轮的探针、
-构建、世界、日志都在 `build/generatorlab/v3/terrain/M0/`（未提交）。
+**M0 当前进度：主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过，
+M0 技术门关闭（剩余观测边界见下；下一门 M1）。** 本轮探针、构建、世界、日志都在
+`build/generatorlab/v3/terrain/M0/`（未提交）。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -355,11 +356,35 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
   其中 y=5 是 diamond_block、y=6/7 是 air；即服务端把 spawn 放到了 probe 墙顶的可站立面
   （仅保存后读取，未用游戏客户端实际登录/落地）。证据：`m0-spawn-check2.log`、
   `m0-spawn-{runtime,h1}-chunk_6_1/`。
-- **M0 尚未关闭的项**：从版本目录 `generatorlab/terrains` 选择地形包并在 registry 加载前把
-  内嵌数据包装入/选择（本轮是手工预放 `world/datapacks`，不是正式选择路径）；H1 侧
-  Nether/End 样本与 H1 restart 尚未单独采样；height/light 中 light 未观测；真实客户端出生落地
-  未做。探针源码已还原（H1 patch 保存在 `m0-h1-probe-tracked.patch`、`h1-probe-source/`），
-  `mod/run/server.properties` 恢复 `level-name=world-v2-perf-island-after`；探针世界留 build。
+- **M0.6 版本库内嵌数据包 pre-registry 装载通过（Runtime + H1）**：目录 mock
+  `build/generatorlab/v3/terrain/M0/version-mock/generatorlab/terrains/m0probe/<64a>/`，
+  内嵌 `datapack/` 为 M0.1 的 overworld `noise_settings` override；新世界 `world-m0-bootstrap`
+  的 `world/datapacks/` **为空**。临时 probe 在 `WorldLoader.load` HEAD 读 env
+  `GENERATORLAB_M0_TERRAIN_PACK_ROOT`，把该 root 作为 `FolderRepositorySource`
+  （server data）加进 `PackRepository.sources`，reload 后启用发现的新 pack：
+  `[GeneratorLab] M0 bootstrap root=...\terrains\m0probe\<64a> ... packId=file/datapack
+  enabled=true selected=[file/datapack, ...]`。Runtime 服务端启动 3.472s，新世界无手工
+  datapack 时 chunk (0,0) SHA 仍为 `e8af30c3…`、gold_block=11884、non_air=32405。
+- 同 bootstrap 在 H1 新世界 `world-m0-bootstrap-h1`（`world/datapacks/` 也为空，零 frame）：
+  `mod` 放同样 probe 并在 `farlands-world.mixins.json` 注册；`Done (8.157s)`，启动日志同样
+  `packId=file/datapack enabled=true`；chunk (0,0) SHA 同样 `e8af30c3…`、gold_block=11884、
+  non_air=32405。说明版本库根目录的 embedded datapack 在 registry 加载前就进入
+  PackRepository，不依赖复制到 `world/datapacks`，且两 hosts 对主世界生效一致。
+- **重启与维度隔离**：Runtime/H1 同世界重启后再次注入同一 root，新 overworld chunk (1,0)
+  两者 SHA 均为 `386acfe6…`、gold_block=9248、non_air=31182（`world-m0-bootstrap` 与
+  `world-m0-bootstrap-h1`）；H1 重启后强制加载 Nether/End 样本分别
+  `45c72729…/4fefb710…`（netherrack/lava…，end_stone，无 probe block），与 Runtime 样本一致。
+  H1 restart 日志每个维度 `[Frame] ... section=Address[x=0,y=0,z=0]`。证据：
+  `m0-bootstrap-server*.log`、`m0-bootstrap-rcon*.log`、`m0-bootstrap-dump*.log`、
+  `m0-bootstrap-counts*.log`、`m0-h1-bootstrap-*.log`、`m0-h1-bootstrap-restart-*.log`、
+  `m0-h1-bootstrap-nether-end-counts.log`。
+- **M0 边界（不宣称已验证）**：未测游戏客户端 integrated create-world 流程，只测无头服务端；
+  light 数值未逐扇区测量（保存块 NBT `isLightOn=1` 但未读 light array）；真实玩家客户端出生
+  落地未做（只确认 `level.dat` spawn 与脚下/上方方块）。这些进入 M2/M3/M5a/M6 的回归清单，
+  不作为 M0 已通过项。探针源码已还原（Runtime/bootstrap patches 在 `bootstrap-probe-*`；
+  H1 方块 probe 在 `m0-h1-probe-tracked.patch`/`h1-probe-source/`）；rig `server.properties`
+  和 config 均恢复原状（runtime `world-runtime-snapshot-test2` / `generator=rolling_hills`；
+  H1 `world-v2-perf-island-after`）；探针世界留 build/rig run。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

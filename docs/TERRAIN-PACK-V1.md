@@ -1,7 +1,8 @@
 # GeneratorLab Terrain Pack v1 — 长计划与已确认边界
 
-状态（2026-12-21）：**planning complete；M0 尚未开始**。基准 `generatorlab` 分支 HEAD `9c9f7cb`，
-MC 26.3 + Fabric Loader 0.19.5。下文的英文部分是 GPT/Codex 在用户确认以下边界后产出的执行计划；
+状态（2026-12-21）：**M0 技术门已关闭；下一门 M1**（证据见 STATUS GL3.10）。
+规划基准 `generatorlab` 分支 HEAD `9c9f7cb`，MC 26.3 + Fabric Loader 0.19.5。下文的英文部分是
+GPT/Codex 在用户确认以下边界后产出的执行计划；
 记录在 build（未提交）的原始版本是 `build/generatorlab/v3/codex-terrain-long-plan.md`。
 
 用户确认的决策（约束本工作流，改边界前需再确认）：
@@ -33,7 +34,7 @@ MC 26.3 + Fabric Loader 0.19.5。下文的英文部分是 GPT/Codex 在用户确
 
 ## Resume here
 
-Start M0. Planning baseline is generatorlab at 9c9f7cb, Minecraft 26.3, Fabric Loader 0.19.5. No terrain experiment has run. GL3.01–03 are closed custom-dimension work. Reconcile the stale GL2 in-progress TASK header against STATUS before opening M0, and record an explicit pause for any genuinely active prior stream. After each round update this pointer with the last verified gate, commit, evidence path and next experiment. STATUS remains the sole status ledger.
+Updated after M0: M0 closed (Runtime + H1 zero-frame pre-registry embedded datapack + buildTerrain block hook probes; evidence in STATUS GL3.10 / build/generatorlab/v3/terrain/M0). Next: M1 — minimal shared TerrainGenerator API/compiler/buffer/CLI and Runtime vertical slice. Planning baseline was generatorlab at 9c9f7cb, MC 26.3, Fabric Loader 0.19.5. GL3.01–03 are closed custom-dimension work. After each round update this pointer with the last verified gate, commit, evidence path and next experiment. STATUS remains the sole status ledger.
 
 ## Definition of done
 

@@ -4,7 +4,7 @@
 > 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；长计划已定稿，M0 进行中）
+## GL3.10 Terrain Pack v1（in progress；M0 已关闭，下一步 M1）
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
@@ -12,7 +12,7 @@
 能力例子，不发行 Backrooms 内容。参考 [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)（中英标题 +
 GPT/Codex 完整英文计划）与 STATUS GL3.10。
 
-- [ ] **M0** 26.3 主世界内嵌数据包 + overwrite 方块写入阶段的技术门 spike（最高不确定性）；
+- [x] **M0** 26.3 主世界内嵌数据包 + overwrite 方块写入阶段的技术门 spike（最高不确定性）；
   证据：服务端 RCON/保存区块体积、原版阶段开关、Nether/End 未受影响、重启后包仍生效。
   未通过 M0 不得开始 M1；若替代方案失败则暂停并记录边界。
   - [x] M0.0 记录共享 rig 状态（HEAD、server.properties、config 备份路径、runtime 构建）和基线。
@@ -33,8 +33,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     overworld/nether/end 均 zero frame。
   - [x] 观察保护：Runtime/H1 保存的 `spawn.pos=[96,6,16]` 下方 y=5 diamond、y=6/7 air
     （仅 level.dat/区块 dump，未做真实客户端落地）。
-  - [ ] M0 剩余门：从版本库选择内嵌数据包并在 registry 加载前装入（不是手工 world datapacks）；
-    H1 Nether/End 独立采样与 restart；light 观测；真实客户端出生落地。未勾选前不关闭 M0。
+  - [x] M0.6 版本库内嵌数据包 pre-registry 装载（Runtime + H1 零 frame；`PackRepository` +
+    `WorldLoader.load` HEAD probe，env root 指向
+    `version-mock/generatorlab/terrains/m0probe/<64a>/datapack/`；`world/datapacks` 为空仍
+    gold_block=11884）；重启新 chunk (1,0) SHA/runtime/H1 一致；H1 Nether/End 样本正常。
+  - [ ] 观测边界移到后续门：无头服务端之外的 integrated client 创建流程、light array 数值、
+    真实客户端出生落地（M2/M3/M5a/M6 回归项，不在 M0 宣称已验）。M0 技术门已满足并关闭。
 - [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
   证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
