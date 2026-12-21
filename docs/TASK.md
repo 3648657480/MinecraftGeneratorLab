@@ -144,10 +144,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     Done (1.013s)；chunk (0,0) 与 CLI A 98,304 行 `equal_sorted=True`。世界
     `mod/run/world-m3-h1-select`，测试时临拷 `mod/run/generatorlab`（测试后移除），
     server.properties 恢复。证据 `m3-h1-select-*.log`、`h1-select-chunk_0_0/`。
+  - [x] H1 冲突与零 frame 保护：新世界 `world-m3-h1-conflict` 同时
+    `terrain=…` 与 `noise=lab:exact_island_fast@…` → `Failed to load datapacks` /
+    `farlands.properties cannot select both terrain and a GeneratorLab density noise`，
+    未写 binding。`H1TerrainRuntime.fillChunk` 新增 `FarRandom.frame().isIdentity()` 检查，
+    非零/移动 frame 抛异常；零 frame 的 `world-m3-h1-select` 重启 Done (0.682s)，
+    worker 继续生成 H1 terrain chunk 无异常。未实际跑非零 frame 世界失败场景。
   - [ ] M3 剩余：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）、
-    拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
-    （新世界 farlands.properties 配置选择已通过；`noise=lab:` 与 terrain 同时配置的拒绝代码已写，
-    未单独跑测试。）
+    实际非零/移动 frame 失败测试、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
   - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑
     `TerrainDocument` 编译、写 TerrainBundle、复制 datapack、算 digest/hash、写 terrain.json，

@@ -7,6 +7,7 @@ import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
+import com.farlands.g1.runtime.FarRandom;
 import com.farlands.g1.worldgen.generatorlab.GeneratorLibrary;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.io.IOException;
@@ -149,6 +150,9 @@ public final class H1TerrainRuntime {
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {
         LoadedTerrainGenerator current = loaded;
         if (current == null) throw new IllegalStateException("H1 terrain runtime is not active");
+        if (!FarRandom.frame().isIdentity()) {
+            throw new IllegalStateException("H1 terrain packs require the zero world frame; wide/moving frame is not supported");
+        }
         int chunkX = chunk.getPos().getMinBlockX() / 16;
         int chunkZ = chunk.getPos().getMinBlockZ() / 16;
         int minY = chunk.getMinY();

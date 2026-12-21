@@ -630,10 +630,20 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   highest y=5）。测试时临时复制 version-mock/generatorlab 到 `mod/run/generatorlab`，
   已移除；`mod/run/server.properties` 已恢复。证据：`m3-h1-select-*.log`、
   `h1-select-chunk_0_0/`。
+- **H1 冲突拒绝与零 frame 保护**：新世界 `world-m3-h1-conflict` 的 farlands.properties
+  同时 `terrain=m1_fixture@fb532aa3…` 与 `noise=lab:exact_island_fast@000…`；H1 在
+  datapack 加载阶段失败：`Failed to load datapacks, can't proceed with server load` /
+  `java.lang.IllegalStateException: farlands.properties cannot select both terrain and a
+  GeneratorLab density noise`；未写 binding（`m3-h1-conflict.log`）。
+  `H1TerrainRuntime.fillChunk` 新增 `FarRandom.frame().isIdentity()` 守卫（非零/移动 frame
+  抛 IllegalStateException），零 frame 的 `world-m3-h1-select` 重启 `Done (0.682s)` 并继续由
+  Worker 生成 H1 terrain chunk（`m3-h1-frame-guard-server.log`；RCON chunk (2,0) dump
+  与 CLI A 行集一致），说明零 frame 正常路径未被 guard 阻断。**未实际构造非零/移动 frame
+  世界验证失败路径**，因此不宣称那一半已验证。
 - **M3 未完成**：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）；
-  拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
-  farlands.properties 配置选择已通过；`noise=lab:` 与 terrain 同时配置的拒绝代码已写，
-  未单独跑测试。
+  实际非零/移动 frame 失败用例、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
+  farlands.properties 配置选择、`noise=lab:` 冲突拒绝已通过；零 frame guard 已写并零 frame
+  正常路径通过，失败路径未测。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
