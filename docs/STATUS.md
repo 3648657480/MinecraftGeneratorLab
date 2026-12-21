@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；planning complete，M0 未开始）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0 进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -292,10 +292,51 @@ v2 保持 in progress，不把上述边界写成已通过。
 GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落盘：
 [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。原始 artifact
 `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。计划定义 DoD、包/API 形状、M0–M6
-门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。**尚未改任何地形实现代码**；
-当前指针：start M0（最高不确定性：主世界内嵌数据包如何在 registry 前加载/覆盖，主世界方块写入
-钩子的确切阶段，H1 零 frame 与 Runtime 语义；未通过 M0 不开始 M1）。规划时所有共享 rig 状态
-未动；本工作流状态在 TASK GL3.10。
+门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。
+
+**M0 当前进度：Runtime 侧通过；H1 侧未做，M0 仍未 overall close。** 本轮的探针、构建、世界、
+日志都在 `build/generatorlab/v3/terrain/M0/`（未提交）。
+
+- **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
+  `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
+  `minecraft:stone` 改为 `minecraft:gold_block`，放进世界 `datapacks/m0pack/`，
+  空生成器库、无 `config/generatorlab.properties`，新世界 `world-m0-datapack` 启动
+  `Done (4.020s)`，发现 `file/m0pack`。RCON forceload (0,0)，save/stop 后 chunk (0,0)
+  dump：`non_air=32405, highest=62`，块计数中 `minecraft:gold_block=11884`
+  （另有 deepslate/tuff 等原版块）。证明世界数据包覆盖的是主世界 noise settings，而不是新增
+  dimension。证据：`m0.1-server.log`、`m0.1-rcon.log`、`m0.1-dump.log`、
+  `m0.1-overworld-states/chunk.tsv`。
+- **M0.2 block hook probe**：临时新增环境变量门控的 `StandaloneTerrainProbeMixin`，
+  `@Inject` 到 `NoiseBasedChunkGenerator.buildTerrain` HEAD，取消原版地形并直接写
+  `LevelChunkSection`，图案：所有列 y=0 `gold_block`；y=1..5 在绝对坐标
+  `worldX mod16∈{0,15}` 写 `emerald_block`、`worldZ mod16∈{0,15}` 写 `diamond_block`；
+  y=1 非墙格偶数 `x+z` 写 `lapis_block`；prime heightmaps 后返回 completedFuture(chunk)。
+  probe runtime 1.0.8（本地 Maven 坐标），rig 临时切 1.0.8。首次 **未关 features** 的
+  `world-m0-hook`（datapack 把 overworld biome_source 固定为 `minecraft:the_void`）
+  dump 显示我们图案正常，但出现了 `minecraft:stone`（每 chunk 64–255）和 1 个 cobblestone，
+  说明只取消 buildTerrain 不足以阻止原版 feature/decor 阶段，不能当作 M0 关闭。
+- **M0.3 关闭 decoration 阶段后零残留**：环境变量
+  `GENERATORLAB_TERRAIN_PROBE_FEATURES=off` 使 `StandaloneTerrainFeatureProbeMixin`
+  取消 `ChunkGenerator.applyBiomeDecoration`（HEAD cancel，WorldGenLevel 仅 overworld），
+  新世界 `world-m0-hook2` 同样 datapack/seed=1729。RCON forceload 六个覆盖 signed seam
+  的 chunk（[-1,-1]..[1,0]），保存后逐 chunk dump：5 个 chunk 各
+  `non_air=654`、`gold=256, diamond=160, emerald=140, lapis=98, air=97650`，无 stone/cobble；
+  对 491,520 个方块逐格按绝对坐标期望公式校验 `mismatches=0`。证据：
+  `m0.2-*`（泄漏实验）、`m0.3-*`（通过）、`m0.3-pattern-verify.log`。
+- **M0.4 重启/其他维度**：同世界 `world-m0-hook2` 重启（同 probe 环境变量）`Done (0.682s)`，
+  再 forceload 新 overworld chunk (2,0)，保存 dump 仍 exact：`654 non_air，
+  gold 256/diamond 160/emerald 140/lapis 98`，pattern verify 0 mismatch、SHA
+  `043b4b52…`。同世界强制加载 Nether chunk (0,0)：`netherrack=13798, lava=1805,
+  bedrock=1549, blackstone=169 …`，无任何 probe 哨兵 block；End chunk (0,0)：
+  `end_stone=12157`，无哨兵。证据：`m0.4-restart.log`、`m0.4-rcon.log`、
+  `m0.4-overworld-dump.log`、`m0.4-pattern-verify.log`、`m0.4-nether-end-*.log`。
+  本次 restart 只证明了新生成 chunk 仍走 probe；M0.1 的 noise_settings override 在重启时仍生效
+  尚未单独观测。
+- **状态清理**：临时 probe 源码/混入配置/rig 版本升级已从 tracked 源码还原；保存为
+  `m0-runtime-probe-tracked.patch` 与 `probe-source/` 供复查。rig `server.properties` 恢复
+  `level-name=world-runtime-snapshot-test2`，config 恢复 `generator=rolling_hills`；探针世界和
+  `world-m0-*` 留在 rig run（build ignored）。下一步：做 H1 零 frame 侧对应的 buildTerrain hook
+  与 feature gate，或决定 M0 是否只需要 Runtime 证据；未做 H1 前不能把 M0 标 complete。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

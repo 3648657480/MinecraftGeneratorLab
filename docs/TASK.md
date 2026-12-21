@@ -4,7 +4,7 @@
 > 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；长计划已定稿，M0 未开始）
+## GL3.10 Terrain Pack v1（in progress；长计划已定稿，M0 进行中）
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
@@ -15,6 +15,18 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
 - [ ] **M0** 26.3 主世界内嵌数据包 + overwrite 方块写入阶段的技术门 spike（最高不确定性）；
   证据：服务端 RCON/保存区块体积、原版阶段开关、Nether/End 未受影响、重启后包仍生效。
   未通过 M0 不得开始 M1；若替代方案失败则暂停并记录边界。
+  - [x] M0.0 记录共享 rig 状态（HEAD、server.properties、config 备份路径、runtime 构建）和基线。
+  - [x] M0.1 新世界放 `data/minecraft/worldgen/noise_settings/overworld.json` override
+    （default_block=gold_block），空生成器库，启动 26.3 服务端、RCON forceload，保存后用
+    dump_states 看 gold_block，证明内嵌数据包能覆盖主世界 noise settings 而不增加维度。
+  - [x] M0.2 环境变量门控的临时 `NoiseBasedChunkGenerator.buildTerrain` HEAD cancel 探针：
+    按绝对坐标写多 block（floor + worldZ mod16∈{0,15} 墙 + worldX mod16∈{0,15} 墙 + 棋盘），在 chunk (0,0)/(-1,0)/(0,-1)/
+    (-1,-1)/(1,0) 看接缝、非空；首次未关 feature 时观察到 stone/cobblestone 泄漏，已记录。
+  - [x] M0.3 证明特征阶段不污染：`GENERATORLAB_TERRAIN_PROBE_FEATURES=off` 取消
+    `applyBiomeDecoration`；5 chunk / 491,520 方块逐格对照绝对坐标公式 0 mismatch，
+    仅 gold/diamond/emerald/lapis/air，无原版残块。
+  - [x] M0.4 重启同一世界，新 chunk (2,0) 仍 exact；Nether/End 样本为正常 netherrack/end_stone
+    且无 probe 哨兵。只完成 Runtime 侧；H1 侧和 M0 整体关闭仍待下一轮。
 - [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
   证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
