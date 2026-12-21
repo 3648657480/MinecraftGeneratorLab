@@ -6,6 +6,11 @@ import { CoreBridge, type Instance, type PreviewView } from './core';
 import { findFarlandsMods, validateFabric263VersionDirectory } from './publish';
 import { exportWorldZip, installWorldProfile } from './world-install';
 import { validateWorldProfile } from './world';
+import type { TerrainDraft } from './terrain';
+import type { TerrainView } from './terrain-preview';
+import { buildTerrainPack, previewTerrain, terrainDocument } from './terrain-worker';
+import { terrainStarter } from './terrain';
+import assert from 'node:assert/strict';
 import {
   deleteVersionGenerator,
   exportGeneratorZip,
@@ -85,6 +90,40 @@ function createWindow(): BrowserWindow {
 }
 
 function registerIpc(): void {
+  let terrainBusy = false;
+  const runTerrain = async <T>(event: Electron.IpcMainInvokeEvent, work: () => Promise<T>): Promise<T> => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Invalid terrain editor window');
+    if (terrainBusy) throw new Error('地形任务正在运行');
+    terrainBusy = true;
+    try {
+      return await work();
+    } finally {
+      terrainBusy = false;
+    }
+  };
+  ipcMain.handle('glab:terrain-preview', (event, draft: TerrainDraft, view: TerrainView) =>
+    runTerrain(event, () => previewTerrain(bridge, draft, view)));
+  ipcMain.handle('glab:terrain-build', (event, draft: TerrainDraft) => runTerrain(event, async () => {
+    const document = terrainDocument(draft);
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择 Minecraft 26.3 + Fabric Loader 版本目录',
+      properties: ['openDirectory'],
+    });
+    const versionDir = picked.filePaths[0];
+    if (picked.canceled || !versionDir) return null;
+    const version = await validateFabric263VersionDirectory(versionDir);
+    const confirmation = await dialog.showMessageBox(mainWindow!, {
+      type: 'question',
+      title: '构建地形包',
+      message: document.name + ' (' + document.id + ')',
+      detail: `Minecraft ${version.clientVersion} · Fabric Loader ${version.loaderVersion}\n${versionDir}\n`
+        + '目标：generatorlab/terrains/' + document.id,
+      buttons: ['构建', '取消'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    return confirmation.response === 0 ? buildTerrainPack(bridge, draft, versionDir) : null;
+  }));
   ipcMain.handle('glab:world-export', async (event, profile: unknown) => {
     if (event.sender !== mainWindow?.webContents) throw new Error('Invalid WorldProfile window');
     validateWorldProfile(profile);
@@ -373,8 +412,9 @@ function upsertProperty(text: string, key: string, value: string): string {
 }
 
 async function runSmoke(window: BrowserWindow): Promise<void> {
-  const outDir = path.join(rootDir, 'build', 'generatorlab', 'm4');
-  const m3Dir = path.join(rootDir, 'build', 'generatorlab', 'm3');
+  const terrainDir = path.join(rootDir, 'build', 'generatorlab', 'v3', 'terrain', 'M4');
+  const outDir = path.join(terrainDir, 'author');
+  const m3Dir = path.join(terrainDir, 'tune');
   await fs.mkdir(outDir, { recursive: true });
   await fs.mkdir(m3Dir, { recursive: true });
   const js = (code: string) => window.webContents.executeJavaScript(code);
@@ -406,7 +446,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' params:[...document.querySelectorAll(".param")].length})');
     await fs.writeFile(path.join(m3Dir, 'editor-smoke.json'),
       JSON.stringify(info, null, 2) + '\n', 'utf8');
-    const worldDir = path.join(rootDir, 'build', 'generatorlab', 'v3');
+    const worldDir = path.join(terrainDir, 'world');
     await fs.mkdir(worldDir, { recursive: true });
     await js('document.querySelector(\'.tab[data-tab="world"]\').click()');
     const world = await js(`(() => {
@@ -504,11 +544,100 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     const summary = { tune: info, graph: graphInfo, warning: warningInfo, java: javaInfo };
     await fs.writeFile(path.join(outDir, 'editor-author-smoke.json'),
       JSON.stringify(summary, null, 2) + '\n', 'utf8');
+    await js(`document.querySelector('.tab[data-tab="terrain"]').click()`);
+    const terrainForm = await js(`(() => {
+      const panel = document.getElementById('terrain-panel');
+      const form = document.getElementById('terrain-form');
+      const visibleTabs = [...document.querySelectorAll('.tab')].map(tab => tab.dataset.tab);
+      return {
+        visible: !panel.classList.contains('hidden'),
+        visibleTabs,
+        source: form.elements.code.value.includes('implements TerrainGenerator'),
+        previewLocked: document.getElementById('terrain-preview').disabled,
+      };
+    })()`);
+    assert.deepEqual(terrainForm, {
+      visible: true, visibleTabs: ['tune', 'template', 'author', 'world', 'terrain'],
+      source: true, previewLocked: true,
+    });
+    const resample = async (edit = '') => {
+      await js(`(() => {
+        const form = document.getElementById('terrain-form');
+        const set = (name, value) => {
+          form.elements[name].value = value;
+          form.elements[name].dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        ${edit}
+        const trust = form.elements.trusted;
+        if (!trust.checked) trust.click();
+        document.getElementById('terrain-preview').click();
+      })()`);
+    };
+    const terrainReady = 'document.getElementById("terrain-status").textContent === "地形预览就绪"';
+    const readTerrain = () => js(`(() => {
+      const canvas = name => document.getElementById('terrain-' + name);
+      const pixel = (name, x, row) => [...canvas(name).getContext('2d').getImageData(x, row, 1, 1).data];
+      return {
+        meta: document.getElementById('terrain-meta').textContent,
+        dimensions: ['xy', 'xz', 'top'].map(name => [canvas(name).width, canvas(name).height]),
+        floor: pixel('xz', 1, 1),
+        checker: pixel('xy', 1, 31),
+        diamond: pixel('top', 0, 1),
+        log: pixel('top', 7, 9),
+      };
+    })()`);
+    await resample();
+    await waitUntil(terrainReady);
+    const first = await readTerrain();
+    assert.deepEqual(first.dimensions, [[16, 49], [16, 16], [16, 16]]);
+    assert.deepEqual(first.floor, [232, 186, 50, 255]);
+    assert.deepEqual(first.checker, [0, 0, 0, 0]);
+    assert.deepEqual(first.diamond, [81, 224, 221, 255]);
+    assert.deepEqual(first.log, [156, 112, 70, 255]);
+    await capture('editor-terrain-smoke.png', terrainDir);
+    await resample();
+    await waitUntil(terrainReady);
+    assert.deepEqual(await readTerrain(), first);
+    await resample("set('seed', '1728');");
+    await waitUntil(terrainReady);
+    const reseeded = await readTerrain();
+    assert.deepEqual(reseeded.checker, [53, 93, 194, 255]);
+    assert.deepEqual(reseeded.log, first.log);
+    await resample("set('chunkX', '-1');");
+    await waitUntil(terrainReady);
+    const moved = await readTerrain();
+    assert.notDeepEqual(moved.log, first.log);
+    await resample("set('code', form.elements.code.value + '\\ninvalid java');");
+    await waitUntil('document.getElementById("terrain-status").textContent.includes("PatternTerrain.java")');
+    const diagnostic = await js('document.getElementById("terrain-status").textContent');
+    await resample("set('code', window.glab.terrainStarter().code);");
+    await waitUntil(terrainReady);
+    assert.deepEqual(await readTerrain(), moved);
+
+    const versionDir = await fs.mkdtemp(path.join(terrainDir, 'smoke-fabric263-'));
+    await fs.writeFile(path.join(versionDir, 'm4-fixture.json'), JSON.stringify({
+      id: 'm4-fixture', mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+      inheritsFrom: '26.3', libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.5' }],
+    }));
+    await fs.writeFile(path.join(versionDir, 'm4-fixture.jar'), '');
+    const draft = terrainStarter();
+    const built = await buildTerrainPack(bridge, draft, versionDir);
+    assert.deepEqual(await buildTerrainPack(bridge, draft, versionDir), built);
+    const edited = await buildTerrainPack(bridge, { ...draft, name: 'Edited Pattern Terrain' }, versionDir);
+    assert.notEqual(edited.hash, built.hash);
+    const { stdout: verification } = await bridge.run(['terrain-pack-validate', built.packDir]);
+    const packMeta = JSON.parse(await fs.readFile(path.join(built.packDir, 'datapack', 'pack.mcmeta'), 'utf8'));
+    assert.equal(packMeta.pack.min_format, 121);
+    assert.equal(packMeta.pack.max_format, 121);
+    await fs.writeFile(path.join(terrainDir, 'editor-terrain-smoke.json'), JSON.stringify({
+      terrainForm, first, reseeded, moved, diagnostic, built, edited, verification: verification.trim(), packMeta,
+    }, null, 2) + '\n');
+    console.log('TERRAIN SMOKE OK');
     console.log('SMOKE', JSON.stringify(summary));
   } catch (error) {
     console.error('SMOKE FAILED', error);
-    await fs.writeFile(path.join(outDir, 'editor-smoke-error.txt'), String(error), 'utf8');
-    process.exitCode = 1;
+    await fs.writeFile(path.join(terrainDir, 'editor-smoke-error.txt'), String(error), 'utf8');
+    app.exit(1);
   } finally {
     app.quit();
   }

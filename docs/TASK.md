@@ -130,8 +130,20 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     经临时 staging 发布到版本库；不覆盖不同 pack；CLI `terrain-pack-build`。core 新增
     `TerrainCoreTest.terrainPackBuilderSealsIntoVersionLibrary`，**6 个 terrain 测试通过**；
     CLI 用 M1 fixture doc + m0-hook datapack 重建出已有 A pack hash `fb532aa3…`（幂等）。
-  - [ ] M4 UI：编辑器 terrain 页面（编写源码/seed/chunk、X-Y/X-Z/俯视 2D 方块预览、重采样）、
-    ZIP 导出/安装/重新打开编辑；当前只有 CLI/core backend，无编辑器 UI。
+  - [x] M4 编辑器 terrain 第一切片：第 5 标签「⑤ 地形 Terrain」（不动旧四页），Java 源码编辑
+    （synthetic pattern starter，不是 Backrooms）、terrain id/name、signed seed、chunkX/Z、
+    XY 局部 Z / Y 窗口、XZ 固定 Y；「预览/重采样」经真实 `terrain-fill` 临时 doc 执行（-64..319，
+    完整 98,304 格），解析 TSV 为三视图（XY 16×49、XZ 16×16、top 16×16）并 canvas 着色/悬停；
+    Java 诊断显示、旧请求失效、信任勾选；「构建到版本库…」用 `TerrainPackBuilder`/CLI
+    `terrain-pack-build`，生成只含 pack.mcmeta（min/max 121）的最小 datapack，输出 hash 与
+    Runtime M2 dedicated `terrain=<id>@<hash>` 提示。`npm test` 22/22（原 18 + 4 新预览测试），
+    Electron smoke 五页通过（`TERRAIN SMOKE OK`，截图已看）；`editor-terrain-smoke.json`：
+    seed 1729/0,0 →416 nonAir；seed 1728 重采样 checker 颜色变；chunk(-1,0) log 变；
+    非法源码显示 javac 诊断；同源码重建 hash 幂等、改显示名 hash 改变、旧包仍 validate。
+    证据目录 `build/generatorlab/v3/terrain/M4/`（`editor-npm-test.log`、`editor-smoke.log`、
+    `editor-terrain-smoke.png/json`、`lead-editor-test.log`、`lead-editor-smoke.log`）。
+  - [ ] M4 剩余：ZIP 导出/导入、terrain-document 保存/重新打开源码、ZIP/存档安装入口的
+    原生对话框实点；当前构建写版本库且源码只在内存编辑，旧 hash 保留；无 H1 选择。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。

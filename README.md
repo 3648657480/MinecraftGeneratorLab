@@ -179,6 +179,16 @@ ZIP 内含 `README.md`、neutral 生成器包、`standalone/mods/` runtime、`h1
 - **v1 边界**：每维度独立生成器/快照、H1 自定义维度、世界预设方式、多噪声生物群系布局、
   surface/material rules、features、structures 均尚未实现；没有游戏客户端目视验收。
 
+## 地形 Terrain
+
+桌面编辑器的「⑤ 地形 Terrain」页可编辑单文件 Java `TerrainGenerator`，按 seed 和区块坐标
+采样 XY、XZ 和俯视方块图，并将地形包构建到 Minecraft 26.3 + Fabric Loader 0.19.5 版本库。
+预览会执行 Java 源码，请先确认信任当前源码。
+
+使用含 M2 地形选择功能的 GeneratorLab Runtime 专用服务器时，将页面返回的完整
+`terrain=<id>@<hash>` 写入 `config/generatorlab.properties`，然后创建**新世界**。
+现有世界不会迁移。
+
 ## 目录与持久化
 
 ```text

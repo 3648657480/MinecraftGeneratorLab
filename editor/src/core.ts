@@ -100,7 +100,7 @@ export class CoreBridge {
     return jars.map((name) => path.join(this.libDir(), name)).join(path.delimiter);
   }
 
-  async run(args: string[], timeoutMs = 120000): Promise<{ stdout: string; stderr: string }> {
+  async run(args: string[], timeoutMs = 120000, outputLimit = Infinity): Promise<{ stdout: string; stderr: string }> {
     const cp = await this.classpath();
     const java = process.env.GENERATORLAB_JAVA || 'java';
     return await new Promise((resolve, reject) => {
@@ -111,17 +111,30 @@ export class CoreBridge {
       );
       let stdout = '';
       let stderr = '';
+      let failure: Error | undefined;
+      const stop = (message: string) => {
+        if (failure) return;
+        failure = new Error(message);
+        child.kill('SIGKILL');
+        child.stdout.destroy();
+        child.stderr.destroy();
+      };
+      const checkOutput = (chunk: string) => {
+        if (failure) return false;
+        if (stdout.length + stderr.length + chunk.length <= outputLimit) return true;
+        stop('generatorlab-core exceeded the command output limit');
+        return false;
+      };
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
       child.stdout.on('data', (chunk: string) => {
-        stdout += chunk;
+        if (checkOutput(chunk)) stdout += chunk;
       });
       child.stderr.on('data', (chunk: string) => {
-        stderr += chunk;
+        if (checkOutput(chunk)) stderr += chunk;
       });
       const timer = setTimeout(() => {
-        child.kill();
-        reject(new Error('generatorlab-core timed out after ' + timeoutMs + ' ms'));
+        stop('generatorlab-core timed out after ' + timeoutMs + ' ms');
       }, timeoutMs);
       child.on('error', (error) => {
         clearTimeout(timer);
@@ -129,7 +142,9 @@ export class CoreBridge {
       });
       child.on('close', (code) => {
         clearTimeout(timer);
-        if (code === 0) {
+        if (failure) {
+          reject(failure);
+        } else if (code === 0) {
           resolve({ stdout, stderr });
         } else {
           const detail = (stderr || stdout).trim();

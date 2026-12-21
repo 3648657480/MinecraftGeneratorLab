@@ -1,4 +1,4 @@
-type Tab = 'tune' | 'template' | 'author' | 'world';
+type Tab = 'tune' | 'template' | 'author' | 'world' | 'terrain';
 type WorldProfile = import('../world').WorldProfile;
 
 interface TemplateParameter {
@@ -73,6 +73,10 @@ interface PreviewData {
 
 interface GlabApi {
   defaultWorldProfile(): WorldProfile;
+  terrainStarter(): import('../terrain').TerrainDraft;
+  terrainPreview(draft: import('../terrain').TerrainDraft, view: import('../terrain-preview').TerrainView):
+    Promise<import('../terrain-preview').TerrainPreview>;
+  terrainBuild(draft: import('../terrain').TerrainDraft): Promise<import('../terrain-worker').TerrainBuild | null>;
   worldExport(profile: WorldProfile): Promise<{ canceled: boolean; filePath?: string }>;
   worldInstall(profile: WorldProfile): Promise<{ canceled: boolean; packDir?: string; readmePath?: string }>;
   info(): Promise<{ name: string; version: string; rootDir: string }>;
@@ -206,6 +210,7 @@ async function init(): Promise<void> {
   wireStaticEvents();
   wireAuthorEvents();
   wireWorldEvents();
+  wireTerrainEvents();
   setupHover('xy');
   setupHover('xz');
   setupAuthorHover('xy');
@@ -273,11 +278,12 @@ function setActiveTab(tab: Tab, initial: boolean): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((button) => {
     button.classList.toggle('active', button.dataset.tab === tab);
   });
-  document.querySelector('.sidebar')?.classList.toggle('hidden', tab === 'world');
+  document.querySelector('.sidebar')?.classList.toggle('hidden', tab === 'world' || tab === 'terrain');
   byId('world-panel').classList.toggle('hidden', tab !== 'world');
-  if (tab === 'world') {
+  byId('terrain-panel').classList.toggle('hidden', tab !== 'terrain');
+  if (tab === 'world' || tab === 'terrain') {
     for (const id of ['editor', 'empty', 'author-panel']) byId(id).classList.add('hidden');
-    setStatus('编辑世界配置');
+    setStatus(tab === 'world' ? '编辑世界配置' : '编辑地形');
     return;
   }
   renderSidebar();

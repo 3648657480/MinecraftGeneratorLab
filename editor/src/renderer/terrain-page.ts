@@ -1,0 +1,143 @@
+function wireTerrainEvents(): void {
+  const form = byId<HTMLFormElement>('terrain-form');
+  const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const source = byId<HTMLTextAreaElement>('terrain-source');
+  const status = byId('terrain-status');
+  const installed = byId('terrain-install-result');
+  const pathLabel = byId('terrain-source-path');
+  const previewButton = byId<HTMLButtonElement>('terrain-preview');
+  const buildButton = byId<HTMLButtonElement>('terrain-build');
+  const trust = input('trusted');
+  const starter = window.glab.terrainStarter();
+  for (const key of ['id', 'name', 'entryClass'] as const) input(key).value = starter[key];
+  source.value = starter.code;
+
+  const draft = () => ({
+    id: input('id').value.trim(), name: input('name').value.trim(),
+    entryClass: input('entryClass').value.trim(), code: source.value,
+  });
+  const view = () => ({
+    seed: input('seed').value.trim(),
+    chunkX: input('chunkX').valueAsNumber, chunkZ: input('chunkZ').valueAsNumber,
+    localZ: input('localZ').valueAsNumber, sliceY: input('sliceY').valueAsNumber,
+    bottomY: input('bottomY').valueAsNumber, topY: input('topY').valueAsNumber,
+  });
+  const refreshPath = () => {
+    pathLabel.textContent = input('entryClass').value.trim().replaceAll('.', '/') + '.java';
+  };
+  refreshPath();
+  let busy = false;
+  let revision = 0;
+  let preview: import('../terrain-preview').TerrainPreview | undefined;
+  const refreshButtons = () => {
+    previewButton.disabled = busy || !trust.checked;
+    buildButton.disabled = busy;
+  };
+  refreshButtons();
+  trust.addEventListener('change', refreshButtons);
+  form.addEventListener('input', (event) => {
+    if (event.target === trust) return;
+    revision++;
+    if (event.target === source || event.target === input('entryClass')) {
+      trust.checked = false;
+      refreshButtons();
+    }
+    refreshPath();
+    status.textContent = preview ? '输入已修改。当前画面保留上次采样结果。' : '输入已修改';
+  });
+
+  const kinds = ['xy', 'xz', 'top'] as const;
+  const render = (data: NonNullable<typeof preview>) => {
+    preview = data;
+    const { x0, z0, view: sample } = data;
+    const { bottomY, topY, localZ, sliceY } = sample;
+    byId('terrain-meta').textContent = `Seed ${sample.seed} · Chunk (${sample.chunkX}, ${sample.chunkZ}) · `
+      + `Y ${data.minY}…${data.maxYExclusive - 1} · ${data.nonAir.toLocaleString()} / ${data.blocks.toLocaleString()} 非空气`;
+    const xRange = `X ${x0}…${x0 + 15}`;
+    const zRange = `Z ${z0}…${z0 + 15}`;
+    byId('terrain-axis-xy').textContent = `${xRange} · Y ${topY}↓${bottomY} · Z=${z0 + localZ}`;
+    byId('terrain-axis-xz').textContent = `${xRange} · ${zRange} · Y=${sliceY}`;
+    byId('terrain-axis-top').textContent = `${xRange} · ${zRange}`;
+    for (const kind of kinds) {
+      const canvas = byId<HTMLCanvasElement>('terrain-' + kind);
+      const matrix = data[kind];
+      canvas.width = matrix.width;
+      canvas.height = matrix.height;
+      const scale = Math.max(1, Math.min(8, Math.floor(352 / matrix.height)));
+      canvas.style.width = matrix.width * scale + 'px';
+      const ctx = canvas.getContext('2d')!;
+      matrix.cells.forEach((state, offset) => {
+        const color = data.palette[state].color;
+        if (color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(offset % matrix.width, Math.floor(offset / matrix.width), 1, 1);
+        }
+      });
+      byId('terrain-hover-' + kind).textContent = '悬停查看方块与坐标';
+    }
+  };
+
+  for (const kind of kinds) {
+    const canvas = byId<HTMLCanvasElement>('terrain-' + kind);
+    const label = byId('terrain-hover-' + kind);
+    canvas.addEventListener('pointermove', (event) => {
+      if (!preview) return;
+      const bounds = canvas.getBoundingClientRect();
+      const x = Math.floor((event.clientX - bounds.left) * canvas.width / bounds.width);
+      const row = Math.floor((event.clientY - bounds.top) * canvas.height / bounds.height);
+      if (x < 0 || row < 0 || x >= canvas.width || row >= canvas.height) return;
+      const offset = row * canvas.width + x;
+      const state = preview.palette[preview[kind].cells[offset]].state;
+      const y = kind === 'xy' ? preview.view.topY - row
+        : kind === 'xz' ? preview.view.sliceY : preview.topYByColumn[offset];
+      const z = preview.z0 + (kind === 'xy' ? preview.view.localZ : row);
+      label.textContent = `(${preview.x0 + x}, ${y ?? '—'}, ${z}) ${state}`;
+    });
+    canvas.addEventListener('pointerleave', () => {
+      if (preview) label.textContent = '悬停查看方块与坐标';
+    });
+  }
+
+  const run = async (message: string, operation: () => Promise<void>) => {
+    if (busy) return;
+    busy = true;
+    refreshButtons();
+    status.textContent = message;
+    try {
+      await operation();
+    } catch (error) {
+      status.textContent = String(error);
+    } finally {
+      busy = false;
+      refreshButtons();
+    }
+  };
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!trust.checked) return;
+    void run('正在编译并采样地形…', async () => {
+      const requestedRevision = revision;
+      const result = await window.glab.terrainPreview(draft(), view());
+      if (revision !== requestedRevision) {
+        status.textContent = '输入在采样时已修改，请重新预览。';
+        return;
+      }
+      render(result);
+      status.textContent = '地形预览就绪';
+    });
+  });
+  buildButton.addEventListener('click', () => {
+    void run('正在选择版本目录…', async () => {
+      const result = await window.glab.terrainBuild(draft());
+      if (!result) {
+        status.textContent = '已取消构建';
+        return;
+      }
+      status.textContent = '地形包构建完成';
+      installed.textContent = result.packDir + '\nconfig/generatorlab.properties\n'
+        + `terrain=${result.id}@${result.hash}\n`
+        + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';
+      installed.classList.remove('hidden');
+    });
+  });
+}

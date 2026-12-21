@@ -255,6 +255,34 @@ input.invalid { border-color: var(--bad); box-shadow: 0 0 0 1px #7d3e43; }
 .preview-title span { font-weight: 400; color: var(--muted); font-size: 10px; }
 .preview-card canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 3px; background: #111; image-rendering: pixelated; cursor: crosshair; border: 1px solid #333; }
 .readout { margin-top: 6px; min-height: 15px; font-family: ui-monospace, Consolas, monospace; font-size: 10px; color: #aaaaaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.terrain-trust { display: block; margin: 10px 0 14px; color: var(--muted); font-size: 13px; }
+.terrain-layout { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(540px, 1.55fr); gap: 12px; }
+.terrain-code, .terrain-sampling { min-width: 0; padding: 14px; }
+.terrain-code { display: flex; flex-direction: column; gap: 8px; }
+.terrain-code label, .terrain-fields label { display: grid; gap: 4px; font-size: 12px; }
+.terrain-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.terrain-fields input { min-width: 0; width: 100%; }
+#terrain-source-path { overflow-wrap: anywhere; margin: 0; }
+#terrain-source {
+  width: 100%;
+  min-height: 375px;
+  flex: 1;
+  padding: 10px;
+  resize: vertical;
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--line-bright);
+  font: 13px/1.5 Consolas, monospace;
+}
+.terrain-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 8px; }
+.terrain-views .preview-title { display: block; }
+.terrain-views canvas { max-width: 100%; width: 112px; aspect-ratio: auto; border: 0; }
+.terrain-views .readout, #terrain-status, #terrain-install-result {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
 .note { padding: 0 11px 11px; color: #888; font-size: 10.5px; line-height: 1.55; }
 
 .author { padding: 0; display: flex; flex-direction: column; gap: 10px; }

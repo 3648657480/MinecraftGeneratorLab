@@ -14,6 +14,7 @@
       <button class="tab" data-tab="template"><b>②</b> 模板 <span>Template</span></button>
       <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
       <button class="tab" data-tab="world"><b>④</b> 世界 <span>World</span></button>
+      <button class="tab" data-tab="terrain"><b>⑤</b> 地形 <span>Terrain</span></button>
     </nav>
     <div id="status" class="status" role="status">就绪</div>
   </header>
@@ -76,6 +77,61 @@
           </div>
         </div>
       </div>
+      <section id="terrain-panel" class="hidden" aria-label="地形编辑器">
+        <form id="terrain-form" novalidate>
+          <div class="editor-head">
+            <label>地形 ID <input type="text" name="id" maxlength="32" spellcheck="false"></label>
+            <label>名称 <input type="text" name="name" maxlength="120"></label>
+            <span class="spacer"></span>
+            <button class="btn primary" id="terrain-preview" type="submit">预览 / 重采样</button>
+            <button class="btn" id="terrain-build" type="button">构建到版本库…</button>
+          </div>
+          <label class="terrain-trust"><input name="trusted" type="checkbox">
+            我信任当前 Java 源码。预览会以当前用户权限执行代码。</label>
+          <div class="terrain-layout">
+            <div class="panel terrain-code">
+              <label>Java 入口类 <input type="text" name="entryClass" spellcheck="false"></label>
+              <output id="terrain-source-path" class="hint"></output>
+              <label for="terrain-source">TerrainGenerator 源码</label>
+              <textarea id="terrain-source" name="code" spellcheck="false" wrap="off"></textarea>
+            </div>
+            <div class="panel terrain-sampling">
+              <div class="terrain-fields">
+                <label>Seed <input type="text" name="seed" inputmode="numeric" value="1729"></label>
+                <label>Chunk X <input name="chunkX" type="number" value="0"></label>
+                <label>Chunk Z <input name="chunkZ" type="number" value="0"></label>
+                <label>XY 局部 Z <input name="localZ" type="number" min="0" max="15" value="9"></label>
+                <label>XZ 固定 Y <input name="sliceY" type="number" min="-64" max="319" value="0"></label>
+                <label>XY 最低 Y <input name="bottomY" type="number" min="-64" max="319" value="-16"></label>
+                <label>XY 最高 Y <input name="topY" type="number" min="-64" max="319" value="32"></label>
+              </div>
+              <p id="terrain-meta" class="hint">预览范围 Y −64…319</p>
+              <div class="terrain-views">
+                <div class="preview-card">
+                  <div class="preview-title">X–Y 竖直剖面</div>
+                  <div id="terrain-axis-xy" class="hint"></div>
+                  <canvas id="terrain-xy" width="16" height="49" aria-label="X–Y 方块切片"></canvas>
+                  <div id="terrain-hover-xy" class="readout"></div>
+                </div>
+                <div class="preview-card">
+                  <div class="preview-title">X–Z 水平切片</div>
+                  <div id="terrain-axis-xz" class="hint"></div>
+                  <canvas id="terrain-xz" width="16" height="16" aria-label="X–Z 方块切片"></canvas>
+                  <div id="terrain-hover-xz" class="readout"></div>
+                </div>
+                <div class="preview-card">
+                  <div class="preview-title">俯视 · 最高非空气方块</div>
+                  <div id="terrain-axis-top" class="hint"></div>
+                  <canvas id="terrain-top" width="16" height="16" aria-label="最高非空气方块"></canvas>
+                  <div id="terrain-hover-top" class="readout"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+        <pre id="terrain-status" class="readout" role="status">就绪</pre>
+        <pre id="terrain-install-result" class="readout hidden"></pre>
+      </section>
       <div id="world-panel" class="hidden">
         <div class="editor-head">
           <h1>自定义维度</h1>
@@ -228,6 +284,7 @@
       </div>
     </div>
   </div>
+  <script src="terrain-page.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

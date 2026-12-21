@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 剩余 paused，M4 backend 进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 剩余 paused，M4 编辑器切片进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -299,8 +299,8 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 `build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**（API/compiler/bundle/CLI/Runtime
 最小竖切 + 逆序/并发 gate），**M2** 的 dedicated CLI/config 选择、auto-binding、snapshot/managed
 datapack、两 hash、hash/retry、旧世界/density-vanilla 回归均通过；剩余 GUI picker/集成客户端 timing
-**paused**（重启条件：M4 地形页/安装入口接上）。当前 **M4 backend 进行中**：
-`TerrainPackBuilder` + `terrain-pack-build`。
+**paused**（重启条件：后续 UI picker/集成客户端 hook）。当前 **M4 编辑器第一切片已做**：
+Terrain tab + 真实 2D 预览 + 构建到版本库；ZIP/源文件重新打开待做。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -546,6 +546,38 @@ datapack、两 hash、hash/retry、旧世界/density-vanilla 回归均通过；�
   A hash `fb532aa3…`（幂等；`m4-pack-build-cli.log`）。
 - 下一步：M4 编辑器 terrain 页面（源码编辑、seed/chunk、XY/XZ/俯视 2D 预览、重采样、
   ZIP 导出/安装/重新打开）。M3 H1 适配待 M4 或 M2 关闭后开始。
+
+### GL3.10 M4 编辑器 Terrain 第一切片（in progress；ZIP/重新打开/原生对话框未做）
+
+Codex/GPT 在本轮实现，lead 独立复跑 `npm test` 22/22 与 Electron smoke（`TERRAIN SMOKE OK`），
+并复核截图。git tracked 改动：editor `core.ts/main.ts/preload.ts/renderer/{app.ts,index.html,styles.css,terrain-page.ts}`、
+新 `terrain.ts/terrain-preview.ts/terrain-worker.ts`、`editor/test/terrain.test.mjs`、README；
+core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证据与源码补丁在
+`build/generatorlab/v3/terrain/M4/`（未提交）。
+
+- **第 5 标签「⑤ 地形 Terrain」**：旧 Tune/Template/Author/World 四页不动；表单可编辑 id/name、
+  entryClass、Java TerrainGenerator 源码（starter 是 synthetic pattern，不是 Backrooms）、
+  signed 64-bit seed 文本、chunkX/Z、XY 局部 Z、XY 显示窗口、XZ 固定 Y。源码真实经 core
+  `terrain-fill` 在临时 doc 上编译/填充（-64..319，98,304 格），不是前端假数据。
+- **2D 方块预览**：`terrain-preview.ts` 解析 CLI TSV，生成 X-Y 垂直（默认 16×49，Y -16..32）、
+  X-Z 水平（16×16，Y=0）、top-down 最高非空气（16×16，带 y）三画布；调色板覆盖 gold/lapis/
+  diamond/emerald/oak_log/stone 等并有确定性 fallback；悬停显示坐标/方块；预览按钮重采样。
+  旧请求失效、CLI 30s deadline、源码诊断展示；预览需要勾选信任 Java 源码。
+- **构建到版本库…**：选 26.3 Fabric Loader 版本目录、确认后经 core `terrain-pack-build` 用
+  `TerrainPackBuilder` 发布到 `<versionDir>/generatorlab/terrains/<id>/<hash>/`；embedded
+  datapack 只有 `pack.mcmeta`（min/max_format 121），对 runtime M2 默认失败/取消 feature 足够。
+  返回 id/hash/path 并显示 Runtime M2 dedicated 配置 `terrain=<id>@<hash>`（新世界）；
+  已有世界不迁移。不改源码内容/覆盖旧 hash。
+- **验证**：`npm test` 22 通过（新增 4 个 terrain preview/parser/color/input 测试；旧 18 仍在）；
+  Electron smoke exit 0，五页均访问，Terrain 预览/重采样/诊断/构建断言通过；
+  `editor-terrain-smoke.json`：seed1729/chunk0,0 →416 nonAir、画布 16×49/16×16/16×16；
+  seed1728 checker 颜色变化；chunk(-1,0) log 变 lapis；非法源码有 javac 诊断；同源码重建
+  `pattern_terrain` hash `02c3d355…` 幂等、改显示名变 `70dea614…`、旧包仍 `terrain-pack-validate`。
+  截图 `editor-terrain-smoke.png` 已读。`lead-editor-test.log`、`lead-editor-smoke.log` 为
+  lead 独立复跑。
+- **M4 未做**：ZIP 导出/导入、terrain-document JSON 保存/重新打开源码（当前只内存编辑，
+  构建包内带源码）、原生目录/确认对话框实点、Minecraft 客户端目视；H1 选择/激活仍属 M3/M4
+  后续；GUI 世界 picker 仍是 M2 paused 边界。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

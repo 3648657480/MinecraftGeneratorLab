@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
+import { terrainStarter } from '../dist/terrain.js';
+import { terrainDocument, validateTerrainView } from '../dist/terrain-worker.js';
+
+const view = {
+  seed: '9007199254740993', chunkX: -1, chunkZ: 2,
+  localZ: 9, sliceY: 0, bottomY: -1, topY: 2,
+};
+const air = 'minecraft:air';
+const gold = 'minecraft:gold_block';
+const log = 'minecraft:oak_log[axis=x]';
+
+function volume() {
+  const rows = [];
+  for (let y = MAX_Y - 1; y >= MIN_Y; y--) {
+    for (let z = 0; z < 16; z++) {
+      for (let x = 0; x < 16; x++) {
+        let state = air;
+        if (x === 7 && z === 9) {
+          if (y === 0) state = gold;
+          if (y === 319) state = log;
+        }
+        if (x === 8 && z === 9) {
+          if (y === 0) state = gold;
+          if (y === 1) state = 'minecraft:cave_air';
+        }
+        rows.push(`${-16 + x}\t${y}\t${32 + z}\t${state}`);
+      }
+    }
+  }
+  return rows;
+}
+
+test('terrain preview slices signed coordinates and finds top blocks outside the XY window', () => {
+  const data = parseTerrainPreview(volume().join('\r\n') + '\r\n', view);
+  const stateAt = (matrix, x, row) => data.palette[matrix.cells[row * matrix.width + x]].state;
+  assert.deepEqual([data.x0, data.z0, data.blocks, data.nonAir], [-16, 32, 98304, 3]);
+  assert.deepEqual([data.xy.width, data.xy.height], [16, 4]);
+  assert.equal(stateAt(data.xy, 7, 2), gold);
+  assert.equal(stateAt(data.xy, 7, 1), air);
+  assert.equal(stateAt(data.xz, 7, 9), gold);
+  assert.equal(stateAt(data.top, 7, 9), log);
+  assert.equal(data.topYByColumn[9 * 16 + 7], 319);
+  assert.equal(data.topYByColumn[9 * 16 + 8], 0);
+  assert.equal(data.topYByColumn[0], null);
+});
+
+test('terrain preview rejects incomplete, duplicate and out-of-chunk TSV', () => {
+  const rows = volume();
+  assert.throws(() => parseTerrainPreview(rows.slice(1).join('\n'), view), /expected 98304 rows/);
+  const firstRow = rows[0];
+  rows[0] = rows[1];
+  assert.throws(() => parseTerrainPreview(rows.join('\n'), view), /duplicate coordinate/);
+  rows[0] = firstRow.replace(/^-16/, '-17');
+  assert.throws(() => parseTerrainPreview(rows.join('\n'), view), /invalid row 1/);
+});
+
+test('terrain colors use block identity, air transparency and deterministic fallback', () => {
+  assert.equal(blockColor(air), null);
+  assert.equal(blockColor('minecraft:void_air'), null);
+  assert.equal(blockColor(log), '#9c7046');
+  assert.match(blockColor('example:unmapped'), /^hsl\(/);
+  assert.equal(blockColor('example:unmapped[prop=x]'), blockColor('example:unmapped'));
+});
+
+test('terrain input preserves signed long seeds and validates document IDs, class paths and slices', () => {
+  const draft = terrainStarter();
+  const document = terrainDocument(draft);
+  assert.equal(document.source.files['generatorlab/testing/PatternTerrain.java'], draft.code);
+  assert.equal(validateTerrainView(view).seed, '9007199254740993');
+  assert.equal(validateTerrainView({ ...view, seed: '-9223372036854775808' }).seed, '-9223372036854775808');
+  assert.throws(() => validateTerrainView({ ...view, seed: '9223372036854775808' }), /Seed/);
+  assert.throws(() => validateTerrainView({ ...view, localZ: 16 }), /局部 Z/);
+  assert.throws(() => validateTerrainView({ ...view, bottomY: 3 }), /竖直窗口/);
+  assert.throws(() => validateTerrainView({ ...view, chunkX: 134217728 }), /Chunk X\/Z/);
+  assert.throws(() => terrainDocument({ ...draft, id: '../escape' }), /地形 ID/);
+  assert.throws(() => terrainDocument({ ...draft, entryClass: 'a/Path' }), /Java 入口类/);
+  assert.throws(() => terrainDocument({ ...draft, entryClass: 'x'.repeat(196) }), /源码路径/);
+});

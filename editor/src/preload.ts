@@ -1,8 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { defaultWorldProfile } from './world';
+import { terrainStarter } from './terrain';
 
 contextBridge.exposeInMainWorld('glab', {
   defaultWorldProfile,
+  terrainStarter,
+  terrainPreview: (draft: unknown, view: unknown) => ipcRenderer.invoke('glab:terrain-preview', draft, view),
+  terrainBuild: (draft: unknown) => ipcRenderer.invoke('glab:terrain-build', draft),
   worldExport: (profile: unknown) => ipcRenderer.invoke('glab:world-export', profile),
   worldInstall: (profile: unknown) => ipcRenderer.invoke('glab:world-install', profile),
   info: () => ipcRenderer.invoke('glab:info'),
