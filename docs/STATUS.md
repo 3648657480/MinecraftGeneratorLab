@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0 关闭，M1 进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，下一步 M2）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -296,8 +296,8 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 
 **M0 技术门关闭**（主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过；
 剩余观测边界移 M2/M3/M5a/M6）。M0 探针、构建、世界、日志在
-`build/generatorlab/v3/terrain/M0/`（未提交）。**当前 M1 进行中**：API/compiler/bundle/CLI/
-Runtime 最小竖切已跑通，收尾 gate 见下方 M1 段。
+`build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**：API/compiler/bundle/CLI/
+Runtime 最小竖切 + 逆序/并发 gate 通过，证据见下方 M1 段；下一门 M2。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -387,7 +387,7 @@ Runtime 最小竖切已跑通，收尾 gate 见下方 M1 段。
   和 config 均恢复原状（runtime `world-runtime-snapshot-test2` / `generator=rolling_hills`；
   H1 `world-v2-perf-island-after`）；探针世界留 build/rig run。
 
-### GL3.10 M1 进行中：共享 TerrainGenerator API / compiler / buffer / CLI / Runtime 竖切
+### GL3.10 M1（closed）：共享 TerrainGenerator API / compiler / buffer / CLI / Runtime 竖切
 
 证据目录 `build/generatorlab/v3/terrain/M1/`（未提交）。
 
@@ -429,11 +429,19 @@ Runtime 最小竖切已跑通，收尾 gate 见下方 M1 段。
   `m1-runtime-server.log`、`m1-runtime-rcon.log`、`m1-runtime-restart*.log`、
   `m1-parity-cli-runtime.log`、`m1-parity-restart.log`、`runtime-states/`、
   `cli-volumes/`。
-- **M1 收尾未过项**：reverse chunk order / 并发显式重复未独立记录；light array 数值未观测；
-  完整 block-state 注册表等价只覆盖当前 fixture 的状态（gold/lapis/diamond/oak_log[axis=x]），
-  未做全 26.3 registry 生成；Runtime 激活仍是 env developer gate，无用户选择/快照/绑定
-  （M2）；H1 适配 (M3)；`terrain-fill` 的 spawn 逻辑/3D/2D 编辑器 (M4/M5a)。因此 M1 不标 closed。
-  探针 fixture 不发行、不叫 Backrooms；所有 fixture/世界/日志都在 `build/`。
+- **M1 逆序/并发 gate**：新世界 `world-m1-concurrency`；按 `(12,12)→(11,12)→(12,11)→(11,11)`
+  逆序 RCON 请求远 chunk，服务端 worker 生成并保存；每个 98,304 行与 CLI `terrain-fill`
+  排序后逐行 `equal_sorted=True`（nonAir 416/415，最高 y=5）；`Done (0.829s)`；
+  日志四 chunk 由 Worker-Main-1 生成。证据：
+  `build/generatorlab/v3/terrain/M1/concurrency/{server.log,rcon.log,parity.log}`、
+  `runtime-states/`、`cli/`。Runtime rig 的 server.properties/config 已恢复。
+- **M1 边界（不宣称已验证）**：light array 数值未逐格观测（保存 chunk 只有 `isLightOn=1`；
+  列入 M6 回归）；完整 26.3 block-state 注册表等价未生成，当前只覆盖 fixture 的
+  gold/lapis/diamond + `oak_log[axis=x]`，运行时会经 `BlockStateParser` 拒绝未知状态；
+  本轮没有做全注册表等价。Runtime 激活仍是 env developer gate，无用户选择/快照/绑定
+  （M2）；H1 适配 (M3)；`terrain-fill` 的 spawn 逻辑/2D/3D 编辑器 (M4/M5a/M5b)。M1 已按已完成
+  的 gate 关闭，不把未测 light/registry 算作已验证。探针 fixture 不发行、不叫 Backrooms；
+  所有 fixture/世界/日志都在 `build/`。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

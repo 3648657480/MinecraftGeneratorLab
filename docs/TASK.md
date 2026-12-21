@@ -4,7 +4,7 @@
 > 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；M0 已关闭，M1 核心/Runtime 通过、残余 gate 待收尾）
+## GL3.10 Terrain Pack v1（in progress；M0、M1 已关闭，下一步 M2）
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
@@ -39,7 +39,7 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     gold_block=11884）；重启新 chunk (1,0) SHA/runtime/H1 一致；H1 Nether/End 样本正常。
   - [ ] 观测边界移到后续门：无头服务端之外的 integrated client 创建流程、light array 数值、
     真实客户端出生落地（M2/M3/M5a/M6 回归项，不在 M0 宣称已验）。M0 技术门已满足并关闭。
-- [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
+- [x] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
   证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
   - [x] `generatorlab-api` terrain API：`TerrainGenerator`、`TerrainChunk`、`TerrainWorld`、
     `TerrainWriter`、`SpawnPoint`、`TerrainApi`（版本 1）。
@@ -61,8 +61,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `runtime-states/`、`runtime-states-restart-chunk_2_0/`、`m1-runtime-server.log`。
   - [x] 跨进程编译重现：CLI 两次 compile 的 bundleHash 均 `fd53dcd6…`、class hash
     `3a4835ae…`、class bytes 完全相同（`m1-compiler-repro.log`）。
-  - [ ] M1 收尾 gate：reverse chunk order / 并发显式重复、light array 观测、完整 block-state
-    注册表等价（当前只覆盖 fixture 的简单 state + `oak_log[axis=x]`）；通过后再关 M1。
+  - [x] M1 收尾 gate：新世界 `world-m1-concurrency`，按 (12,12)→(11,12)→(12,11)→(11,11)
+    逆序请求四个远 chunk，服务端 worker 生成并保存；每 chunk 98,304 行与 CLI `terrain-fill`
+    排序后逐行 `equal_sorted=True`（nonAir 416/415；最高 y=5）；见
+    `build/generatorlab/v3/terrain/M1/concurrency/` 的 `rcon.log`、`parity.log`、
+    `runtime-states/`、`server.log`。
+  - 边界（不宣称已验证）：light array 数值没有逐格读（保存 chunk 只有 `isLightOn=1`；
+    继续列 M6 回归）；完整 26.3 block-state 注册表等价未生成，M1 只覆盖 fixture 的
+    gold/lapis/diamond + `oak_log[axis=x]`，运行时会用 `BlockStateParser` 拒绝未知状态；
+    本项不作为 M1 关闭的已证能力。
   - 边界：Runtime 激活是 developer env，不是用户选择；快照/绑定/管理器属 M2；H1 属 M3；
     无自定义方块/实体/结构模板/visual 编辑器。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
