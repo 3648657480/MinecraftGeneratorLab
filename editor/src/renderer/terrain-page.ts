@@ -172,9 +172,18 @@ function wireTerrainEvents(): void {
         status.textContent = '已取消导入';
         return;
       }
+      const loaded = await window.glab.terrainLoadPackDocument(result.packDir);
+      input('id').value = loaded.id;
+      input('name').value = loaded.name;
+      input('entryClass').value = loaded.entryClass;
+      source.value = loaded.code;
+      trust.checked = false;
+      revision++;
+      preview = undefined;
+      refreshPath();
       lastPack = result;
       refreshButtons();
-      status.textContent = '地形包已导入版本库';
+      status.textContent = '地形包已导入版本库并回填源码（请重新勾选信任后预览）';
       installed.textContent = result.packDir + '\nconfig/generatorlab.properties\n'
         + `terrain=${result.id}@${result.hash}\n`
         + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';

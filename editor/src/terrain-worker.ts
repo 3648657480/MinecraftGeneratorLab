@@ -149,3 +149,10 @@ export function terrainDraftFromDocument(raw: unknown): TerrainDraft {
   terrainDocument(draft);
   return draft;
 }
+
+export async function loadTerrainPackDraft(packDir: string): Promise<TerrainDraft> {
+  if (!packDir) throw new Error('缺少地形包目录');
+  const file = path.join(packDir, 'terrain-document.json');
+  const raw: unknown = JSON.parse(await fs.readFile(file, 'utf8'));
+  return terrainDraftFromDocument(raw);
+}

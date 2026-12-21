@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('glab', {
   terrainBuild: (draft: unknown) => ipcRenderer.invoke('glab:terrain-build', draft),
   terrainExportZip: (packDir: string) => ipcRenderer.invoke('glab:terrain-export-zip', packDir),
   terrainImportZip: () => ipcRenderer.invoke('glab:terrain-import-zip'),
+  terrainLoadPackDocument: (packDir: string) => ipcRenderer.invoke('glab:terrain-load-pack-document', packDir),
   terrainSaveDocument: (draft: unknown) => ipcRenderer.invoke('glab:terrain-save-document', draft),
   terrainOpenDocument: () => ipcRenderer.invoke('glab:terrain-open-document'),
   worldExport: (profile: unknown) => ipcRenderer.invoke('glab:world-export', profile),

@@ -590,9 +590,13 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `npm test` **23/23**（新增 document round-trip 测试），Electron smoke 仍 exit 0
   `TERRAIN SMOKE OK`（`m4-zip-editor-test2.log`、`m4-zip-smoke.log`）。未 click 新按钮的原生
   对话框，故 ZIP/保存/打开按钮的 UI 端到端 smoke 未验。
-- **M4 未做**：原生目录/确认/文件对话框实点、ZIP/保存/打开按钮的 UI E2E、未从导入 pack
-  自动回填源码（导入只显示 hash/配置）；Minecraft 客户端目视；H1 选择/激活仍属 M3/M4 后续；
-  GUI 世界 picker 仍是 M2 paused 边界。
+- **导入 pack 自动回填源码**：main IPC `glab:terrain-load-pack-document` 调
+  `loadTerrainPackDraft(packDir)` 读 `<packDir>/terrain-document.json` 并走
+  `terrainDraftFromDocument` 校验；renderer 导入 ZIP 成功后回填 id/name/entryClass/source，
+  清 trust、清 preview、请求重新预览；`npm test` **24/24**（新增 pack-document reload 测试；
+  `m4-import-draft-test.log`）。Electron 未重跑（此改动不触发 native dialog）。
+- **M4 未做**：原生目录/确认/文件对话框实点、ZIP/保存/打开按钮的 UI E2E；Minecraft 客户端
+  目视；H1 选择/激活属 M3 后续；GUI 世界 picker 仍是 M2 paused 边界。导入 pack 现在会回填源码。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

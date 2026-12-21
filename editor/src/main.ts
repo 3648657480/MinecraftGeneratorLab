@@ -9,7 +9,8 @@ import { validateWorldProfile } from './world';
 import type { TerrainDraft } from './terrain';
 import type { TerrainView } from './terrain-preview';
 import {
-  buildTerrainPack, exportTerrainZip, importTerrainZip, previewTerrain, terrainDocument, terrainDraftFromDocument,
+  buildTerrainPack, exportTerrainZip, importTerrainZip, loadTerrainPackDraft, previewTerrain, terrainDocument,
+  terrainDraftFromDocument,
 } from './terrain-worker';
 import { terrainStarter } from './terrain';
 import assert from 'node:assert/strict';
@@ -151,6 +152,10 @@ function registerIpc(): void {
     const versionDir = picked.filePaths[0];
     await validateFabric263VersionDirectory(versionDir);
     return importTerrainZip(bridge, zip.filePaths[0], versionDir);
+  }));
+  ipcMain.handle('glab:terrain-load-pack-document', (event, packDir: string) => runTerrain(event, async () => {
+    if (typeof packDir !== 'string' || !packDir) throw new Error('缺少地形包目录');
+    return loadTerrainPackDraft(packDir);
   }));
   ipcMain.handle('glab:terrain-save-document', (event, draft: TerrainDraft) => runTerrain(event, async () => {
     const document = terrainDocument(draft);

@@ -180,8 +180,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     保存/打开源码与 ZIP 按钮 UI 已接 main dialogs；`npm test` **23/23**（新增 document
     round-trip 测试）；Electron smoke 仍过（`TERRAIN SMOKE OK`）。证据：
     `m4-zip-*.log`、`terrain-export-test.zip`、`imported-version/`、`m4-core-full-test2.log`。
-  - [ ] M4 剩余：ZIP/保存/打开按钮的原生对话框未实点、ZIP/源文件 UI smoke 未做、未从导入
-    pack 自动回填源码；构建源码只在内存编辑但保存/打开文档可用；旧 hash 保留；无 H1 选择。
+- [x] 导入 pack 自动回填源码：main IPC `glab:terrain-load-pack-document` +
+  `loadTerrainPackDraft` 读取 `<packDir>/terrain-document.json`，renderer 导入成功后填回
+  id/name/entryClass/source、清 trust、请求重新预览；`npm test` 24/24（新增 pack-document
+  reload 测试）。证据 `m4-import-draft-test.log`。
+- [ ] M4 剩余：ZIP/保存/打开按钮的原生对话框未实点、ZIP/源文件 UI smoke 未做；构建源码可
+  编辑/保存/打开，旧 hash 保留；无 H1 选择。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。

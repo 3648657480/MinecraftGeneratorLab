@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
 import { terrainStarter } from '../dist/terrain.js';
-import { terrainDocument, terrainDraftFromDocument, validateTerrainView } from '../dist/terrain-worker.js';
+import {
+  terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
+} from '../dist/terrain-worker.js';
 
 const view = {
   seed: '9007199254740993', chunkX: -1, chunkZ: 2,
@@ -18,6 +23,17 @@ test('terrain document round-trips to an editable draft', () => {
   assert.deepEqual(terrainDraftFromDocument(document), starter);
   assert.throws(() => terrainDraftFromDocument({ ...document, schema: 'wrong' }), /generatorlab\.terrain\.document\/1/);
   assert.throws(() => terrainDraftFromDocument({ ...document, source: { ...document.source, files: {} } }), /入口类源码/);
+});
+
+test('terrain pack document loads back into the editor draft', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'glab-terrain-pack-'));
+  try {
+    const starter = terrainStarter();
+    await fs.writeFile(path.join(dir, 'terrain-document.json'), JSON.stringify(terrainDocument(starter)), 'utf8');
+    assert.deepEqual(await loadTerrainPackDraft(dir), starter);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 function volume() {
