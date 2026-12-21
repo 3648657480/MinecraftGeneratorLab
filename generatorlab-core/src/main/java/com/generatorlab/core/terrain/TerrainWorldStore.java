@@ -93,14 +93,31 @@ public final class TerrainWorldStore {
             throw new GeneratorLabException("world already has a density generator binding: " + world);
         }
         Path snapshot = world.resolve(SNAPSHOT);
-        if (Files.exists(snapshot, LinkOption.NOFOLLOW_LINKS)) {
-            TerrainPack existing = TerrainPack.read(snapshot);
-            if (!existing.hash().equals(pack.hash())) {
-                throw new GeneratorLabException("world already has a different terrain snapshot: " + snapshot);
+        Path terrainDir = world.resolve(TERRAIN_DIR);
+        Files.createDirectories(terrainDir);
+        boolean createdSnapshot = false;
+        boolean createdManaged = false;
+        Path managedDir = world.resolve("datapacks").resolve("generatorlab-terrain-" + pack.hash());
+        boolean managedExisted = Files.exists(managedDir, LinkOption.NOFOLLOW_LINKS);
+        boolean bindingExisted = Files.isRegularFile(world.resolve(BINDING), LinkOption.NOFOLLOW_LINKS);
+        try {
+            if (Files.exists(snapshot, LinkOption.NOFOLLOW_LINKS)) {
+                TerrainPack existing = TerrainPack.read(snapshot);
+                if (!existing.hash().equals(pack.hash())) {
+                    throw new GeneratorLabException("world already has a different terrain snapshot: " + snapshot);
+                }
+            } else {
+                Path stageRoot = Files.createTempDirectory(terrainDir, ".snapshot-stage-");
+                Path staged = stageRoot.resolve("snapshot");
+                try {
+                    copyTree(packDir, staged);
+                    TerrainPack.read(staged);
+                    Files.move(staged, snapshot);
+                    createdSnapshot = true;
+                } finally {
+                    deleteTree(stageRoot);
+                }
             }
-        } else {
-            copyTree(packDir, snapshot);
-        }
         Set<String> enabled = new TreeSet<>();
         for (Map.Entry<String, Boolean> entry : pack.switches().entrySet()) {
             if (Boolean.TRUE.equals(entry.getValue())) enabled.add(entry.getKey());
@@ -108,6 +125,7 @@ public final class TerrainWorldStore {
         Binding binding = new Binding(pack.id(), pack.name(), pack.hash(), pack.bundleHash(),
                 pack.documentHash(), pack.dataPackDigest(), enabled);
         ensureManagedPack(world, binding);
+        createdManaged = !managedExisted && Files.isDirectory(managedDir, LinkOption.NOFOLLOW_LINKS);
         Path bindingFile = world.resolve(BINDING);
         Files.createDirectories(bindingFile.getParent());
         JsonObject root = new JsonObject();
@@ -122,7 +140,22 @@ public final class TerrainWorldStore {
         com.google.gson.JsonArray enabledArray = new com.google.gson.JsonArray();
         for (String name : binding.enabledSwitches()) enabledArray.add(name);
         root.add("enabledSwitches", enabledArray);
-        Files.writeString(bindingFile, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
+        Path bindingStage = Files.createTempFile(terrainDir, ".binding-", ".tmp");
+        Files.writeString(bindingStage, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
+        try {
+            Files.move(bindingStage, bindingFile, StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            Files.move(bindingStage, bindingFile, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(bindingStage);
+        }
+        } catch (IOException | RuntimeException e) {
+            if (!bindingExisted) {
+                if (createdManaged) deleteTree(managedDir);
+                if (createdSnapshot) deleteTree(snapshot);
+            }
+            throw e;
+        }
     }
 
     /** Ensures the world-local managed datapack exists and matches the terrain snapshot. */
@@ -137,7 +170,19 @@ public final class TerrainWorldStore {
         }
         Path managed = world.resolve("datapacks").resolve(binding.managedPack());
         if (!Files.isDirectory(managed, LinkOption.NOFOLLOW_LINKS)) {
-            copyTree(snapshot.resolve(TerrainPack.DATAPACK), managed);
+            Files.createDirectories(managed.getParent());
+            Path stageRoot = Files.createTempDirectory(managed.getParent(), ".terrain-datapack-");
+            Path staged = stageRoot.resolve("datapack");
+            try {
+                copyTree(snapshot.resolve(TerrainPack.DATAPACK), staged);
+                String stagedDigest = TerrainPack.treeDigest(staged);
+                if (!stagedDigest.equals(binding.dataPackDigest())) {
+                    throw new GeneratorLabException("staged managed terrain datapack digest mismatch for " + world);
+                }
+                Files.move(staged, managed);
+            } finally {
+                deleteTree(stageRoot);
+            }
         }
         String actual = TerrainPack.treeDigest(managed);
         if (!actual.equals(binding.dataPackDigest())) {
@@ -168,6 +213,13 @@ public final class TerrainWorldStore {
                     throw new GeneratorLabException("terrain tree contains a link or special file: " + entry);
                 }
             }
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        if (root == null || !Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return;
+        try (Stream<Path> walk = Files.walk(root)) {
+            for (Path entry : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(entry);
         }
     }
 

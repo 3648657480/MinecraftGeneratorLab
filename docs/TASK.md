@@ -249,6 +249,17 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - [ ] M5a 剩余：附近安全点搜索/完整碰撞检查/持久化校验结果、H1 不安全 fallback 单独证据、
     编辑器 spawn 声明/配置/确认。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
+  - [x] M6 install 事务起步：`TerrainWorldStore.install` 先复制 pack 到
+    `terrain/.snapshot-stage-*` 并 `TerrainPack.read` 验证，再 move 到 snapshot；
+    `ensureManagedPack` 先 copy 到 datapacks 下的 staging、校验 `dataPackDigest` 再 move；
+    binding 写临时文件后 move 到 `binding.json`；新安装（此前无 binding）失败时清理本次
+    新建的 snapshot/managed。新增 `terrainInstallRollsBackNewSnapshotOnManagedFailure`
+    （managed 目标被文件占用→抛 IOException→snapshot/binding 不留→删除 blocker 重试成功），
+    TerrainCoreTest 9、全 core **49/0**（`m6-rollback-test2.log`、`m6-core-full-test.log`、
+    `m6-core-test-summary.txt`）；Runtime 1.0.21 构建、H1 compile 通过（未重跑 runtime
+    server 矩阵）。
+  - [ ] M6 剩余：真实并发锁/跨进程锁、已存在 binding 的安装失败回滚证明、managed 部分损坏
+    修复/恢复证明、其他异常注入路径、全矩阵回归与最终关闭评审。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在
   `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。

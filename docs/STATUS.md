@@ -740,6 +740,26 @@ new BlockPos(x,y,z),0,0))` 并打印 `[GeneratorLab] terrain spawn applied x,y,z
   `m5-h1-spawn-rcon.log`、`m5-h1-spawn-leveldat.log`；H1 rig server.properties 已恢复。未单独
   跑 H1 unsafe spawn fallback 与附近安全点搜索；编辑器 spawn 配置仍没有，M5a 未关闭。
 
+### GL3.10 M6 起步：TerrainWorldStore install staging 与失败回滚
+
+证据目录 `build/generatorlab/v3/terrain/M6/`（未提交）。`TerrainWorldStore.install` 现在：
+先复制 pack 到 `world/generatorlab-export/terrain/.snapshot-stage-*/snapshot`，
+`TerrainPack.read` 验证后 move 到正式 snapshot；`ensureManagedPack` 先复制到
+`world/datapacks/.terrain-datapack-*/datapack`，校验 dataPackDigest 后 move 到 managed；
+binding 写临时文件后 move 到 binding.json（同目录、先校验后发布）。对于此前没有 terrain
+binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除本次新建的 snapshot/managed，
+避免半成品阻塞重试。已有 binding 的情况未证明回滚。
+
+- 新测试 `terrainInstallRollsBackNewSnapshotOnManagedFailure`：先放一个同 managed 名的
+  blocker 文件 → install 抛 IOException（FileAlreadyExistsException）→ snapshot 和 binding
+  都不存在 → 删除 blocker → 同 pack 重试成功，binding hash 正确、managed 为目录。
+  TerrainCoreTest **9**、全 core **49 / 0 failures**（`m6-rollback-test2.log`、
+  `m6-core-full-test.log`、`m6-core-test-summary.txt`）。Runtime 1.0.21 已构建并切到
+  rig，H1 compile 通过；没有在此次 store 改动后重跑 Runtime/H1 server 矩阵。
+- **M6 未完成**：没有真正锁（并发/跨进程）或并发安装测试；已有 binding 时的失败回滚未证明；
+  managed 被部分破坏后的恢复/修复未做；其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭
+  仍未做。M6 未关闭。
+
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
 - 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选
