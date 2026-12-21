@@ -258,8 +258,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     TerrainCoreTest 9、全 core **49/0**（`m6-rollback-test2.log`、`m6-core-full-test.log`、
     `m6-core-test-summary.txt`）；Runtime 1.0.21 构建、H1 compile 通过（未重跑 runtime
     server 矩阵）。
-  - [ ] M6 剩余：真实并发锁/跨进程锁、已存在 binding 的安装失败回滚证明、managed 部分损坏
+  - [ ] M6 剩余：真正跨进程并发安装测试、已存在 binding 的安装失败回滚证明、managed 部分损坏
     修复/恢复证明、其他异常注入路径、全矩阵回归与最终关闭评审。
+  - [x] M6 安装文件锁：`TerrainWorldStore.install` 对
+    `terrain/.install.lock` 用 `FileChannel.tryLock`；占用或同 JVM overlapping 抛
+    GeneratorLabException，try-with 释放。新测试
+    `terrainInstallRejectsConcurrentFileLock`：持锁 install 拒绝，释放后同 pack 成功并
+    readBinding hash 正确。TerrainCoreTest **10**、全 core **50/0**
+    （`m6-lock-test1.log`、`m6-lock-full-build.log`、`m6-core-test-summary2.txt`）；
+    Runtime 1.0.22 构建、H1 compile 通过，未重跑 server 矩阵。没有真正两个进程并发测试。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在
   `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。

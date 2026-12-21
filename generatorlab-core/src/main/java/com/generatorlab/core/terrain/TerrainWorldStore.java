@@ -7,11 +7,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -85,6 +89,27 @@ public final class TerrainWorldStore {
     }
 
     public static void install(Path worldDir, Path packDir) throws IOException {
+        Path world = worldDir.toAbsolutePath().normalize();
+        Path terrainDir = world.resolve(TERRAIN_DIR);
+        Files.createDirectories(terrainDir);
+        Path lockFile = terrainDir.resolve(".install.lock");
+        try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE); FileLock ignored = tryLock(channel, world)) {
+            installLocked(worldDir, packDir);
+        }
+    }
+
+    private static FileLock tryLock(FileChannel channel, Path world) throws IOException {
+        try {
+            FileLock lock = channel.tryLock();
+            if (lock == null) throw new GeneratorLabException("another terrain install is in progress for " + world);
+            return lock;
+        } catch (OverlappingFileLockException e) {
+            throw new GeneratorLabException("another terrain install is in progress for " + world);
+        }
+    }
+
+    private static void installLocked(Path worldDir, Path packDir) throws IOException {
         TerrainPack pack = TerrainPack.read(packDir);
         Path world = worldDir.toAbsolutePath().normalize();
         Files.createDirectories(world);

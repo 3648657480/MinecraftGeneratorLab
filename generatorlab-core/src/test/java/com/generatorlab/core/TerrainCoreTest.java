@@ -29,9 +29,12 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -254,6 +257,23 @@ class TerrainCoreTest {
         TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
         assertEquals(pack.hash(), binding.terrainHash());
         assertTrue(Files.isDirectory(managed));
+    }
+
+    @Test
+    void terrainInstallRejectsConcurrentFileLock(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        Path lockFile = world.resolve(TerrainWorldStore.TERRAIN_DIR).resolve(".install.lock");
+        Files.createDirectories(lockFile.getParent());
+        try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileLock ignored = channel.lock()) {
+            assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.install(world, pack.directory()));
+        }
+        TerrainWorldStore.install(world, pack.directory());
+        assertEquals(pack.hash(), TerrainWorldStore.readBinding(world).terrainHash());
     }
 
     @Test

@@ -759,6 +759,15 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
 - **M6 未完成**：没有真正锁（并发/跨进程）或并发安装测试；已有 binding 时的失败回滚未证明；
   managed 被部分破坏后的恢复/修复未做；其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭
   仍未做。M6 未关闭。
+- **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
+  `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
+  同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。
+  新测试 `terrainInstallRejectsConcurrentFileLock`：测试持锁时 install 拒绝，释放后同一
+  pack install 成功、readBinding hash 正确。TerrainCoreTest **10**、全 core
+  **50 / 0 failures**（`m6-lock-test1.log`、`m6-lock-full-build.log`、
+  `m6-core-test-summary2.txt`）；Runtime 1.0.22、H1 compile 通过；未重跑 server 矩阵。
+  锁是 OS 文件锁，但没有用第二个进程真正验证跨进程互斥；已有 binding 回滚、managed
+  部分损坏恢复、全矩阵回归仍未做，M6 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
