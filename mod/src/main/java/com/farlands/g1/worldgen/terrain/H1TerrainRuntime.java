@@ -1,6 +1,8 @@
 package com.farlands.g1.worldgen.terrain;
 
 import com.generatorlab.api.terrain.TerrainChunk;
+import com.generatorlab.api.terrain.SpawnPoint;
+import com.generatorlab.api.terrain.TerrainWorld;
 import com.generatorlab.core.terrain.LoadedTerrainGenerator;
 import com.generatorlab.core.terrain.TerrainBlockState;
 import com.generatorlab.core.terrain.TerrainBuffer;
@@ -21,7 +23,10 @@ import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,6 +34,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelData;
 
 /**
  * M3 dedicated H1 terrain block writer. World binding/snapshot use the same
@@ -152,6 +158,37 @@ public final class H1TerrainRuntime {
     public static boolean vanillaDecorationEnabled() {
         TerrainPack current = activePack;
         return current != null && current.vanillaDecoration();
+    }
+
+    /** M5a: apply an optional generator-provided safe overworld spawn. */
+    public static void applySpawn(MinecraftServer server) {
+        TerrainPack current = activePack;
+        if (current == null) return;
+        ServerLevel overworld = server.overworld();
+        if (overworld == null) return;
+        int minY = overworld.getMinY();
+        TerrainWorld world = new TerrainWorld(overworld.getSeed(), minY, minY + overworld.getHeight());
+        java.util.Optional<SpawnPoint> requested = current.bundle().compiled().generator().spawn(world);
+        if (requested.isEmpty()) return;
+        SpawnPoint point = requested.get();
+        if (point.y() < minY || point.y() + 1 >= minY + overworld.getHeight()) {
+            throw new IllegalStateException("terrain spawn Y out of world bounds: " + point);
+        }
+        BlockPos feet = new BlockPos(point.x(), point.y(), point.z());
+        overworld.getChunk(feet.getX() >> 4, feet.getZ() >> 4);
+        if (!overworld.getBlockState(feet.below()).isSolidRender()
+                || !overworld.getBlockState(feet).isAir()
+                || !overworld.getBlockState(feet.above()).isAir()) {
+            System.out.println("[GeneratorLab] terrain spawn rejected unsafe point " + point.x() + ","
+                    + point.y() + "," + point.z() + "; keeping vanilla spawn");
+            System.out.flush();
+            return;
+        }
+        server.getWorldData().overworldData().setSpawn(LevelData.RespawnData.of(Level.OVERWORLD,
+                feet, 0.0f, 0.0F));
+        System.out.println("[GeneratorLab] "+ VERSION + " terrain spawn applied " + point.x() + ","
+                + point.y() + "," + point.z());
+        System.out.flush();
     }
 
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {

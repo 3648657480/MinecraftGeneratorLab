@@ -708,6 +708,16 @@ new BlockPos(x,y,z),0,0))` 并打印 `[GeneratorLab] terrain spawn applied x,y,z
   `m5-bad-spawn-pack-build.log`、`m5-bad-spawn-server.log`、`m5-bad-spawn-leveldat.log`。
   Runtime rig server.properties/config 已恢复。当前仍没有附近安全点搜索/更广校验/H1 spawn/编辑器配置，
   M5a 未关闭。
+- **H1 spawn 接线**：`H1TerrainRuntime.applySpawn`（与 Runtime 同逻辑：seed/minY/height、
+  `spawn(TerrainWorld)`、chunk 加载、Y 边界、脚下 solidRender、feet+head air、写 overworld
+  RespawnData）由新 `H1TerrainSpawnMixin`（MinecraftServer.createLevels RETURN）调用。
+  新世界 `mod/run/world-m5-h1-spawn` 用 CLI 安装 spawn_terrain pack `9e757faa…` +
+  world-v2-mc263 farlands.properties；H1 `:mod:runServer` 日志
+  `[GeneratorLab] generatorlab-h1-terrain-v1 terrain spawn applied 7,6,9` / `Done (1.365s)`；
+  保存后 `level.dat Data.spawn.pos=[7,6,9]`、dimension overworld（`m5-h1-spawn-leveldat.log`）。
+  证据：`m5-h1-spawn-compile.log`、`m5-h1-spawn-install.log`、`m5-h1-spawn-server.log`、
+  `m5-h1-spawn-rcon.log`、`m5-h1-spawn-leveldat.log`；H1 rig server.properties 已恢复。未单独
+  跑 H1 unsafe spawn fallback 与附近安全点搜索；编辑器 spawn 配置仍没有，M5a 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

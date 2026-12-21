@@ -220,8 +220,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     新 `bad_spawn_terrain`（返回 8,6,8，脚下空气）→ rejected，Done 0.889s；保存后 level.dat
     spawn pos=[96,3,16]（原版搜索），不是 8,6,8。证据 `m5-spawn-safe-*.log`、
     `m5-bad-spawn-*.log`、`m5-bad-spawn-leveldat.log`。
-  - [ ] M5a 剩余：安全出生点的实际落脚安全校验/fallback、H1 接线、编辑器声明/配置。
-    当前只查单点 solid/headroom，没有搜索附近安全点或持久化校验结果。
+  - [x] M5a H1 接线：`H1TerrainRuntime.applySpawn` 与 `H1TerrainSpawnMixin`
+    （MinecraftServer.createLevels RETURN）复用同一 seed/minY/height → `spawn(TerrainWorld)`
+    → Y 边界/目标 chunk/脚下 solidRender/feet+head air，写 RespawnData；日志带
+    `generatorlab-h1-terrain-v1` 前缀。fresh world `world-m5-h1-spawn` 用 CLI 安装
+    spawn_terrain pack (`9e757faa…`) + farlands.properties，H1 启动 applied 7,6,9 /
+    Done (1.365s)；保存后 level.dat `spawn.pos=[7,6,9]`、overworld。
+    未单独测 H1 的不安全 spawn fallback（代码与 Runtime 同逻辑）与 H1 附近安全点。
+  - [ ] M5a 剩余：附近安全点搜索/完整碰撞检查/持久化校验结果、H1 不安全 fallback 单独证据、
+    编辑器 spawn 声明/配置/确认。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在
