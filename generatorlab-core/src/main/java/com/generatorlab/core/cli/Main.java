@@ -44,8 +44,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Headless entry point of generatorlab-core. The desktop editor and tests call
@@ -132,6 +134,7 @@ public final class Main {
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
         out.println("  terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>");
+        out.println("          [--switch vanillaDecoration --confirm vanillaDecoration]");
         out.println("  terrain-pack-export-zip <terrainPackDir> --out <file.zip>");
         out.println("  terrain-pack-import-zip <file.zip> --version <versionDir>");
     }
@@ -235,7 +238,11 @@ public final class Main {
         Map<String, String> options = options(args, 2);
         Path datapack = Path.of(required(options, "--datapack"));
         Path version = Path.of(required(options, "--version"));
-        TerrainPack pack = TerrainPackBuilder.build(document, datapack, version);
+        Map<String, Boolean> switches = new LinkedHashMap<>();
+        if (options.containsKey("--switch")) switches.put(required(options, "--switch"), true);
+        Set<String> confirmed = new HashSet<>();
+        if (options.containsKey("--confirm")) confirmed.add(required(options, "--confirm"));
+        TerrainPack pack = TerrainPackBuilder.build(document, datapack, version, switches, confirmed);
         out.println("OK terrain-built id=" + pack.id() + " hash=" + pack.hash()
                 + " bundleHash=" + pack.bundleHash() + " path=" + pack.directory());
         return 0;

@@ -13,6 +13,10 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -30,7 +34,7 @@ public final class TerrainWorldStore {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
 
     public record Binding(String id, String name, String terrainHash, String bundleHash,
-                          String documentHash, String dataPackDigest) {
+                          String documentHash, String dataPackDigest, Set<String> enabledSwitches) {
         public String managedPack() {
             return "generatorlab-terrain-" + terrainHash;
         }
@@ -56,9 +60,24 @@ public final class TerrainWorldStore {
         if (!SCHEMA.equals(string(root, "schema")) || !"terrain".equals(string(root, "kind"))) {
             throw new GeneratorLabException("terrain binding schema/kind mismatch: " + file);
         }
+        Set<String> enabled = new TreeSet<>();
+        if (root.has("enabledSwitches")) {
+            if (!root.get("enabledSwitches").isJsonArray()) {
+                throw new GeneratorLabException("terrain binding enabledSwitches must be an array: " + file);
+            }
+            for (JsonElement item : root.getAsJsonArray("enabledSwitches")) {
+                if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()
+                        || !TerrainPack.AVAILABLE_SWITCHES.contains(item.getAsString())) {
+                    throw new GeneratorLabException("terrain binding has invalid enabled switch: " + file);
+                }
+                enabled.add(item.getAsString());
+            }
+        }
         Binding binding = new Binding(string(root, "id"), string(root, "name"), string(root, "terrainHash"),
-                string(root, "bundleHash"), string(root, "documentHash"), string(root, "dataPackDigest"));
-        String expected = TerrainPack.computeHash(binding.id(), binding.bundleHash(), binding.dataPackDigest());
+                string(root, "bundleHash"), string(root, "documentHash"), string(root, "dataPackDigest"), enabled);
+        Map<String, Boolean> switches = new LinkedHashMap<>();
+        for (String name : TerrainPack.AVAILABLE_SWITCHES) switches.put(name, enabled.contains(name));
+        String expected = TerrainPack.computeHash(binding.id(), binding.bundleHash(), binding.dataPackDigest(), switches);
         if (!expected.equals(binding.terrainHash())) {
             throw new GeneratorLabException("terrain binding hash does not match its fields: " + file);
         }
@@ -82,8 +101,12 @@ public final class TerrainWorldStore {
         } else {
             copyTree(packDir, snapshot);
         }
+        Set<String> enabled = new TreeSet<>();
+        for (Map.Entry<String, Boolean> entry : pack.switches().entrySet()) {
+            if (Boolean.TRUE.equals(entry.getValue())) enabled.add(entry.getKey());
+        }
         Binding binding = new Binding(pack.id(), pack.name(), pack.hash(), pack.bundleHash(),
-                pack.documentHash(), pack.dataPackDigest());
+                pack.documentHash(), pack.dataPackDigest(), enabled);
         ensureManagedPack(world, binding);
         Path bindingFile = world.resolve(BINDING);
         Files.createDirectories(bindingFile.getParent());
@@ -96,6 +119,9 @@ public final class TerrainWorldStore {
         root.addProperty("bundleHash", binding.bundleHash());
         root.addProperty("documentHash", binding.documentHash());
         root.addProperty("dataPackDigest", binding.dataPackDigest());
+        com.google.gson.JsonArray enabledArray = new com.google.gson.JsonArray();
+        for (String name : binding.enabledSwitches()) enabledArray.add(name);
+        root.add("enabledSwitches", enabledArray);
         Files.writeString(bindingFile, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
     }
 

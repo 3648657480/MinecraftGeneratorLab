@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2剩余 paused，M3 dedicated H1/M4 编辑器进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0/M1 closed，M2剩余 paused，M3/M4/M5 进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -648,6 +648,35 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   实际非零/移动 frame 失败用例、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
   farlands.properties 配置选择、`noise=lab:` 冲突拒绝已通过；零 frame guard 已写并零 frame
   正常路径通过，失败路径未测。
+
+### GL3.10 M5 起步：worldgen 开关声明 + confirmedSwitches + vanillaDecoration 实测
+
+证据目录 `build/generatorlab/v3/terrain/M5/`（未提交）。M5 远未全部完成；目前只做了合并的
+`vanillaDecoration` 一个开关。
+
+- `TerrainPack` manifest 可选 `switches`（唯一白名单 `vanillaDecoration`，缺省 false）与
+  `confirmedSwitches` 字符串数组，读取时要求 confirmedSwitches 精确等于 true 的 switch；
+  未知 switch 或非 bool 拒绝。hash 在 enabled 为空时沿用旧 formula（旧 pack A/B 不变）；
+  enabled 非空时把排序后的 switch 名加入 hash 输入。`TerrainWorldStore.Binding` 增加
+  `enabledSwitches`，readBinding 据此重算 hash；旧 binding 无此字段兼容（仍按 legacy hash）。
+- `TerrainPackBuilder.build(document, datapack, versionDir, switches, confirmed)`；CLI
+  `terrain-pack-build … --switch vanillaDecoration --confirm vanillaDecoration`；未 confirm 的
+  enabled switch 抛异常。core 新 `vanillaDecorationSwitchRequiresMatchingConfirmation`；terrain
+  tests 8、全 core **48/0**（`m5-switch-test4.log`、`m5-core-test-summary.txt`）。Runtime 1.0.18。
+- Runtime/H1 decoration mixin 现读 `vanillaDecorationEnabled()`：默认 false 仍取消
+  applyBiomeDecoration；enabled 时不取消。Runtime 实测：pack `m1_fixture` A 源码 + 同
+  datapack + confirmed `vanillaDecoration`，hash `0e1a606a…`（vs off `fb532aa3…`）；
+  CLI install 到 `world-m5-enabled`，Done (0.695s)，forceload 保存 chunk (0,0)
+  `non_air=672`（off/CLI A 416），`stone=255`、`cobblestone=1`（the_void
+  `void_start_platform` 被触发），SHA `02ced004…`；证明 switch 真正改变 generation。
+  证据：`m5-enabled-build.log`、`m5-enabled-install2.log`、`m5-enabled-server2.log`、
+  `m5-enabled-rcon.log`、`m5-enabled-dump.log`、`m5-enabled-parity.log`、`enabled-chunk_0_0/`。
+  Runtime rig server.properties/config 已恢复。
+- **M5 未做 / 边界**：没有实现独立 `carvers`、`features`、`structures`、`mobs` 开关；
+  `vanillaDecoration` 是 vanilla biome decoration 阶段（features + structure placement），
+  carvers 仍在被取消的 buildTerrain 内、initial mobs 未验证。没有编辑器 UI/确认步骤或伪造
+  confirmation 独立测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；
+  M5a 安全出生点尚未实现（API default spawn 未使用）。下一步继续开关/安全出生点。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

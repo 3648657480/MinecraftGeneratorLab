@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class H1TerrainDecorationMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"), cancellable = true)
     private void glab$skipDecoration(CallbackInfo ci, @Local(argsOnly = true) WorldGenLevel level) {
-        if (H1TerrainRuntime.isActiveFor(level.getLevel().dimension())) {
+        if (H1TerrainRuntime.isActiveFor(level.getLevel().dimension())
+                && !H1TerrainRuntime.vanillaDecorationEnabled()) {
             ci.cancel();
         }
     }

@@ -5,6 +5,7 @@ import com.generatorlab.core.compile.CompiledTerrainGenerator;
 import com.generatorlab.core.compile.JavaTerrainCompiler;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /** Builds a sealed version-library TerrainPack from a document and an embedded datapack folder. */
@@ -22,6 +27,27 @@ public final class TerrainPackBuilder {
     }
 
     public static TerrainPack build(TerrainDocument document, Path datapackDir, Path versionDir) throws IOException {
+        return build(document, datapackDir, versionDir, Map.of(), Set.of());
+    }
+
+    public static TerrainPack build(TerrainDocument document, Path datapackDir, Path versionDir,
+                                    Map<String, Boolean> requestedSwitches, Set<String> confirmedSwitches) throws IOException {
+        Map<String, Boolean> switches = new LinkedHashMap<>();
+        for (String name : TerrainPack.AVAILABLE_SWITCHES) {
+            switches.put(name, Boolean.TRUE.equals(requestedSwitches.get(name)));
+        }
+        for (String name : requestedSwitches.keySet()) {
+            if (!TerrainPack.AVAILABLE_SWITCHES.contains(name)) {
+                throw new GeneratorLabException("unknown terrain switch: " + name);
+            }
+        }
+        Set<String> enabled = new TreeSet<>();
+        for (Map.Entry<String, Boolean> entry : switches.entrySet()) {
+            if (Boolean.TRUE.equals(entry.getValue())) enabled.add(entry.getKey());
+        }
+        if (!enabled.equals(new TreeSet<>(confirmedSwitches))) {
+            throw new GeneratorLabException("every enabled terrain switch needs explicit confirmation: " + enabled);
+        }
         Path datapack = datapackDir.toAbsolutePath().normalize();
         if (!Files.isRegularFile(datapack.resolve("pack.mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
             throw new GeneratorLabException("terrain datapack needs pack.mcmeta: " + datapack);
@@ -36,7 +62,7 @@ public final class TerrainPackBuilder {
             copyTree(datapack, staging.resolve(TerrainPack.DATAPACK));
             String digest = TerrainPack.datapackDigest(staging);
             LoadedTerrainGenerator loaded = TerrainBundle.read(staging);
-            String hash = TerrainPack.computeHash(document.id(), loaded.bundleHash(), digest);
+            String hash = TerrainPack.computeHash(document.id(), loaded.bundleHash(), digest, switches);
             JsonObject manifest = new JsonObject();
             manifest.addProperty("schema", TerrainPack.SCHEMA);
             manifest.addProperty("id", document.id());
@@ -45,6 +71,14 @@ public final class TerrainPackBuilder {
             manifest.addProperty("bundleHash", loaded.bundleHash());
             manifest.addProperty("documentHash", loaded.documentHash());
             manifest.addProperty("dataPackDigest", digest);
+            JsonObject switchObject = new JsonObject();
+            for (Map.Entry<String, Boolean> entry : switches.entrySet()) {
+                switchObject.addProperty(entry.getKey(), entry.getValue());
+            }
+            manifest.add("switches", switchObject);
+            JsonArray confirmed = new JsonArray();
+            for (String name : enabled) confirmed.add(name);
+            manifest.add("confirmedSwitches", confirmed);
             Files.writeString(staging.resolve(TerrainPack.MANIFEST), GSON.toJson(manifest) + "\n",
                     StandardCharsets.UTF_8);
             TerrainPack.read(staging);

@@ -188,6 +188,24 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   编辑/保存/打开，旧 hash 保留；无 H1 选择。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
+  - [x] M5b 起步（worldgen switch）：`TerrainPack` 可选 `switches` 对象，目前唯一可用
+    `vanillaDecoration`（默认 false）；`confirmedSwitches` 必须与 enabled 精确相等；terrain
+    hash 仅在 enabled 非空时加入排序后的 switch 名称（全 false 的旧 hash 不变）。
+    `TerrainPackBuilder` overload + CLI `terrain-pack-build … --switch vanillaDecoration
+    --confirm vanillaDecoration`；缺 confirm 拒绝。`TerrainWorldStore.Binding` 增加
+    `enabledSwitches` 并据此校验 hash（旧无字段 binding 兼容）。
+  - [x] Runtime/H1 decoration mixin 改为读取 `vanillaDecorationEnabled()`：默认 false 仍取消
+    `applyBiomeDecoration`；enabled 时不取消。core 新增 switch 测试（默认 false、缺确认拒绝、
+    有确认 true、hash 改变），TerrainCoreTest 8、全 core **48/0**
+    （`m5-switch-test4.log`、`m5-core-test-summary.txt`）。Runtime 1.0.18。
+    实测 enabled pack hash `0e1a606a…` 安装到世界 `world-m5-enabled`，Runtime 启动
+    Done (0.695s)，chunk (0,0) `non_air=672`（默认 CLI A 416），出现 `stone=255` +
+    `cobblestone=1`（the_void 的 vanilla decoration 平台），证明 switch 真的生效；
+    默认 off 的 A 仍为 416/CLI 相等。`m5-enabled-*.log`、`enabled-chunk_0_0/`。
+  - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、UI/编辑器
+    确认、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
+    阶段，含 features/structure placement，不含 carvers/mobs），H1 enabled 路径未实测。
+  - [ ] M5a 安全出生点（`TerrainGenerator.spawn` API 已有但运行时尚未使用/校验）。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在

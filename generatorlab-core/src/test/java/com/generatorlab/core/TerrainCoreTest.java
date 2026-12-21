@@ -28,6 +28,8 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -247,5 +249,25 @@ class TerrainCoreTest {
         assertEquals(pack.id(), TerrainLibrary.find(importedVersion, "m1_fixture", pack.hash()).id());
         // Idempotent re-import returns the existing verified pack.
         assertEquals(pack.hash(), TerrainPackZip.importZip(zip, importedVersion).hash());
+    }
+
+    @Test
+    void vanillaDecorationSwitchRequiresMatchingConfirmation(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack plain = TerrainPackBuilder.build(document(), datapack, dir.resolve("plain"));
+        assertEquals(false, plain.vanillaDecoration());
+        assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
+                document(), datapack, dir.resolve("unconfirmed"), Map.of("vanillaDecoration", true), Set.of()));
+        TerrainPack enabled = TerrainPackBuilder.build(document(), datapack, dir.resolve("enabled"),
+                Map.of("vanillaDecoration", true), Set.of("vanillaDecoration"));
+        assertEquals(true, enabled.vanillaDecoration());
+        assertNotEquals(plain.hash(), enabled.hash());
+        assertTrue(confirmed(enabled).contains("vanillaDecoration"));
+    }
+
+    private static Set<String> confirmed(TerrainPack pack) {
+        return pack.confirmedSwitches();
     }
 }

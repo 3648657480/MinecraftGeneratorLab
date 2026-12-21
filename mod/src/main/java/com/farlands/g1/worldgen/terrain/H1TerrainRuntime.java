@@ -42,6 +42,7 @@ public final class H1TerrainRuntime {
     private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
+    private static volatile TerrainPack activePack;
 
     private H1TerrainRuntime() {
     }
@@ -78,6 +79,7 @@ public final class H1TerrainRuntime {
                 throw new IllegalStateException("H1 terrain snapshot does not match binding: " + world);
             }
             loaded = snapshot.bundle();
+            activePack = snapshot;
             boundWorld = world;
             System.out.println("[GeneratorLab] " + VERSION + " bound-world id=" + binding.id()
                     + " terrainHash=" + binding.terrainHash() + " world=" + world);
@@ -145,6 +147,11 @@ public final class H1TerrainRuntime {
 
     public static boolean isActiveFor(net.minecraft.resources.ResourceKey<Level> dimension) {
         return loaded != null && dimension == Level.OVERWORLD;
+    }
+
+    public static boolean vanillaDecorationEnabled() {
+        TerrainPack current = activePack;
+        return current != null && current.vanillaDecoration();
     }
 
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {

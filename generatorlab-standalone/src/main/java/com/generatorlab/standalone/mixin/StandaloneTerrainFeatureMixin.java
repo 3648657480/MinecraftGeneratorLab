@@ -15,7 +15,8 @@ public class StandaloneTerrainFeatureMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"), cancellable = true)
     private void glab$skipDecoration(CallbackInfo ci,
             @Local(argsOnly = true) WorldGenLevel level) {
-        if (StandaloneTerrainRuntime.isActiveFor(level.getLevel().dimension())) {
+        if (StandaloneTerrainRuntime.isActiveFor(level.getLevel().dimension())
+                && !StandaloneTerrainRuntime.vanillaDecorationEnabled()) {
             ci.cancel();
         }
     }

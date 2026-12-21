@@ -45,6 +45,7 @@ public final class StandaloneTerrainRuntime {
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
     private static volatile TerrainWorldStore.Binding binding;
+    private static volatile TerrainPack activePack;
 
     private StandaloneTerrainRuntime() {
     }
@@ -88,6 +89,7 @@ public final class StandaloneTerrainRuntime {
                 throw new IllegalStateException("terrain snapshot does not match world binding: " + world);
             }
             loaded = snapshot.bundle();
+            activePack = snapshot;
             boundWorld = world;
             binding = bound;
             System.out.println("[GeneratorLab] " + VERSION + " bound-world id=" + bound.id()
@@ -108,6 +110,11 @@ public final class StandaloneTerrainRuntime {
     public static String boundTerrainHash() {
         TerrainWorldStore.Binding current = binding;
         return current == null ? "" : current.terrainHash();
+    }
+
+    public static boolean vanillaDecorationEnabled() {
+        TerrainPack current = activePack;
+        return current != null && current.vanillaDecoration();
     }
 
     /** M2 config selection for a new dedicated world: terrain=<id>@<fullHash>. */

@@ -12,7 +12,11 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -20,18 +24,32 @@ import java.util.stream.Stream;
  * Hash = sha256("generatorlab.terrain/1\n" + id + "\n" + bundleHash + "\n" + dataPackDigest + "\n").
  */
 public record TerrainPack(String id, String name, String hash, String bundleHash,
-        String documentHash, String dataPackDigest, LoadedTerrainGenerator bundle) {
+        String documentHash, String dataPackDigest, LoadedTerrainGenerator bundle,
+        Map<String, Boolean> switches, Set<String> confirmedSwitches) {
     public static final String SCHEMA = "generatorlab.terrain/1";
     public static final String MANIFEST = "terrain.json";
     public static final String DATAPACK = "datapack";
+    public static final Set<String> AVAILABLE_SWITCHES = Set.of("vanillaDecoration");
 
     public Path directory() {
         return bundle.directory();
     }
 
     public static String computeHash(String id, String bundleHash, String dataPackDigest) {
-        return DocumentCodec.sha256Hex(("generatorlab.terrain/1\n" + id + "\n" + bundleHash + "\n"
-                + dataPackDigest + "\n").getBytes(StandardCharsets.UTF_8));
+        return computeHash(id, bundleHash, dataPackDigest, Map.of());
+    }
+
+    public static String computeHash(String id, String bundleHash, String dataPackDigest,
+                                     Map<String, Boolean> switches) {
+        String base = "generatorlab.terrain/1\n" + id + "\n" + bundleHash + "\n" + dataPackDigest + "\n";
+        List<String> enabled = switches.entrySet().stream().filter(e -> Boolean.TRUE.equals(e.getValue()))
+                .map(Map.Entry::getKey).sorted().toList();
+        String text = enabled.isEmpty() ? base : base + "switches=" + String.join(",", enabled) + "\n";
+        return DocumentCodec.sha256Hex(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public boolean vanillaDecoration() {
+        return Boolean.TRUE.equals(switches.get("vanillaDecoration"));
     }
 
     /** Digest of the embedded data-pack tree, independent of file timestamps. */
@@ -112,11 +130,47 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
             if (!digest.equals(string(manifest, "dataPackDigest"))) {
                 throw new GeneratorLabException("terrain.json: dataPackDigest mismatch");
             }
-            String expected = computeHash(id, bundleHash, digest);
+            Map<String, Boolean> switches = new LinkedHashMap<>();
+            for (String switchName : AVAILABLE_SWITCHES) switches.put(switchName, false);
+            if (manifest.has("switches")) {
+                if (!(manifest.get("switches") instanceof JsonObject object)) {
+                    throw new GeneratorLabException("terrain.json: switches must be an object");
+                }
+                for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                    if (!AVAILABLE_SWITCHES.contains(entry.getKey())) {
+                        throw new GeneratorLabException("terrain.json: unknown switch " + entry.getKey());
+                    }
+                    if (!entry.getValue().isJsonPrimitive() || !entry.getValue().getAsJsonPrimitive().isBoolean()) {
+                        throw new GeneratorLabException("terrain.json: switch must be boolean: " + entry.getKey());
+                    }
+                    switches.put(entry.getKey(), entry.getValue().getAsBoolean());
+                }
+            }
+            Set<String> confirmed = new TreeSet<>();
+            if (manifest.has("confirmedSwitches")) {
+                if (!(manifest.get("confirmedSwitches").isJsonArray())) {
+                    throw new GeneratorLabException("terrain.json: confirmedSwitches must be an array");
+                }
+                for (JsonElement item : manifest.getAsJsonArray("confirmedSwitches")) {
+                    if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()
+                            || !AVAILABLE_SWITCHES.contains(item.getAsString()) || !confirmed.add(item.getAsString())) {
+                        throw new GeneratorLabException("terrain.json: invalid confirmedSwitches entry");
+                    }
+                }
+            }
+            Set<String> enabled = new TreeSet<>();
+            for (Map.Entry<String, Boolean> entry : switches.entrySet()) {
+                if (Boolean.TRUE.equals(entry.getValue())) enabled.add(entry.getKey());
+            }
+            if (!confirmed.equals(enabled)) {
+                throw new GeneratorLabException("terrain.json: confirmedSwitches must exactly match enabled switches");
+            }
+            String expected = computeHash(id, bundleHash, digest, switches);
             if (!expected.equals(string(manifest, "hash"))) {
                 throw new GeneratorLabException("terrain.json: terrain hash mismatch");
             }
-            return new TerrainPack(id, name, expected, bundleHash, documentHash, digest, loaded);
+            return new TerrainPack(id, name, expected, bundleHash, documentHash, digest, loaded,
+                    Collections.unmodifiableMap(switches), Collections.unmodifiableSet(confirmed));
         } catch (IOException e) {
             throw new GeneratorLabException("cannot read terrain pack " + directory + ": " + e.getMessage(), e);
         }
