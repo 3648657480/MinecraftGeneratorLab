@@ -202,9 +202,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     Done (0.695s)，chunk (0,0) `non_air=672`（默认 CLI A 416），出现 `stone=255` +
     `cobblestone=1`（the_void 的 vanilla decoration 平台），证明 switch 真的生效；
     默认 off 的 A 仍为 416/CLI 相等。`m5-enabled-*.log`、`enabled-chunk_0_0/`。
+  - [x] H1 enabled 开关实测：world `mod/run/world-m5-h1-enabled` 安装 enabled pack
+    `0e1a606a…` + farlands.properties；H1 启动 bound-world/world-bootstrap enabled=true /
+    Done (1.205s)；forceload chunk (0,0) 保存后 `non_air=672`, `stone=255`,
+    `cobblestone=1`，SHA `02ced004…` 与 Runtime enabled 完全相同。证据
+    `m5-h1-enabled-*.log`、`h1-enabled-chunk_0_0/`；H1 server.properties 已恢复。
   - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、独立开关
     编辑器 UI、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
-    阶段，含 features/structure placement，不含 carvers/mobs），H1 enabled 路径未实测。
+    阶段，含 features/structure placement，不含 carvers/mobs）。
   - [x] M5b 编辑器/确认入口：Terrain 页新增 checkbox「开启原版 vanilla decoration（默认关…）」；
     `terrainBuild(draft, switches)` IPC，main 校验白名单/重复，版本确认后再弹
     「确认开启原版 worldgen 开关」warning（默认取消），确认后才向 core CLI 传

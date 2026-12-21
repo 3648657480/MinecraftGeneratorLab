@@ -675,8 +675,8 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
 - **M5 未做 / 边界**：没有实现独立 `carvers`、`features`、`structures`、`mobs` 开关；
   `vanillaDecoration` 是 vanilla biome decoration 阶段（features + structure placement），
   carvers 仍在被取消的 buildTerrain 内、initial mobs 未验证。伪造 confirmation 没有独立
-  攻击测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；M5a 目前只做
-  单点 solid/headroom 校验，没有附近安全点搜索、H1 不安全 spawn 独立证据或编辑器 spawn
+  攻击测试（仅 core 精确匹配 + 缺确认拒绝）；M5a 目前只做单点 solid/headroom 校验，
+  没有附近安全点搜索、H1 不安全 spawn 独立证据或编辑器 spawn
   声明/配置。下一步继续开关/安全出生点。
 - **编辑器开关确认（本轮）**：Terrain 页 checkbox「开启原版 vanilla decoration（默认关…）」；
   `terrainBuild(draft, switches)` IPC，main 校验白名单/不重复，版本确认之后再弹
@@ -685,8 +685,13 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   terrain.json 读 switches。`npm test` 24/24；Electron smoke `TERRAIN SMOKE OK`：直接调用
   worker 的 enabled build 断言 hash ≠ default、terrain.json switches=true、
   confirmedSwitches=[vanillaDecoration]、validate 通过（`editor-terrain-smoke.json`、
-  `m5-editor-switch-smoke2.log`）。**原生 warning 对话框没有自动化点击**；H1 enabled
-  路径仍未实测；独立 carvers/features/structures/mobs 开关仍待做。
+  `m5-editor-switch-smoke2.log`）。**原生 warning 对话框没有自动化点击**；独立
+  carvers/features/structures/mobs 开关仍待做。
+- **H1 enabled switch 实测（本轮）**：`mod/run/world-m5-h1-enabled` 安装 enabled pack
+  `0e1a606a…` + farlands.properties；H1 bound-world/world-bootstrap enabled=true、
+  Done (1.205s)；forceload chunk (0,0) 保存后 non_air=672、stone=255、cobblestone=1，
+  SHA `02ced004…` 与 Runtime enabled 完全相同（`m5-h1-enabled-server.log`、
+  `m5-h1-enabled-dump.log`、`m5-h1-enabled-parity.log`）。H1 server.properties 已恢复。
 
 ### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 
