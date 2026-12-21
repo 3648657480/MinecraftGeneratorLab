@@ -277,6 +277,34 @@ class TerrainCoreTest {
     }
 
     @Test
+    void terrainInstallIsRejectedWhenAnotherProcessHoldsLock(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        Path lockFile = world.resolve(TerrainWorldStore.TERRAIN_DIR).resolve(".install.lock");
+        Files.createDirectories(lockFile.getParent());
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process process = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
+                "com.generatorlab.core.TerrainLockProbe", lockFile.toString())
+                .redirectErrorStream(true).start();
+        try {
+            Thread.sleep(1500);
+            if (!process.isAlive()) {
+                throw new AssertionError("lock probe exited early: "
+                        + new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+            }
+            assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.install(world, pack.directory()));
+        } finally {
+            process.destroyForcibly();
+            process.waitFor();
+        }
+        TerrainWorldStore.install(world, pack.directory());
+        assertEquals(pack.hash(), TerrainWorldStore.readBinding(world).terrainHash());
+    }
+
+    @Test
     void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
         Path datapack = dir.resolve("datapack");
         Files.createDirectories(datapack);

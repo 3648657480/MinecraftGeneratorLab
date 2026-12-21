@@ -766,9 +766,8 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   TerrainCoreTest **9**、全 core **49 / 0 failures**（`m6-rollback-test2.log`、
   `m6-core-full-test.log`、`m6-core-test-summary.txt`）。Runtime 1.0.21 已构建并切到
   rig，H1 compile 通过；没有在此次 store 改动后重跑 Runtime/H1 server 矩阵。
-- **M6 未完成**：没有真正锁（并发/跨进程）或并发安装测试；已有 binding 时的失败回滚未证明；
-  managed 被部分破坏后的恢复/修复未做；其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭
-  仍未做。M6 未关闭。
+- **M6 未完成**：已有 binding 时的失败回滚未证明；managed 被部分破坏后的恢复/修复未做；
+  其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭仍未做。M6 未关闭。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。
@@ -776,8 +775,14 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   pack install 成功、readBinding hash 正确。TerrainCoreTest **10**、全 core
   **50 / 0 failures**（`m6-lock-test1.log`、`m6-lock-full-build.log`、
   `m6-core-test-summary2.txt`）；Runtime 1.0.22、H1 compile 通过；未重跑 server 矩阵。
-  锁是 OS 文件锁，但没有用第二个进程真正验证跨进程互斥；已有 binding 回滚、managed
+  锁是 OS 文件锁；本轮补了真正跨进程锁定验证（下条）；已有 binding 回滚、managed
   部分损坏恢复、全矩阵回归仍未做，M6 未关闭。
+- **跨进程锁实测（本轮）**：`TerrainLockProbe` 子 JVM 打开并 `FileChannel.lock()` 同一个
+  `terrain/.install.lock`（持 30s）；父测试确认子进程 alive 后 `TerrainWorldStore.install`
+  抛 GeneratorLabException；`destroyForcibly`/`waitFor` 子进程后同 pack 重试成功，
+  readBinding hash 正确。TerrainCoreTest **11**、全 core **51 / 0 failures**
+  （`m6-cross-process-lock-test.log`、`m6-cross-lock-full.log`、
+  `m6-core-test-summary3.txt`）。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
