@@ -12,7 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -99,6 +102,45 @@ public final class StandaloneTerrainRuntime {
     public static String boundTerrainHash() {
         TerrainWorldStore.Binding current = binding;
         return current == null ? "" : current.terrainHash();
+    }
+
+    /**
+     * Resolve the world directory for the developer gate. The explicit env is
+     * used for both environments; on a dedicated server we also read
+     * server.properties level-name so a CLI-installed world binding is picked
+     * up without an env. Integrated client selection still requires the env
+     * until the real UI hook lands.
+     */
+    public static Path locateWorldDir() {
+        String env = System.getenv(ENV_WORLD_DIR);
+        if (env != null && !env.isBlank()) {
+            return Path.of(env).toAbsolutePath().normalize();
+        }
+        try {
+            if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) {
+                return null;
+            }
+            Path cwd = Path.of(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
+            Path properties = cwd.resolve("server.properties");
+            if (!Files.isRegularFile(properties)) {
+                return null;
+            }
+            Properties values = new Properties();
+            try (var in = Files.newInputStream(properties)) {
+                values.load(in);
+            }
+            String name = values.getProperty("level-name", "world").trim();
+            if (name.isEmpty() || name.contains("..")) {
+                return null;
+            }
+            Path world = cwd.resolve(name).normalize();
+            if (!world.startsWith(cwd) || !Files.isDirectory(world)) {
+                return null;
+            }
+            return world;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {

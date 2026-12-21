@@ -32,8 +32,9 @@ public class StandaloneTerrainBootstrapMixin {
     private static void glab$addTerrainDatapack(CallbackInfoReturnable<CompletableFuture<?>> ci,
             @Local(argsOnly = true) WorldLoader.InitConfig initConfig) {
         String worldEnv = System.getenv(StandaloneTerrainRuntime.ENV_WORLD_DIR);
-        if (worldEnv != null && !worldEnv.isBlank()) {
-            Path world = Paths.get(worldEnv).toAbsolutePath().normalize();
+        Path world = StandaloneTerrainRuntime.locateWorldDir();
+        if (world != null && ((worldEnv != null && !worldEnv.isBlank())
+                || Files.isRegularFile(world.resolve(TerrainWorldStore.BINDING)))) {
             try {
                 TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
                 TerrainWorldStore.ensureManagedPack(world, binding);

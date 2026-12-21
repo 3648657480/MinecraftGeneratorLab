@@ -92,9 +92,21 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `world-m2-b` 后 Runtime bound-world/world-bootstrap 选择 B；chunk (0,0) 与 CLI B
     `equal_sorted=True`（98,304 行），与 A 体积 `equal=False`（B gold=0/emerald=256）。
     core 测试亦验证 terrain.json hash 被替换为全 0 时 TerrainPack.read 拒绝（测试 5/5 仍通过）。
-  - [ ] M2 剩余 gate：用户可见的地形包枚举/选择入口（当前 env world-dir + CLI install）、
-    invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、旧世界不迁移、density/vanilla
-    默认路径回归、集成客户端 creation timing；未完成不关闭 M2。
+  - [x] 版本库枚举：`TerrainLibrary.list/find` + CLI `terrain-library-list <versionDir>`；
+    M2 mock 版本库返回 A/B 两 hash、id `m1_fixture`，按 hash 排序，路径名与 pack id/hash 不匹配拒绝。
+  - [x] dedicated 无 env：`StandaloneTerrainRuntime.locateWorldDir()` 在 dedicated（Fabric
+    EnvType.SERVER）读取 cwd/server.properties level-name；world-m2-a 启动不带
+    `GENERATORLAB_M2_WORLD_DIR`/`M1_TERRAIN_PACK_ROOT`，仍 `bound-world terrainHash=fb532aa3…`、
+    `world-bootstrap … enabled=true`、`terrain-bound density=skipped`、Done (0.481s)。rig 1.0.14。
+  - [x] 旧/未绑定世界不迁移：新世界 `world-m2-plain`（无 terrain binding、空库、无 config、无 env）
+    启动 Done (3.362s)，日志无任何 generatorlab-terrain/bound/world-bootstrap；chunk (0,0)
+    non_air=32405、stone/deepslate/water，gold_block=0/emerald_block=0，不是 fixture。
+  - [x] density 默认回归：`world-m2-density`（无 terrain binding、config generator=rolling_hills、
+    runtime-library-customdim）Done (3.653s)，`active=new-world id=rolling_hills …`、
+    `router seed=1729 … dimension=minecraft:overworld`，无 terrain-bound 日志。
+  - [ ] M2 剩余 gate：用户可见地形包枚举/选择入口（当前 CLI install + dedicated auto-binding）、
+    invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、集成客户端 creation timing；
+    未完成不关闭 M2。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。

@@ -27,6 +27,7 @@ import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -88,6 +89,7 @@ public final class Main {
                 case "terrain-fill" -> terrainFill(args, out);
                 case "terrain-pack-validate" -> terrainPackValidate(args, out);
                 case "terrain-install-world" -> terrainInstallWorld(args, out);
+                case "terrain-library-list" -> terrainLibraryList(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -123,6 +125,7 @@ public final class Main {
         out.println("          [--seed <long>] [--min-y <int>] [--max-y <int>] --out <chunk.tsv>");
         out.println("  terrain-pack-validate <terrainPackDir>");
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
+        out.println("  terrain-library-list <versionDir>");
     }
 
     private static int version(PrintStream out) {
@@ -200,6 +203,22 @@ public final class Main {
         out.println("OK terrain-installed-world world=" + world.toAbsolutePath()
                 + " id=" + binding.id() + " terrainHash=" + binding.terrainHash()
                 + " managedPack=" + binding.managedPack());
+        return 0;
+    }
+
+    private static int terrainLibraryList(String[] args, PrintStream out) throws IOException {
+        List<TerrainPack> packs = TerrainLibrary.list(Path.of(args[1]));
+        JsonArray array = new JsonArray();
+        for (TerrainPack pack : packs) {
+            JsonObject item = new JsonObject();
+            item.addProperty("id", pack.id());
+            item.addProperty("name", pack.name());
+            item.addProperty("hash", pack.hash());
+            item.addProperty("bundleHash", pack.bundleHash());
+            item.addProperty("documentHash", pack.documentHash());
+            array.add(item);
+        }
+        out.println(GSON.toJson(array));
         return 0;
     }
 
