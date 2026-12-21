@@ -134,7 +134,7 @@ public final class Main {
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
         out.println("  terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>");
-        out.println("          [--switch vanillaDecoration --confirm vanillaDecoration]");
+        out.println("          [--switch vanillaDecoration[,mobs] --confirm vanillaDecoration[,mobs]]");
         out.println("  terrain-pack-export-zip <terrainPackDir> --out <file.zip>");
         out.println("  terrain-pack-import-zip <file.zip> --version <versionDir>");
     }
@@ -239,9 +239,13 @@ public final class Main {
         Path datapack = Path.of(required(options, "--datapack"));
         Path version = Path.of(required(options, "--version"));
         Map<String, Boolean> switches = new LinkedHashMap<>();
-        if (options.containsKey("--switch")) switches.put(required(options, "--switch"), true);
+        if (options.containsKey("--switch")) {
+            for (String name : required(options, "--switch").split(",")) switches.put(name.trim(), true);
+        }
         Set<String> confirmed = new HashSet<>();
-        if (options.containsKey("--confirm")) confirmed.add(required(options, "--confirm"));
+        if (options.containsKey("--confirm")) {
+            for (String name : required(options, "--confirm").split(",")) confirmed.add(name.trim());
+        }
         TerrainPack pack = TerrainPackBuilder.build(document, datapack, version, switches, confirmed);
         out.println("OK terrain-built id=" + pack.id() + " hash=" + pack.hash()
                 + " bundleHash=" + pack.bundleHash() + " path=" + pack.directory());

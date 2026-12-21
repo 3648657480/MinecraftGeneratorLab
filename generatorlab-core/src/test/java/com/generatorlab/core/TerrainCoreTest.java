@@ -302,6 +302,7 @@ class TerrainCoreTest {
         Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
         TerrainPack plain = TerrainPackBuilder.build(document(), datapack, dir.resolve("plain"));
         assertEquals(false, plain.vanillaDecoration());
+        assertEquals(false, plain.mobsEnabled());
         assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
                 document(), datapack, dir.resolve("unconfirmed"), Map.of("vanillaDecoration", true), Set.of()));
         TerrainPack enabled = TerrainPackBuilder.build(document(), datapack, dir.resolve("enabled"),
@@ -319,6 +320,12 @@ class TerrainCoreTest {
         assertThrows(GeneratorLabException.class, () -> TerrainPack.read(enabled.directory()));
         Files.writeString(manifest, original, StandardCharsets.UTF_8);
         TerrainPack.read(enabled.directory());
+        assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
+                document(), datapack, dir.resolve("mobs-unconfirmed"), Map.of("mobs", true), Set.of()));
+        TerrainPack mobs = TerrainPackBuilder.build(document(), datapack, dir.resolve("mobs"),
+                Map.of("mobs", true), Set.of("mobs"));
+        assertEquals(true, mobs.mobsEnabled());
+        assertNotEquals(plain.hash(), mobs.hash());
     }
 
     private static Set<String> confirmed(TerrainPack pack) {

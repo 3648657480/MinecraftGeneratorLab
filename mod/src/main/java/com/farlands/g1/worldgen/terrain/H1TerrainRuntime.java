@@ -160,6 +160,11 @@ public final class H1TerrainRuntime {
         return current != null && current.vanillaDecoration();
     }
 
+    public static boolean mobsEnabled() {
+        TerrainPack current = activePack;
+        return current != null && current.mobsEnabled();
+    }
+
     /** M5a: apply an optional generator-provided safe overworld spawn. */
     public static void applySpawn(MinecraftServer server) {
         TerrainPack current = activePack;

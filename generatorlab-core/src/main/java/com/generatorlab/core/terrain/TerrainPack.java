@@ -29,7 +29,7 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
     public static final String SCHEMA = "generatorlab.terrain/1";
     public static final String MANIFEST = "terrain.json";
     public static final String DATAPACK = "datapack";
-    public static final Set<String> AVAILABLE_SWITCHES = Set.of("vanillaDecoration");
+    public static final Set<String> AVAILABLE_SWITCHES = Set.of("vanillaDecoration", "mobs");
 
     public Path directory() {
         return bundle.directory();
@@ -50,6 +50,10 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
 
     public boolean vanillaDecoration() {
         return Boolean.TRUE.equals(switches.get("vanillaDecoration"));
+    }
+
+    public boolean mobsEnabled() {
+        return Boolean.TRUE.equals(switches.get("mobs"));
     }
 
     /** Digest of the embedded data-pack tree, independent of file timestamps. */

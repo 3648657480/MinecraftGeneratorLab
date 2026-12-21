@@ -212,9 +212,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     TerrainPack.read 抛错；恢复原 manifest 后可读。加入
     `vanillaDecorationSwitchRequiresMatchingConfirmation`；TerrainCoreTest 8/0，
     `m5-forged-confirm-test.log`。
-  - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、独立开关
-    编辑器 UI；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
-    阶段，含 features/structure placement，不含 carvers/mobs）。
+  - [x] `mobs` 默认关开关：`AVAILABLE_SWITCHES` 加入 `mobs`；Runtime/H1 新 mixin 在
+    `NoiseBasedChunkGenerator.spawnOriginalMobs` HEAD 对 active terrain 的 overworld
+    在 `!mobsEnabled()` 时 cancel；CLI `--switch/--confirm` 接受逗号列表。core 测试默认
+    mobs=false、缺确认拒绝、mobs=true 且 hash 改变；TerrainCoreTest 10、全 core **50/0**。
+    Runtime 1.0.23、H1 compile 通过；`world-m2-a`（默认 off）启动 Done (0.622s) 无异常。
+    未做 entity-count/enabled mobs 实测；default-off cancel 的实体验证未做。
+  - [ ] M5 剩余：`carvers`、`features`、`structures` 独立开关及各自证据、独立开关编辑器 UI；
+    当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration 阶段，含
+    features/structure placement，不含 carvers）与 `mobs`。
   - [x] M5b 编辑器/确认入口：Terrain 页新增 checkbox「开启原版 vanilla decoration（默认关…）」；
     `terrainBuild(draft, switches)` IPC，main 校验白名单/重复，版本确认后再弹
     「确认开启原版 worldgen 开关」warning（默认取消），确认后才向 core CLI 传

@@ -12,6 +12,7 @@
     "StandaloneTerrainBootstrapMixin",
     "StandaloneTerrainFeatureMixin",
     "StandaloneTerrainMixin",
+    "StandaloneMobSwitchMixin",
     "StandalonePackRepositorySourcesAccessor"
   ],
   "injectors": { "defaultRequire": 1 }

@@ -123,6 +123,11 @@ public final class StandaloneTerrainRuntime {
         return current != null && current.vanillaDecoration();
     }
 
+    public static boolean mobsEnabled() {
+        TerrainPack current = activePack;
+        return current != null && current.mobsEnabled();
+    }
+
     /** M5a: optional terrain-generator-provided safe spawn for the overworld. */
     public static void applySpawn(MinecraftServer server) {
         TerrainPack current = activePack;

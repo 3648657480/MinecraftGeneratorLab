@@ -103,6 +103,7 @@
         "H1TerrainBootstrapMixin",
         "H1TerrainDecorationMixin",
         "H1TerrainGenerationMixin",
+        "H1TerrainMobMixin",
         "H1TerrainSpawnMixin",
         "ChunkAccessWindowMixin",
         "ChunkSkyLightSourcesWindowMixin",

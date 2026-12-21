@@ -699,6 +699,16 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   SHA `02ced004…` 与 Runtime enabled 完全相同（`m5-h1-enabled-server.log`、
   `m5-h1-enabled-dump.log`、`m5-h1-enabled-parity.log`）。H1 server.properties 已恢复。
 
+- **`mobs` 开关（Runtime 1.0.23）**：`AVAILABLE_SWITCHES` 加入 `mobs`，默认 false；
+  Runtime `StandaloneMobSwitchMixin` 与 H1 `H1TerrainMobMixin` 在
+  `NoiseBasedChunkGenerator.spawnOriginalMobs` HEAD 对 active overworld 在
+  `!mobsEnabled()` 时取消；CLI 支持逗号分隔 `--switch/--confirm` 列表。core 测试断言
+  plain.mobsEnabled=false、mobs 缺确认拒绝、mobs=true 且 hash 改变；TerrainCoreTest 10、
+  全 core **50/0**（`m5-mobs-compile-test.log`）。Runtime 1.0.23 构建、H1 compile 通过；
+  `world-m2-a` 默认 off 启动 Done (0.622s)（`m5-mobs-regression-server.log`），rig 已恢复。
+  **未实测 entity count、enabled mobs 是否真的生成怪、H1 mobs 行为**；`carvers`、
+  `features`、`structures` 独立开关仍未做。
+
 ### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 
 Runtime 1.0.19（`generatorlab-runtime-rig/build.gradle`）。`StandaloneServerMixin` 在
