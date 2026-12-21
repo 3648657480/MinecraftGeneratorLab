@@ -4,7 +4,7 @@
 > 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；M0 已关闭，下一步 M1）
+## GL3.10 Terrain Pack v1（in progress；M0 已关闭，M1 核心/Runtime 通过、残余 gate 待收尾）
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
@@ -41,6 +41,30 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     真实客户端出生落地（M2/M3/M5a/M6 回归项，不在 M0 宣称已验）。M0 技术门已满足并关闭。
 - [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
   证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
+  - [x] `generatorlab-api` terrain API：`TerrainGenerator`、`TerrainChunk`、`TerrainWorld`、
+    `TerrainWriter`、`SpawnPoint`、`TerrainApi`（版本 1）。
+  - [x] core：`TerrainDocument`/strict `TerrainDocumentCodec`、`TerrainBlockState`、
+    `TerrainBuffer`（98,304 格/块，写越界/非法 state 拒绝，TSV 绝对坐标含 air）、
+    `TerrainBundle`、`CompiledTerrainGenerator`、`JavaTerrainCompiler`；
+    CLI `terrain-validate` / `terrain-compile` / `terrain-fill`。
+  - [x] 单测：`TerrainCoreTest` 4 项（确定性/负坐标/越界/非法 state/bundle 篡改拒绝/CLI/编译字节一致）；
+    全 core 44 tests 0 failure（`m1-core-test-summary.txt`）；legacy density bundle 测试仍在。
+  - [x] Runtime M1 developer gate：`StandaloneTerrainRuntime` 读 env
+    `GENERATORLAB_M1_TERRAIN_PACK_ROOT`；`StandaloneTerrainMixin` 替换 buildTerrain；
+    `StandaloneTerrainFeatureMixin` 取消 decoration；`StandaloneTerrainBootstrapMixin` pre-registry
+    加 datapack；新世界 `world-m1-runtime` 启动 Done (0.779s)，日志 id=m1_fixture
+    documentHash=006612b6… bundleHash=fd53dcd6…。
+  - [x] CLI↔Runtime 体积：5 个 signed seam chunk（(0,0),(-1,0),(0,-1),(-1,-1),(1,0)）保存后
+    dump，与 CLI TSV 排序后逐行 equal_sorted=True（每 chunk 98,304 lines）；nonAir 416/415，
+    最高 y=5；重启后新 chunk (2,0) 同样 CLI≈Runtime（98,304 lines equal_sorted=True）且
+    Done (0.505s)。证据 `m1-parity-cli-runtime.log`、`m1-parity-restart.log`、
+    `runtime-states/`、`runtime-states-restart-chunk_2_0/`、`m1-runtime-server.log`。
+  - [x] 跨进程编译重现：CLI 两次 compile 的 bundleHash 均 `fd53dcd6…`、class hash
+    `3a4835ae…`、class bytes 完全相同（`m1-compiler-repro.log`）。
+  - [ ] M1 收尾 gate：reverse chunk order / 并发显式重复、light array 观测、完整 block-state
+    注册表等价（当前只覆盖 fixture 的简单 state + `oak_log[axis=x]`）；通过后再关 M1。
+  - 边界：Runtime 激活是 developer env，不是用户选择；快照/绑定/管理器属 M2；H1 属 M3；
+    无自定义方块/实体/结构模板/visual 编辑器。
 - [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。

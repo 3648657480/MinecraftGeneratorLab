@@ -1,6 +1,7 @@
 # GeneratorLab Terrain Pack v1 — 长计划与已确认边界
 
-状态（2026-12-21）：**M0 技术门已关闭；下一门 M1**（证据见 STATUS GL3.10）。
+状态（2026-12-21）：**M0 技术门已关闭；M1 进行中**（API/compiler/bundle/CLI/Runtime 竖切已过，
+残余 gate 见 STATUS GL3.10 与 TASK）。
 规划基准 `generatorlab` 分支 HEAD `9c9f7cb`，MC 26.3 + Fabric Loader 0.19.5。下文的英文部分是
 GPT/Codex 在用户确认以下边界后产出的执行计划；
 记录在 build（未提交）的原始版本是 `build/generatorlab/v3/codex-terrain-long-plan.md`。

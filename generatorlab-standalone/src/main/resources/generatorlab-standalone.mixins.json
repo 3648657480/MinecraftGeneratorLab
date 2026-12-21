@@ -8,7 +8,11 @@
     "StandaloneNoiseGeneratorMixin",
     "StandaloneNoiseChunkAccessor",
     "StandaloneRandomStateAccessor",
-    "StandaloneServerMixin"
+    "StandaloneServerMixin",
+    "StandaloneTerrainBootstrapMixin",
+    "StandaloneTerrainFeatureMixin",
+    "StandaloneTerrainMixin",
+    "StandalonePackRepositorySourcesAccessor"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -139,7 +139,7 @@ public final class JavaGeneratorCompiler {
         return instantiate(document, classes);
     }
 
-    private static String apiLocation() {
+    static String apiLocation() {
         var source = DensityGenerator.class.getProtectionDomain().getCodeSource();
         if (source == null || source.getLocation() == null) {
             throw new GeneratorLabException("cannot locate the generatorlab-api classes for javac");
@@ -151,7 +151,7 @@ public final class JavaGeneratorCompiler {
         }
     }
 
-    private static boolean hasErrors(DiagnosticCollector<JavaFileObject> diagnostics) {
+    static boolean hasErrors(DiagnosticCollector<JavaFileObject> diagnostics) {
         for (Diagnostic<? extends JavaFileObject> diagnostic : diagnostics.getDiagnostics()) {
             if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
                 return true;
@@ -160,7 +160,7 @@ public final class JavaGeneratorCompiler {
         return false;
     }
 
-    private static String formatDiagnostics(DiagnosticCollector<JavaFileObject> diagnostics) {
+    static String formatDiagnostics(DiagnosticCollector<JavaFileObject> diagnostics) {
         StringBuilder out = new StringBuilder("java compilation failed");
         int errors = 0;
         for (Diagnostic<? extends JavaFileObject> diagnostic : diagnostics.getDiagnostics()) {
@@ -181,7 +181,7 @@ public final class JavaGeneratorCompiler {
         return out.toString();
     }
 
-    private static final class SourceUnit extends SimpleJavaFileObject {
+    static final class SourceUnit extends SimpleJavaFileObject {
         private final String path;
         private final String code;
 
@@ -202,7 +202,7 @@ public final class JavaGeneratorCompiler {
         }
     }
 
-    private static final class MemoryFileManager extends ForwardingJavaFileManager<StandardJavaFileManager>
+    static final class MemoryFileManager extends ForwardingJavaFileManager<StandardJavaFileManager>
             implements AutoCloseable {
         private final Map<String, ByteArrayOutputStream> outputs = new LinkedHashMap<>();
 

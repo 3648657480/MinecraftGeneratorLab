@@ -7,5 +7,6 @@ public final class GeneratorLabStandaloneMod implements ModInitializer {
     @Override
     public void onInitialize() {
         StandaloneGeneratorRuntime.initialize();
+        StandaloneTerrainRuntime.initialize();
     }
 }

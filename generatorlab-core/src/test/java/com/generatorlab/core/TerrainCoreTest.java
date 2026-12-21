@@ -1,0 +1,167 @@
+package com.generatorlab.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.generatorlab.api.terrain.TerrainChunk;
+import com.generatorlab.core.cli.Main;
+import com.generatorlab.core.compile.CompiledTerrainGenerator;
+import com.generatorlab.core.compile.JavaTerrainCompiler;
+import com.generatorlab.core.terrain.LoadedTerrainGenerator;
+import com.generatorlab.core.terrain.TerrainBlockState;
+import com.generatorlab.core.terrain.TerrainBuffer;
+import com.generatorlab.core.terrain.TerrainBundle;
+import com.generatorlab.core.terrain.TerrainDocument;
+import com.generatorlab.core.terrain.TerrainDocumentCodec;
+import com.google.gson.JsonObject;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class TerrainCoreTest {
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    private static final String ENTRY = "generatorlab.testing.PatternTerrain";
+    private static final String SOURCE = """
+            package generatorlab.testing;
+            import com.generatorlab.api.terrain.*;
+            public final class PatternTerrain implements TerrainGenerator {
+                @Override
+                public void generate(TerrainChunk chunk, TerrainWriter out) {
+                    int baseX = chunk.chunkX() * 16;
+                    int baseZ = chunk.chunkZ() * 16;
+                    long parity = Long.hashCode(chunk.seed()) & 1L;
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            int wx = baseX + x;
+                            int wz = baseZ + z;
+                            out.setBlock(x, 0, z, "minecraft:gold_block");
+                            if (((wx + wz) & 1L) == parity) {
+                                out.setBlock(x, 1, z, "minecraft:lapis_block");
+                            }
+                            if (Math.floorMod(wx, 16) == 0 || Math.floorMod(wz, 16) == 0) {
+                                out.setBlock(x, 2, z, "minecraft:diamond_block");
+                            }
+                        }
+                    }
+                    if (((chunk.chunkX() + chunk.chunkZ()) & 1) == 0) {
+                        out.setBlock(7, 5, 9, "minecraft:oak_log[axis=x]");
+                    }
+                }
+            }
+            """;
+
+    private static String documentJson(String id, String name) {
+        JsonObject files = new JsonObject();
+        files.addProperty(ENTRY.replace('.', '/') + ".java", SOURCE);
+        JsonObject source = new JsonObject();
+        source.addProperty("entryClass", ENTRY);
+        source.add("files", files);
+        JsonObject root = new JsonObject();
+        root.addProperty("schema", TerrainDocumentCodec.SCHEMA);
+        root.addProperty("id", id);
+        root.addProperty("name", name);
+        root.addProperty("description", "Synthetic M1 terrain fixture");
+        root.addProperty("terrainApi", 1);
+        root.addProperty("kind", "java");
+        root.add("source", source);
+        return GSON.toJson(root);
+    }
+
+    private static TerrainDocument document() {
+        return TerrainDocumentCodec.parse(documentJson("m1_fixture", "M1 fixture"));
+    }
+
+    private static TerrainBuffer fill(TerrainDocument document, int cx, int cz, long seed) {
+        CompiledTerrainGenerator compiled = JavaTerrainCompiler.compile(document);
+        return TerrainBuffer.fill(new TerrainChunk(cx, cz, -64, 320, seed), compiled.generator());
+    }
+
+    @Test
+    void documentCompileFillIsDeterministicAndUsesSignedCoordinates() {
+        TerrainDocument document = document();
+        CompiledTerrainGenerator first = JavaTerrainCompiler.compile(document);
+        CompiledTerrainGenerator second = JavaTerrainCompiler.compile(document);
+        assertEquals(document.documentHash(), first.documentHash());
+        assertEquals(first.documentHash(), second.documentHash());
+        assertEquals(java.util.Arrays.equals(first.classFiles().get(ENTRY), second.classFiles().get(ENTRY)), true);
+
+        TerrainBuffer a = TerrainBuffer.fill(new TerrainChunk(0, 0, -64, 320, 1729), first.generator());
+        TerrainBuffer b = TerrainBuffer.fill(new TerrainChunk(0, 0, -64, 320, 1729), second.generator());
+        assertEquals(98304, a.blockCount());
+        assertEquals(256, a.nonAirCount() - 128 - 31 - 1);
+        assertEquals("minecraft:gold_block", a.blockAt(0, 0, 0));
+        assertEquals(a.nonAirCount(), b.nonAirCount());
+        assertEquals(a.blockAt(7, 5, 9), "minecraft:oak_log[axis=x]");
+
+        TerrainBuffer signed = TerrainBuffer.fill(new TerrainChunk(-1, 0, -64, 320, 1729), first.generator());
+        assertEquals(98304, signed.blockCount());
+        assertEquals("minecraft:gold_block", signed.blockAt(0, 0, 0));
+        assertEquals("minecraft:diamond_block", signed.blockAt(0, 2, 0));
+        assertNotEquals(a.writes(), signed.writes());
+    }
+
+    @Test
+    void invalidWritesAndBlockStatesAreRejectedBeforeAcceptance() {
+        TerrainBuffer buffer = new TerrainBuffer(-64, 320);
+        assertThrows(GeneratorLabException.class, () -> buffer.setBlock(16, 0, 0, "minecraft:stone"));
+        assertThrows(GeneratorLabException.class, () -> buffer.setBlock(0, 320, 0, "minecraft:stone"));
+        assertThrows(GeneratorLabException.class, () -> buffer.setBlock(0, 0, 0, "minecraft:stone{nbt}"));
+        assertThrows(GeneratorLabException.class, () -> buffer.setBlock(0, 0, 0, "#minecraft:logs"));
+        buffer.setBlock(0, -64, 0, "minecraft:oak_log[waterlogged=false,axis=x]");
+        assertEquals("minecraft:oak_log[axis=x,waterlogged=false]", buffer.blockAt(0, -64, 0));
+        assertEquals("minecraft:stone", TerrainBlockState.parse("minecraft:stone"));
+        assertThrows(GeneratorLabException.class, () -> TerrainDocumentCodec.parse(
+                documentJson("m1_fixture", "M1 fixture").replace("terrainApi\":1", "terrainApi\":2")));
+    }
+
+    @Test
+    void bundleRoundTripAndTamperRejection(@TempDir Path dir) throws Exception {
+        CompiledTerrainGenerator compiled = JavaTerrainCompiler.compile(document());
+        Path bundle = dir.resolve("bundle");
+        TerrainBundle.write(bundle, compiled);
+        assertTrue(Files.isRegularFile(bundle.resolve(TerrainBundle.DOCUMENT)));
+        assertTrue(Files.isRegularFile(bundle.resolve(TerrainBundle.MANIFEST)));
+        assertTrue(Files.isRegularFile(bundle.resolve("classes/generatorlab/testing/PatternTerrain.class")));
+        LoadedTerrainGenerator loaded = TerrainBundle.read(bundle);
+        assertEquals(compiled.documentHash(), loaded.documentHash());
+        assertEquals(compiled.classFiles().get(ENTRY).length, loaded.compiled().classFiles().get(ENTRY).length);
+        assertEquals("m1_fixture", loaded.document().id());
+
+        byte[] bytes = loaded.compiled().classFiles().get(ENTRY);
+        Path classFile = bundle.resolve("classes/generatorlab/testing/PatternTerrain.class");
+        bytes[bytes.length - 1] ^= 1;
+        Files.write(classFile, bytes);
+        GeneratorLabException error = assertThrows(GeneratorLabException.class, () -> TerrainBundle.read(bundle));
+        assertTrue(error.getMessage().contains("hash mismatch"));
+    }
+
+    @Test
+    void cliTerrainCompileAndFillProduceTsv(@TempDir Path dir) throws Exception {
+        Path doc = dir.resolve("terrain-document.json");
+        Files.writeString(doc, documentJson("m1_cli", "M1 CLI"), StandardCharsets.UTF_8);
+        Path bundle = dir.resolve("bundle");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        assertEquals(0, Main.run(new String[]{"terrain-compile", doc.toString(), "--out", bundle.toString()},
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8)));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("terrain-compiled id=m1_cli"));
+
+        Path tsv = dir.resolve("chunk.tsv");
+        out.reset();
+        assertEquals(0, Main.run(new String[]{"terrain-fill", bundle.toString(), "--chunk-x", "-1", "--chunk-z", "0",
+                        "--seed", "1729", "--min-y", "-64", "--max-y", "320", "--out", tsv.toString()},
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8)));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("blocks=98304"));
+        assertTrue(Files.size(tsv) > 100000);
+        assertEquals('-' , Files.readAllLines(tsv).get(0).charAt(0));
+        assertTrue(err.toString(StandardCharsets.UTF_8).isEmpty(), err.toString(StandardCharsets.UTF_8));
+    }
+}

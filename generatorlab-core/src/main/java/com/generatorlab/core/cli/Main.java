@@ -1,11 +1,15 @@
 package com.generatorlab.core.cli;
 
 import com.generatorlab.api.GeneratorLabApi;
+import com.generatorlab.api.terrain.TerrainApi;
+import com.generatorlab.api.terrain.TerrainChunk;
 import com.generatorlab.core.GeneratorLabException;
 import com.generatorlab.core.Precision;
 import com.generatorlab.core.bundle.GeneratorBundle;
 import com.generatorlab.core.compile.CompiledGenerator;
+import com.generatorlab.core.compile.CompiledTerrainGenerator;
 import com.generatorlab.core.compile.JavaGeneratorCompiler;
+import com.generatorlab.core.compile.JavaTerrainCompiler;
 import com.generatorlab.core.doc.DocumentCodec;
 import com.generatorlab.core.doc.GeneratorDocument;
 import com.generatorlab.core.export.Exporter;
@@ -17,6 +21,11 @@ import com.generatorlab.core.template.TemplateDefinition;
 import com.generatorlab.core.template.TemplateInstance;
 import com.generatorlab.core.template.TemplateInstanceCodec;
 import com.generatorlab.core.template.Templates;
+import com.generatorlab.core.terrain.LoadedTerrainGenerator;
+import com.generatorlab.core.terrain.TerrainBuffer;
+import com.generatorlab.core.terrain.TerrainBundle;
+import com.generatorlab.core.terrain.TerrainDocument;
+import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -72,6 +81,9 @@ public final class Main {
                 case "portable-check" -> portableCheck(args, out);
                 case "export" -> export(args, out);
                 case "selftest" -> selftest(out);
+                case "terrain-validate" -> terrainValidate(args, out);
+                case "terrain-compile" -> terrainCompile(args, out);
+                case "terrain-fill" -> terrainFill(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -101,11 +113,67 @@ public final class Main {
         out.println("  portable-check <document.json|instance.json|graph.json>");
         out.println("  export <document.json|instance.json|graph.json> --runtime <standaloneRuntime.jar> --out <export.jar>");
         out.println("  selftest");
+        out.println("  terrain-validate <terrain-document.json>");
+        out.println("  terrain-compile <terrain-document.json> --out <terrainBundleDir>");
+        out.println("  terrain-fill <terrain-document.json|terrainBundleDir> --chunk-x <int> --chunk-z <int>");
+        out.println("          [--seed <long>] [--min-y <int>] [--max-y <int>] --out <chunk.tsv>");
     }
 
     private static int version(PrintStream out) {
         out.println("generatorlab-core api=" + GeneratorLabApi.VERSION + " "
-                + GeneratorLabApi.VERSION_LABEL + " java_release=" + JavaGeneratorCompiler.RELEASE);
+                + GeneratorLabApi.VERSION_LABEL + " terrain_api=" + TerrainApi.VERSION
+                + " terrain_label=" + TerrainApi.VERSION_LABEL
+                + " java_release=" + JavaGeneratorCompiler.RELEASE);
+        return 0;
+    }
+
+    private static TerrainDocument terrainDocument(String path) throws IOException {
+        return TerrainDocumentCodec.parse(Files.readString(Path.of(path), StandardCharsets.UTF_8));
+    }
+
+    private static int terrainValidate(String[] args, PrintStream out) throws IOException {
+        TerrainDocument document = terrainDocument(args[1]);
+        out.println("OK id=" + document.id() + " hash=" + document.documentHash()
+                + " terrainApi=" + document.terrainApi() + " entry=" + document.entryClass());
+        return 0;
+    }
+
+    private static int terrainCompile(String[] args, PrintStream out) throws IOException {
+        TerrainDocument document = terrainDocument(args[1]);
+        Map<String, String> options = options(args, 2);
+        Path target = Path.of(required(options, "--out"));
+        CompiledTerrainGenerator compiled = JavaTerrainCompiler.compile(document);
+        TerrainBundle.write(target, compiled);
+        out.println("OK terrain-compiled id=" + document.id() + " hash=" + compiled.documentHash()
+                + " classes=" + compiled.classFiles().size() + " out=" + target.toAbsolutePath());
+        return 0;
+    }
+
+    private static int terrainFill(String[] args, PrintStream out) throws IOException {
+        Path input = Path.of(args[1]);
+        CompiledTerrainGenerator compiled;
+        if (Files.isDirectory(input)) {
+            LoadedTerrainGenerator bundle = TerrainBundle.read(input);
+            compiled = bundle.compiled();
+        } else {
+            compiled = JavaTerrainCompiler.compile(terrainDocument(args[1]));
+        }
+        Map<String, String> options = options(args, 2);
+        int chunkX = Integer.parseInt(options.getOrDefault("--chunk-x", "0"));
+        int chunkZ = Integer.parseInt(options.getOrDefault("--chunk-z", "0"));
+        long seed = Long.parseLong(options.getOrDefault("--seed", "0"));
+        int minY = Integer.parseInt(options.getOrDefault("--min-y", "-64"));
+        int maxY = Integer.parseInt(options.getOrDefault("--max-y", "320"));
+        Path target = Path.of(required(options, "--out"));
+        TerrainChunk chunk = new TerrainChunk(chunkX, chunkZ, minY, maxY, seed);
+        TerrainBuffer buffer = TerrainBuffer.fill(chunk, compiled.generator());
+        buffer.writeTsv(target, chunkX, chunkZ);
+        String sha = DocumentCodec.sha256Hex(Files.readAllBytes(target));
+        out.println("OK terrain-filled id=" + compiled.document().id() + " documentHash="
+                + compiled.documentHash() + " chunk=" + chunkX + "," + chunkZ + " seed=" + seed
+                + " blocks=" + buffer.blockCount() + " nonAir=" + buffer.nonAirCount()
+                + " writes=" + buffer.writes() + " minY=" + minY + " maxY=" + maxY
+                + " sha256=" + sha + " out=" + target.toAbsolutePath());
         return 0;
     }
 

@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0 进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0 关闭，M1 进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -294,9 +294,10 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。计划定义 DoD、包/API 形状、M0–M6
 门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。
 
-**M0 当前进度：主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过，
-M0 技术门关闭（剩余观测边界见下；下一门 M1）。** 本轮探针、构建、世界、日志都在
-`build/generatorlab/v3/terrain/M0/`（未提交）。
+**M0 技术门关闭**（主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过；
+剩余观测边界移 M2/M3/M5a/M6）。M0 探针、构建、世界、日志在
+`build/generatorlab/v3/terrain/M0/`（未提交）。**当前 M1 进行中**：API/compiler/bundle/CLI/
+Runtime 最小竖切已跑通，收尾 gate 见下方 M1 段。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -385,6 +386,54 @@ M0 技术门关闭（剩余观测边界见下；下一门 M1）。** 本轮探�
   H1 方块 probe 在 `m0-h1-probe-tracked.patch`/`h1-probe-source/`）；rig `server.properties`
   和 config 均恢复原状（runtime `world-runtime-snapshot-test2` / `generator=rolling_hills`；
   H1 `world-v2-perf-island-after`）；探针世界留 build/rig run。
+
+### GL3.10 M1 进行中：共享 TerrainGenerator API / compiler / buffer / CLI / Runtime 竖切
+
+证据目录 `build/generatorlab/v3/terrain/M1/`（未提交）。
+
+- **API**（`com.generatorlab.api.terrain`）：`TerrainGenerator.generate(TerrainChunk, TerrainWriter)` +
+  optional `spawn(TerrainWorld)`；`TerrainChunk(seed, chunkX, chunkZ, minY, maxYExclusive)`、
+  `TerrainWriter.setBlock(localX, y, localZ, blockState)`、`SpawnPoint`、`TerrainApi`
+  VERSION=1/label。约定确定性、纯函数、无静态可变状态/IO/线程/外部库。
+- **core**：`TerrainDocumentCodec` schema `generatorlab.terrain.document/1`（id/name/desc/
+  terrainApi=1/kind=java/source entryClass+files；严格路径/大小/字段）；`TerrainBuffer`
+  （16×16×height，默认空气，越界/非法 block-state/未知 property 拒绝，property 重排 canonical）；
+  `TerrainBundle` schema `generatorlab.terrain.bundle/1`（terrain-document.json、
+  terrain-manifest.json、classes/；校验 documentHash/class hashes/bundleHash，篡改拒绝）；
+  `JavaTerrainCompiler`（复用 `JavaGeneratorCompiler` 的 javac、选项、diagnostics、MemoryClassLoader
+  基础；entry 必须实现 terrain `TerrainGenerator`）；CLI `terrain-validate` /
+  `terrain-compile <doc> --out` / `terrain-fill <doc|bundle> --chunk-x --chunk-z --seed
+  --min-y --max-y --out`。legacy density API/CLI 不改语义。
+- **core tests**：新增 `TerrainCoreTest` 4 项通过（compile/fill deterministic + signed coords、
+  invalid writes/states reject、bundle tamper rejection、CLI compile/fill TSV）；全 core
+  **44 tests / 0 failure**（含原 40 项 legacy；`m1-core-test-summary.txt`、`m1-core-full-test.log`）。
+  CLI 两次独立进程编译同一 doc：bundleHash `fd53dcd6…`、class hash `3a4835ae…`、class bytes
+  相同（`m1-compiler-repro.log`）。fixture 文档 hash `006612b6…`。
+- **Runtime M1 developer gate**：`StandaloneTerrainRuntime` 在 mod init 读 env
+  `GENERATORLAB_M1_TERRAIN_PACK_ROOT`，`TerrainBundle.read(root)`；日志
+  `generatorlab-terrain-v1 active id=m1_fixture documentHash=006612b6… bundleHash=fd53dcd6…`。
+  `StandaloneTerrainMixin` 在 `NoiseBasedChunkGenerator.buildTerrain` HEAD 用 `TerrainBuffer.fill`
+  生成并把非 air 状态经 MC `BlockStateParser`/`BuiltInRegistries.BLOCK` 写 sections + prime heightmaps，
+  返回 completedFuture(chunk)；`StandaloneTerrainFeatureMixin` 取消 active terrain 的
+  `applyBiomeDecoration`（默认 off）；`StandaloneTerrainBootstrapMixin` 复用 M0 pre-registry 路径
+  把 fixture 的 `datapack/` 加入 PackRepository 并启用（`enabled=true selected=[file/datapack]`）。
+  运行时版本 1.0.12（flat jar 172,683 bytes），rig build.gradle 临时/提交切换需 build 方生成该坐标。
+- **真实 26.3 验收**：fixture root = `build/generatorlab/v3/terrain/M1/fixture-pack`
+  （`terrain-document.json` + `terrain-manifest.json` + `classes/` + `datapack/`）；新世界
+  `world-m1-runtime`（空生成器库、无 `config/generatorlab.properties`）启动 `Done (0.779s)`，
+  日志 `generatorlab-terrain-v1 chunk=5,0 seed=1729 blocks=415…` 等。RCON forceload [-16,-16]..[31,15]
+  后 save/stop；dump 五个 signed seam chunk，与 CLI `terrain-fill` 同为 seed=1729、minY=-64、
+  maxY=320 的 98,304 行 TSV 逐行（排序后）`equal_sorted=True`：chunk (0,0), (-1,0), (0,-1),
+  (-1,-1), (1,0) 全部；nonAir 416/415，最高 y=5。重启同一世界 `Done (0.505s)`，再生成
+  chunk (2,0)，与 CLI chunk 2,0 同样 98,304 行 `equal_sorted=True`。证据：
+  `m1-runtime-server.log`、`m1-runtime-rcon.log`、`m1-runtime-restart*.log`、
+  `m1-parity-cli-runtime.log`、`m1-parity-restart.log`、`runtime-states/`、
+  `cli-volumes/`。
+- **M1 收尾未过项**：reverse chunk order / 并发显式重复未独立记录；light array 数值未观测；
+  完整 block-state 注册表等价只覆盖当前 fixture 的状态（gold/lapis/diamond/oak_log[axis=x]），
+  未做全 26.3 registry 生成；Runtime 激活仍是 env developer gate，无用户选择/快照/绑定
+  （M2）；H1 适配 (M3)；`terrain-fill` 的 spawn 逻辑/3D/2D 编辑器 (M4/M5a)。因此 M1 不标 closed。
+  探针 fixture 不发行、不叫 Backrooms；所有 fixture/世界/日志都在 `build/`。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
