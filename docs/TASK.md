@@ -140,6 +140,17 @@
 - 判据：`npm test` 13/13、Electron smoke 通过，截图/JSON 记录 viewport、64%→77% zoom、
   gutter 22 行与 39 个 highlight span。证据见 STATUS GL2.24。
 
+## GL3.01 自定义维度数据包 spike（closed）
+
+- [x] 从 26.3 客户端 jar 读取真实 schema/pack_version（data_major 121），生成最小数据包
+  （dimension 文件夹）并在 vanilla runtime rig 服务端加载。
+- [x] RCON `execute in glabtest:test_world run forceload add 0 0` 成功并生成
+  `world/dimensions/glabtest/test_world/region/*.mca`。
+- [x] 追加克隆的自定义 `dimension_type` 与自定义 `noise_settings`（final_density=0.0 probe），
+  新维度 forceload 成功、无解析错误；证明 dimension 目录方式在 26.3 仍可用。
+- [ ] 下一步：WorldProfile schema + 编辑器页 + 把 GeneratorLabDensity 接入自定义维度 runtime；
+  未做，不在此声明。判据/证据见 STATUS GL3.01。
+
 ## GL2.23 Codex 剩余审计批量修复（closed：P0/P1；P2/发行 paused）
 
 > 依据 `build/generatorlab/v2/codex-remaining-2026-12-20.md`（HEAD ea7629a 的只读审计）。

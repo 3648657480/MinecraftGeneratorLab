@@ -268,6 +268,37 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL3.01 自定义维度数据包 spike（closed）
+
+下一步「普通生成器编辑器/自定义维度」的第一个服务端 spike，目标只是确认 26.3 的数据包加载路径，
+还没有把 GeneratorLab Java 生成器接进新维度。
+
+- 26.3 客户端 jar 的 `version.json` 给出 `pack_version.data_major=121`；`pack.mcmeta` 写
+  `min_format/max_format: 121`。原版 `worldgen/noise_settings/overworld.json` 的 26.3 字段是
+  `material_rule`、`noise {min_y,height}`、8 项 `noise_router`（含 `final_density`）；
+  `dimension_type/overworld.json` 带 `attributes`/`timelines`；默认维度在
+  `worldgen/world_preset/normal.json`（jar 内也有 68 biome / 242 feature / 274 placed_feature 等）。
+- 最小数据包 `glabtest`（`pack.mcmeta` + `data/glabtest/dimension/test_world.json`）放进世界的
+  `datapacks/` 后，`generatorlab-runtime-rig`（MC 26.3 + Fabric Loader 0.19.5，空生成器库）启动；
+  RCON：
+  `execute in glabtest:test_world run forceload add 0 0` → marked chunk；`forceload query` 确认；
+  保存后生成 `world/dimensions/glabtest/test_world/region/r*.mca`。无 ERROR/未解析警告。
+- 再测自定义类型：从原版 `dimension_type/overworld.json` 克隆成 `glabtest:test_type`，从
+  `noise_settings/overworld.json` 克隆成 `glabtest:test_settings` 并把 `final_density` 改成 `0.0`，
+  新维度 `glabtest:test_custom` 引用两者。服务端再次启动 Done (2.155s)，RCON forceload 成功，
+  保存后 `dimensions/glabtest/test_custom/region/r*.mca` 存在（约 0.7–0.8MB/region），无解析错误。
+  说明 **26.3 的 `dimension` 目录方式（无需新 world preset）仍可用**，自定义
+  `dimension_type` 与 `noise_settings` 都被接受。此 probe 的 `final_density=0.0` 只用于验证解析，
+  没有用它做地形质量断言。
+- 产物/证据：`build/generatorlab/v3/spike-pack/`、`spike-server-2.log`（原版设置维度）、
+  `spike-server-custom.log`（自定义类型/noise_settings）、`spike-rcon-dim.log`、`spike-rcon-custom.log`。
+  测试用的 runtime-rig `config/generatorlab.properties` 曾暂移（避免空库被旧 rolling_hills 配置拦住）后已恢复；
+  `server.properties` level-name 已恢复 `world-runtime-snapshot-test2`。spike 世界留在 rig run 目录。
+- **未做**：GeneratorLab Java 生成器接入自定义维度（datapack JSON 只能引用原版 JSON density function；
+  要让 `final_density` 用 `GeneratorLabDensity`，下一步需要在 runtime 注册维度并用 mixin/registry
+  把该维度的 `NoiseRouter.final_density` 指向生成器，或注册自定义 density function codec）；
+  未做 H1、未做 world preset 方式、未做编辑页/WorldProfile schema。
+
 ## GL2.24 编辑器前端体验重做（closed；人工点选未做）
 
 内测反馈：整体前端样式难看；节点操作没有视口；Java 源码没有行号/高亮；滚动逻辑奇怪。
