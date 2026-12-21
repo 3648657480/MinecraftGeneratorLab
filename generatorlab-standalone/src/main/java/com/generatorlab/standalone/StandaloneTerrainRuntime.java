@@ -137,8 +137,18 @@ public final class StandaloneTerrainRuntime {
         if (point.y() < minY || point.y() + 1 >= minY + overworld.getHeight()) {
             throw new IllegalStateException("terrain spawn Y out of world bounds: " + point);
         }
+        BlockPos feet = new BlockPos(point.x(), point.y(), point.z());
+        overworld.getChunk(feet.getX() >> 4, feet.getZ() >> 4);
+        BlockState below = overworld.getBlockState(feet.below());
+        if (!below.isSolidRender() || !overworld.getBlockState(feet).isAir()
+                || !overworld.getBlockState(feet.above()).isAir()) {
+            System.out.println("[GeneratorLab] terrain spawn rejected unsafe point " + point.x() + ","
+                    + point.y() + "," + point.z() + "; keeping vanilla spawn");
+            System.out.flush();
+            return;
+        }
         server.getWorldData().overworldData().setSpawn(LevelData.RespawnData.of(Level.OVERWORLD,
-                new BlockPos(point.x(), point.y(), point.z()), 0.0f, 0.0F));
+                feet, 0.0f, 0.0F));
         System.out.println("[GeneratorLab] terrain spawn applied " + point.x() + "," + point.y() + "," + point.z());
         System.out.flush();
     }

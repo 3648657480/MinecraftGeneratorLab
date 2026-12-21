@@ -214,7 +214,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     7,6,9；保存后读 level.dat `Data.spawn.pos=[7,6,9]`，dimension overworld。
     未做 solid/headroom/chunk 安全校验和 fallback，H1 spawn 未接线；默认 spawn absent 时
     不覆盖原版（A pack 未改）。证据 `m5-spawn-*.log`、`spawn-document.json`。
+  - [x] M5a spawn 安全校验：`applySpawn` 先加载目标 chunk；要求脚下 `isSolidRender()`、
+    feet/head `isAir()`，否则打印 `terrain spawn rejected unsafe point …; keeping vanilla spawn`
+    并不写世界出生点。Runtime 1.0.20。有效 fixture 仍 applied 7,6,9 / Done 1.082s；
+    新 `bad_spawn_terrain`（返回 8,6,8，脚下空气）→ rejected，Done 0.889s；保存后 level.dat
+    spawn pos=[96,3,16]（原版搜索），不是 8,6,8。证据 `m5-spawn-safe-*.log`、
+    `m5-bad-spawn-*.log`、`m5-bad-spawn-leveldat.log`。
   - [ ] M5a 剩余：安全出生点的实际落脚安全校验/fallback、H1 接线、编辑器声明/配置。
+    当前只查单点 solid/headroom，没有搜索附近安全点或持久化校验结果。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
 - 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
   不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在

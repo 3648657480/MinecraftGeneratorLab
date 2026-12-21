@@ -678,7 +678,7 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   confirmation 独立测试（仅 core 精确匹配 + 缺确认拒绝）；H1 enabled 路径代码接线但未实测；
   M5a 安全出生点尚未实现（API default spawn 未使用）。下一步继续开关/安全出生点。
 
-### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点
+### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 
 Runtime 1.0.19（`generatorlab-runtime-rig/build.gradle`）。`StandaloneServerMixin` 在
 `createLevels` RETURN 调 `StandaloneTerrainRuntime.applySpawn`：用 overworld 的
@@ -695,8 +695,19 @@ new BlockPos(x,y,z),0,0))` 并打印 `[GeneratorLab] terrain spawn applied x,y,z
   （`m5-spawn-leveldat.log`）。证据：`m5-spawn-compile1.log`、`m5-spawn-build.log`、
   `m5-spawn-pack-build.log`、`m5-spawn-install.log`、`m5-spawn-server.log`、
   `m5-spawn-rcon.log`、`m5-spawn-leveldat.log`。
-- **边界**：只做 Y 范围检查；没有检查脚底 solid/头部空气/区块是否生成、没有安全搜索或
-  fallback；H1 spawn 未接线；没有编辑器表单/确认/文档说明；M5a 未关闭。
+- **边界**：单点校验脚底 solidRender + feet/head air + 目标 block Y 边界并加载目标 chunk；
+  没有附近安全点搜索/更广碰撞形状校验/持久化校验结果；H1 spawn 未接线；没有编辑器表单/
+  确认/文档说明；M5a 未关闭。
+- **安全校验更新（Runtime 1.0.20）**：`applySpawn` 先 `getChunk(feet>>4)` 加载目标区块，
+  再要求脚下 `below.isSolidRender()` 与 feet/head `isAir()`；失败时日志
+  `terrain spawn rejected unsafe point 8,6,8; keeping vanilla spawn` 并保持原版出生点。
+  有效 fixture (7,6,9，脚下 oak_log) 仍 `terrain spawn applied 7,6,9`、Done (1.082s)。
+  新 fixture `bad_spawn_terrain` 返回 (8,6,8)（脚下空气），Run Done (0.889s) 且 rejected；
+  保存后 level.dat `spawn.pos=[96,3,16]`（vanilla 搜索），不是 (8,6,8)。证据：
+  `m5-spawn-safe-compile.log`、`m5-spawn-safe-build.log`、`m5-spawn-safe-server.log`、
+  `m5-bad-spawn-pack-build.log`、`m5-bad-spawn-server.log`、`m5-bad-spawn-leveldat.log`。
+  Runtime rig server.properties/config 已恢复。当前仍没有附近安全点搜索/更广校验/H1 spawn/编辑器配置，
+  M5a 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
