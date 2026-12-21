@@ -784,6 +784,28 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   （`m6-cross-process-lock-test.log`、`m6-cross-lock-full.log`、
   `m6-core-test-summary3.txt`）。
 
+### GL3.10 Round 29 回归快照（非最终矩阵；目标仍未完成）
+
+本轮只复跑已有入口，不改功能：
+
+- `:generatorlab-core:installDist` 成功；`editor` npm test **24/24**、Electron smoke
+  **`TERRAIN SMOKE OK`**（`m6-final-installDist.log`、`m6-final-editor-test.log`、
+  `m6-final-editor-smoke.log`）。
+- Runtime 1.0.23 在已绑定 `world-m2-a` 启动：`terrain-bound … density=skipped` /
+  `Done (0.622s)`（此前轮 M5 mobs regression 证据 `m5-mobs-regression-server.log`）。
+- H1 当前代码在已绑定 `world-m3-h1-select` 启动：`bound-world id=m1_fixture
+  terrainHash=fb532aa3…`、`world-bootstrap … enabled=true`、`Done (0.927s)`
+  （`m6-final-h1-server.log`）；H1 `server.properties` 已恢复。
+- 当前 core 全量：**51 tests / 0 failures**（TerrainCoreTest 11）；证据
+  `m6-cross-lock-full.log`、`m6-core-test-summary3.txt`。
+
+**仍未完成 / 不能宣称整体完成**：M2 的用户可见 GUI picker 与集成客户端 timing；
+M3 的 H1 创建界面选择、实际非零/移动 frame 失败、宽坐标/其他冲突 provider；M4 的
+原生对话框实点/ZIP 按钮 UI E2E；M5 的独立 `carvers`、`features`、`structures` 开关、
+编辑器独立开关 UI、mobs entity-count 证据、H1 不安全 spawn 单独证据、附近安全点搜索；
+M6 的已有 binding 失败回滚、managed 部分损坏恢复、全矩阵回归与最终关闭评审。
+因此 goal 保持 active，不标 complete；这轮只提供下一轮/收尾的回归基线。
+
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
 - 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选

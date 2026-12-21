@@ -271,6 +271,11 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `m6-cross-lock-full.log`、`m6-core-test-summary3.txt`）。
   - [ ] M6 剩余：已存在 binding 的安装失败回滚证明、managed 部分损坏
     修复/恢复证明、其他异常注入路径、全矩阵回归与最终关闭评审。
+  - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
+    （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
+    `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
+    证据 `m6-final-*.log`。这不是完整矩阵；M2 GUI picker、M3 H1 创建 UI/非零 frame、
+    M5 独立 carvers/features/structures、M6 已有 binding 回滚/损坏恢复仍未完成。
   - [x] M6 安装文件锁：`TerrainWorldStore.install` 对
     `terrain/.install.lock` 用 `FileChannel.tryLock`；占用或同 JVM overlapping 抛
     GeneratorLabException，try-with 释放。新测试
