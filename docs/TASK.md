@@ -1,7 +1,31 @@
 # H1 / GeneratorLab v2 本轮清单
 
-> 定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)；v1 已 closed，证据在 [STATUS.md](STATUS.md)。
-> 本轮状态 **in progress**。每项判据通过后才勾选；探针/世界/日志只留 `build/generatorlab/v2/`。
+> 历史 v2 定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)；GL2 工作流状态以 [STATUS.md](STATUS.md) 为准。
+> 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
+> [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
+
+## GL3.10 Terrain Pack v1（in progress；长计划已定稿，M0 未开始）
+
+用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
+`<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；
+普通坐标；原版 worldgen 开关默认关、开启需确认；可选安全出生点；2D 方块预览；Backrooms 只是
+能力例子，不发行 Backrooms 内容。参考 [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)（中英标题 +
+GPT/Codex 完整英文计划）与 STATUS GL3.10。
+
+- [ ] **M0** 26.3 主世界内嵌数据包 + overwrite 方块写入阶段的技术门 spike（最高不确定性）；
+  证据：服务端 RCON/保存区块体积、原版阶段开关、Nether/End 未受影响、重启后包仍生效。
+  未通过 M0 不得开始 M1；若替代方案失败则暂停并记录边界。
+- [ ] **M1** Runtime 最小垂直切片：共享 API/编译/验证、方块写入、CLI 期望体积；
+  证据：编译→打包→验证→启动→生成→保存→重开、跨区块接缝/负坐标体积一致。
+- [ ] **M2** Runtime 创建选择、快照/绑定/受管数据包、旧生成器路径兼容。
+- [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。
+- [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
+- [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
+  开关独立证据、伪造确认拒绝。
+- [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。
+- 判据：完整物块体积（含 air）在 core/cli、Runtime、H1 同种子/坐标一致；旧密度/自定义维度路径
+  不回归；具体每阶段入口/文件/证据见长计划。计划来源：GPT/Codex 计划文件已在
+  `build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。
 
 ## GL2.00 设计冻结
 

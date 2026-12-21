@@ -268,6 +268,35 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL3.10 Terrain Pack v1 长计划（in progress；planning complete，M0 未开始）
+
+用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
+维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
+在 Runtime 与 H1 中选择并直接替换主世界。WorldProfile v1 的自定义维度走独立实验能力，不作为
+本工作流主线。
+
+已确认边界（2026-12-21 用户答复）：
+
+1. 第一版用现有 Java 编辑器写方块级 `TerrainGenerator`，可少量参数化模板；不做可视化方块图。
+2. manifest 声明原版 worldgen 开关；用户自定义地形默认关闭，开启需确认并记录。
+3. H1 只要求普通主世界坐标，不要求 FarLands 宽坐标/移动 frame/自定义 Y。
+4. 可选生成器安全出生点契约。
+5. 2D 方块级 X-Y/X-Z/俯视预览，3D 以后。
+6. 普通方块/常见 block state、每区块纯函数、跨区块坐标数学；block entity/结构模板/自定义
+   biome/surface rule/feature 以后。
+7. Backrooms 不发行；测试只用 build 下合成 fixture。
+8. 地形包放 `<versionDir>/generatorlab/terrains/<id>/<hash>/`：manifest、可编辑源码/编译类、
+   内嵌 `datapack/`、README；H1 世界创建与 Runtime 选择；世界绑定 id@hash 并快照。
+9. 直接替换主世界，一个世界一个包，只影响新建世界；下界/末地/玩法/资源保持原版；旧世界不迁移。
+
+GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落盘：
+[TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。原始 artifact
+`build/generatorlab/v3/codex-terrain-long-plan.md`（未提交）。计划定义 DoD、包/API 形状、M0–M6
+门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。**尚未改任何地形实现代码**；
+当前指针：start M0（最高不确定性：主世界内嵌数据包如何在 registry 前加载/覆盖，主世界方块写入
+钩子的确切阶段，H1 零 frame 与 Runtime 语义；未通过 M0 不开始 M1）。规划时所有共享 rig 状态
+未动；本工作流状态在 TASK GL3.10。
+
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
 - 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选
