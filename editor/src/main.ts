@@ -417,8 +417,16 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' nodes:document.querySelectorAll(".gnode").length,'
       + ' edges:document.querySelectorAll("#graph-edges path").length,'
       + ' palette:document.querySelectorAll("#graph-palette button").length,'
+      + ' zoom:document.getElementById("graph-zoom-label")?.textContent,'
+      + ' transform:document.getElementById("graph-world")?.style.transform,'
+      + ' viewport:document.getElementById("graph-viewport")?.clientWidth,'
       + ' meta:document.getElementById("author-preview-meta")?.textContent,'
       + ' inspector:document.getElementById("graph-inspector")?.textContent})');
+    const graphZoomTest = await js(
+      '(()=>{const before=document.getElementById("graph-zoom-label")?.textContent;'
+      + ' document.getElementById("graph-zoom-in").click(); const after=document.getElementById("graph-zoom-label")?.textContent;'
+      + ' document.getElementById("graph-fit").click(); return {before, after};})()');
+    graphInfo.zoomControl = graphZoomTest;
     await fs.writeFile(path.join(outDir, 'editor-author-graph.json'),
       JSON.stringify(graphInfo, null, 2) + '\n', 'utf8');
     await js('document.getElementById("author-mode-java").click()');
@@ -440,6 +448,8 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       '({status:document.getElementById("status")?.textContent,'
       + ' mode:document.getElementById("author-mode-java")?.className,'
       + ' sourceChars:document.getElementById("java-source")?.value.length,'
+      + ' gutterLines:document.getElementById("java-gutter")?.textContent.split("\\n").length,'
+      + ' highlightSpans:document.querySelectorAll("#java-highlight span").length,'
       + ' diagnostics:document.getElementById("java-diagnostics")?.textContent,'
       + ' meta:document.getElementById("author-preview-meta")?.textContent})');
     await fs.writeFile(path.join(outDir, 'editor-author-java.json'),

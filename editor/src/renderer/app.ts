@@ -157,6 +157,8 @@ let pendingJavaAction: (() => void) | null = null;
 let authorPreviewTimer: number | undefined;
 let authorPreviewSeq = 0;
 let authorLastPreview: { xy: PreviewData; xz: PreviewData; view: PreviewView } | null = null;
+const graphView = { x: 20, y: 20, zoom: 1 };
+let graphViewNeedsFit = true;
 
 const initialView: PreviewView = {
   seed: '1729',
@@ -937,6 +939,55 @@ function javaEntryPath(doc: JavaDocument): string {
   return doc.source.entryClass.replace(/\./g, '/') + '.java';
 }
 
+const JAVA_KEYWORDS = 'abstract|assert|break|case|catch|class|continue|default|do|else|enum|extends|final|finally|for|goto|if|implements|import|instanceof|interface|native|new|package|private|protected|public|return|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|volatile|while|record|sealed|permits';
+const JAVA_TYPES = 'boolean|byte|char|double|float|int|long|short|void|String|BigDecimal|BigInteger|Object|Math|StrictMath|List|Map|Set|ConcurrentHashMap|ExactGradientNoise|ExactMath|DensityGenerator|SamplePoint|Long|Integer|Double|Float|Boolean';
+const JAVA_TOKEN = new RegExp(
+  '(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)'
+  + '|("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')'
+  + '|(@[A-Za-z_$][\\w$]*)'
+  + '|(\\b(?:' + JAVA_KEYWORDS + ')\\b)'
+  + '|(\\b(?:' + JAVA_TYPES + ')\\b)'
+  + '|(\\b\\d[\\d_]*(?:\\.[\\d_]*)?(?:[eE][+-]?\\d+)?[fFdDlL]?\\b)',
+  'g',
+);
+
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function highlightJava(source: string): string {
+  let out = '';
+  let last = 0;
+  JAVA_TOKEN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = JAVA_TOKEN.exec(source))) {
+    out += escapeHtmlText(source.slice(last, match.index));
+    const token = match[0];
+    const kind = match[1] ? 'tok-comment' : match[2] ? 'tok-string' : match[3] ? 'tok-annotation'
+      : match[4] ? 'tok-keyword' : match[5] ? 'tok-type' : 'tok-number';
+    out += '<span class="' + kind + '">' + escapeHtmlText(token) + '</span>';
+    last = JAVA_TOKEN.lastIndex;
+  }
+  return out + escapeHtmlText(source.slice(last));
+}
+
+function syncJavaEditorScroll(): void {
+  const textarea = byId<HTMLTextAreaElement>('java-source');
+  const highlight = byId<HTMLElement>('java-highlight');
+  highlight.scrollTop = textarea.scrollTop;
+  highlight.scrollLeft = textarea.scrollLeft;
+  byId<HTMLElement>('java-gutter').scrollTop = textarea.scrollTop;
+}
+
+function updateJavaEditorView(): void {
+  const textarea = byId<HTMLTextAreaElement>('java-source');
+  const text = textarea.value;
+  byId<HTMLElement>('java-highlight').innerHTML = highlightJava(text);
+  const lineCount = text.split('\n').length;
+  byId<HTMLElement>('java-gutter').textContent = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join('\n');
+  syncJavaEditorScroll();
+}
+
 async function ensureAuthorLoaded(): Promise<void> {
   if (authorGraph) {
     return;
@@ -947,6 +998,7 @@ async function ensureAuthorLoaded(): Promise<void> {
       throw new Error('示例不是 generatorlab.graph/1');
     }
     authorGraph = example as GraphProject;
+    graphViewNeedsFit = true;
     if (activeTab === 'author') {
       renderAuthor();
       scheduleAuthorPreview(80);
@@ -1002,10 +1054,23 @@ function wireAuthorEvents(): void {
       return;
     }
     authorJava.source.files[javaEntryPath(authorJava)] = byId<HTMLTextAreaElement>('java-source').value;
+    updateJavaEditorView();
     const diagnostics = byId('java-diagnostics');
     diagnostics.className = 'diagnostics';
     diagnostics.textContent = '正在编译…';
     scheduleAuthorPreview(650);
+  });
+  byId<HTMLTextAreaElement>('java-source').addEventListener('scroll', syncJavaEditorScroll);
+  byId<HTMLTextAreaElement>('java-source').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') {
+      return;
+    }
+    event.preventDefault();
+    const textarea = event.currentTarget as HTMLTextAreaElement;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    textarea.setRangeText('    ', start, end, 'end');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
   });
   const check = byId<HTMLInputElement>('java-warning-check');
   const ok = byId<HTMLButtonElement>('java-warning-ok');
@@ -1027,6 +1092,7 @@ function wireAuthorEvents(): void {
     renderAuthor();
   });
   buildGraphPalette();
+  wireGraphViewport();
 }
 
 function showJavaWarning(after: () => void): void {
@@ -1094,6 +1160,7 @@ function renderJavaEditor(): void {
   const path = javaEntryPath(authorJava);
   const text = authorJava.source.files[path] ?? Object.values(authorJava.source.files)[0] ?? '';
   byId<HTMLTextAreaElement>('java-source').value = text;
+  updateJavaEditorView();
   byId('java-info').textContent = 'entryClass=' + authorJava.source.entryClass + ' · '
     + Object.keys(authorJava.source.files).length + ' file(s) · apiVersion=' + authorJava.apiVersion;
   const diagnostics = byId('java-diagnostics');
@@ -1108,6 +1175,7 @@ async function loadAuthorExample(): Promise<void> {
       authorGraph = example as GraphProject;
       selectedNodeId = null;
       authorFilePath = null;
+      graphViewNeedsFit = true;
     } else {
       const example = await window.glab.example('java');
       authorJava = example as JavaDocument;
@@ -1394,6 +1462,123 @@ function deleteGraphNode(id: string): void {
   scheduleAuthorPreview(120);
 }
 
+function applyGraphViewport(): void {
+  const world = byId<HTMLElement>('graph-world');
+  world.style.transform = 'translate(' + graphView.x + 'px, ' + graphView.y + 'px) scale(' + graphView.zoom + ')';
+  const label = byId<HTMLElement>('graph-zoom-label');
+  if (label) {
+    label.textContent = Math.round(graphView.zoom * 100) + '%';
+  }
+}
+
+function zoomGraphAt(screenX: number, screenY: number, factor: number): void {
+  const oldZoom = graphView.zoom;
+  const nextZoom = Math.min(2.6, Math.max(0.3, oldZoom * factor));
+  if (nextZoom === oldZoom) {
+    return;
+  }
+  const worldX = (screenX - graphView.x) / oldZoom;
+  const worldY = (screenY - graphView.y) / oldZoom;
+  graphView.zoom = nextZoom;
+  graphView.x = screenX - worldX * nextZoom;
+  graphView.y = screenY - worldY * nextZoom;
+  applyGraphViewport();
+}
+
+function zoomGraphCenter(factor: number): void {
+  const wrap = byId<HTMLElement>('graph-viewport');
+  zoomGraphAt(wrap.clientWidth / 2, wrap.clientHeight / 2, factor);
+}
+
+function fitGraphView(): void {
+  const graph = authorGraph;
+  const wrap = byId<HTMLElement>('graph-viewport');
+  if (!graph) {
+    return;
+  }
+  if (graph.nodes.length === 0) {
+    graphView.x = 20;
+    graphView.y = 20;
+    graphView.zoom = 1;
+    applyGraphViewport();
+    return;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const node of graph.nodes) {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + 174);
+    maxY = Math.max(maxY, y + 96);
+  }
+  const width = Math.max(1, wrap.clientWidth || 800);
+  const height = Math.max(1, wrap.clientHeight || 500);
+  const padding = 26;
+  const zoom = Math.max(0.3, Math.min(1.12,
+    Math.min((width - padding * 2) / (maxX - minX), (height - padding * 2) / (maxY - minY))));
+  graphView.zoom = zoom;
+  graphView.x = (width - (maxX - minX) * zoom) / 2 - minX * zoom;
+  graphView.y = (height - (maxY - minY) * zoom) / 2 - minY * zoom;
+  applyGraphViewport();
+}
+
+function wireGraphViewport(): void {
+  const wrap = byId<HTMLElement>('graph-viewport');
+  wrap.addEventListener('mousedown', (event) => {
+    if ((event.button !== 0 && event.button !== 1) || event.target instanceof Element
+      && (event.target.closest('.gnode') || event.target.closest('.graph-hud'))) {
+      return;
+    }
+    event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originalX = graphView.x;
+    const originalY = graphView.y;
+    let moved = false;
+    wrap.classList.add('panning');
+    const move = (moveEvent: MouseEvent): void => {
+      if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) {
+        moved = true;
+      }
+      graphView.x = originalX + moveEvent.clientX - startX;
+      graphView.y = originalY + moveEvent.clientY - startY;
+      applyGraphViewport();
+    };
+    const up = (): void => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      wrap.classList.remove('panning');
+      if (!moved && selectedNodeId) {
+        selectedNodeId = null;
+        renderGraph();
+      }
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+  wrap.addEventListener('wheel', (event) => {
+    if (event.target instanceof Element && event.target.closest('.graph-hud')) {
+      return;
+    }
+    event.preventDefault();
+    const rect = wrap.getBoundingClientRect();
+    zoomGraphAt(event.clientX - rect.left, event.clientY - rect.top, Math.exp(-event.deltaY * 0.0012));
+  }, { passive: false });
+  byId<HTMLButtonElement>('graph-zoom-in').addEventListener('click', () => zoomGraphCenter(1.2));
+  byId<HTMLButtonElement>('graph-zoom-out').addEventListener('click', () => zoomGraphCenter(1 / 1.2));
+  byId<HTMLButtonElement>('graph-fit').addEventListener('click', () => fitGraphView());
+  byId<HTMLButtonElement>('graph-reset-view').addEventListener('click', () => {
+    graphView.x = 20;
+    graphView.y = 20;
+    graphView.zoom = 1;
+    applyGraphViewport();
+  });
+}
+
 function renderGraph(): void {
   if (!authorGraph) {
     return;
@@ -1468,8 +1653,8 @@ function renderGraph(): void {
       const originalX = node.x ?? 0;
       const originalY = node.y ?? 0;
       const move = (moveEvent: MouseEvent): void => {
-        node.x = originalX + moveEvent.clientX - startX;
-        node.y = originalY + moveEvent.clientY - startY;
+        node.x = originalX + (moveEvent.clientX - startX) / graphView.zoom;
+        node.y = originalY + (moveEvent.clientY - startY) / graphView.zoom;
         div.style.left = String(node.x) + 'px';
         div.style.top = String(node.y) + 'px';
         drawGraphEdges();
@@ -1486,6 +1671,11 @@ function renderGraph(): void {
       document.addEventListener('mouseup', up);
     });
     canvas.appendChild(div);
+  }
+  applyGraphViewport();
+  if (graphViewNeedsFit && byId<HTMLElement>('graph-viewport').clientWidth > 0) {
+    graphViewNeedsFit = false;
+    fitGraphView();
   }
   drawGraphEdges();
   renderGraphInspector();
@@ -1521,9 +1711,10 @@ function drawGraphEdges(): void {
       path.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + curve) + ' ' + y1 + ', '
         + (x2 - curve) + ' ' + y2 + ', ' + x2 + ' ' + y2);
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', '#4d76b3');
-      path.setAttribute('stroke-width', '1.5');
-      path.setAttribute('opacity', '0.85');
+      const connected = sourceId === selectedNodeId || target.id === selectedNodeId;
+      path.setAttribute('stroke', connected ? '#e6a45c' : '#566c8d');
+      path.setAttribute('stroke-width', connected ? '2' : '1.4');
+      path.setAttribute('opacity', connected ? '1' : '0.8');
       svg.appendChild(path);
     }
   }

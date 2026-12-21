@@ -268,6 +268,25 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL2.24 编辑器前端体验重做（closed；人工点选未做）
+
+内测反馈：整体前端样式难看；节点操作没有视口；Java 源码没有行号/高亮；滚动逻辑奇怪。
+
+- **视觉**：重写 `editor/src/renderer/styles.css` 为石墨深灰配色（Blender/Photoshop 式工作区）：
+  56px 顶栏、更小圆角、细边框、低饱和强调色、紧凑面板/控件、细滚动条和明显 focus 状态；
+  `overscroll-behavior: contain`，侧栏/内容/代码/图视口各自滚动，互不串滚。
+- **节点视图口**：`graph-world` 包住视口内容并 `translate/scale`；空白拖动平移、滚轮以鼠标为中心缩放
+  （0.3–2.6）、HUD 放大/缩小/适配视图/100%；节点拖拽坐标按 zoom 换算；选中节点连线用强调色；
+  首次载入自动 fit 全部节点。旧固定 1600×1000 滚动画布已移除。
+- **Java 源码编辑器**：代码区改成行号 gutter + 高亮层 + 透明 textarea 叠加；支持注释/字符串/字符/
+  annotation/Java 关键字/类型/数字着色，左右与垂直滚动同步、Tab 插入 4 空格、`wrap=off`、固定高度。
+  `renderJavaEditor` 与输入事件都刷新行号/高亮。
+- **证据**：`npm test` 13/13（[ui-test1.log](../build/generatorlab/v2/ui-test1.log)）、Electron smoke
+  通过（[ui-smoke1.log](../build/generatorlab/v2/ui-smoke1.log)）；新截图
+  `build/generatorlab/m3/editor-smoke.png`、`build/generatorlab/m4/editor-author-graph.png`、
+  `editor-author-java.png`。smoke JSON 记录图视口 `viewport=871`、zoom 按钮 64%→77%、非空 transform；
+  Java gutter 22 行、highlight spans 39。未做真实人工滚轮/拖动点击验收，字体跨系统未验收。
+
 ## GL2.23 剩余审计修复（closed：P0/P1 主体；剩余 P2/发行 paused）
 
 - 版本 JSON、客户端 JAR 和版本内写入路径检查普通文件类型、真实路径与祖先，拒绝 junction

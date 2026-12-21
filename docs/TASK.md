@@ -129,6 +129,17 @@
 - [x] 细节修正（GL2.22）：编辑器版本生成器管理器：列内置五项（不可删）+ 自定义包、删除包、
   添加当前生成器（自动 H1/独立模式）；测试 9 项通过（editor-test14）、smoke 通过，GUI 未实点。
 
+## GL2.24 内测前端体验修复（closed）
+
+- [x] 样式重写：石墨深灰 Blender/Photoshop 式视觉、紧凑面板、低饱和强调、细滚动条、focus 状态；
+  各滚动容器隔离 overscroll。
+- [x] 节点图视口：空白拖动平移、滚轮以鼠标为中心缩放 0.3–2.6、缩放 HUD/适配视图/重置 100%、
+  节点拖动按 zoom 换算、选中连线强调、首次自动适配。
+- [x] Java 编辑器：行号 gutter、语法高亮（注释/字符串/annotation/关键字/类型/数字）、
+  高亮与行号滚动同步、Tab 四空格、wrap=off。
+- 判据：`npm test` 13/13、Electron smoke 通过，截图/JSON 记录 viewport、64%→77% zoom、
+  gutter 22 行与 39 个 highlight span。证据见 STATUS GL2.24。
+
 ## GL2.23 Codex 剩余审计批量修复（closed：P0/P1；P2/发行 paused）
 
 > 依据 `build/generatorlab/v2/codex-remaining-2026-12-20.md`（HEAD ea7629a 的只读审计）。
