@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 剩余 paused，M4 编辑器切片进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2剩余 paused，M3 dedicated H1/M4 编辑器进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -593,6 +593,33 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
 - **M4 未做**：原生目录/确认/文件对话框实点、ZIP/保存/打开按钮的 UI E2E、未从导入 pack
   自动回填源码（导入只显示 hash/配置）；Minecraft 客户端目视；H1 选择/激活仍属 M3/M4 后续；
   GUI 世界 picker 仍是 M2 paused 边界。
+
+### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
+
+证据目录 `build/generatorlab/v3/terrain/M3/`（未提交）。H1 适配复用 core 的
+TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相同的
+`generatorlab-export/terrain/binding.json` + snapshot + managed datapack 格式。
+
+- 新 `com.farlands.g1.worldgen.terrain.H1TerrainRuntime`：`locateWorldDir`（server.properties
+  level-name，或 env `GENERATORLAB_H1_TERRAIN_WORLD_DIR`）→ readBinding → `TerrainPack.read`
+  snapshot 校验 → loaded；`fillChunk` 用 `TerrainBuffer.fill` + `BlockStateParser` 写 sections/
+  block counts/prime heightmaps。
+- 新 mixins：`H1TerrainBootstrapMixin`（WorldLoader.load HEAD，ensureManagedPack、reload
+  PackRepository、enable managed pack，pre-registry）、`H1TerrainGenerationMixin`
+  （NoiseBasedChunkGenerator.buildTerrain HEAD cancel+fill）、`H1TerrainDecorationMixin`
+  （默认 off 取消 applyBiomeDecoration）；注册 `farlands-world.mixins.json`。
+- 实测：pack A 用 CLI `terrain-install-world` 安装到 `mod/run/world-m3-h1-terrain` 并复用
+  world-v2-mc263 的 farlands.properties；H1 `:mod:runServer` 无 env，日志
+  `[GeneratorLab] generatorlab-h1-terrain-v1 bound-world id=m1_fixture terrainHash=fb532aa3…`、
+  `world-bootstrap … packId=file/generatorlab-terrain-fb532aa3… enabled=true`；
+  `[Frame] ... section=Address[x=0,y=0,z=0]`、`noise=mc263`、`Done (1.041s)`。
+  RCON forceload 五个 signed seam chunk，逐 chunk 与 M1 CLI A 的 98,304 行排序后
+  `equal_sorted=True`（H1_ALL_EQUAL True）；SHA 同 Runtime 的
+  d3b2b154…/b9fbdeb0…/f5c68cd2…/224383d9…/c17feac7…。证据：`m3-h1-compile1.log`、
+  `m3-h1-server.log`、`m3-h1-rcon.log`、`m3-h1-parity.log`、`h1-states/`。
+  测试后 H1 `server.properties` 已恢复 `world-v2-perf-island-after`。
+- **M3 未完成**：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）；
+  拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

@@ -124,6 +124,21 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。
+  - [x] M3 dedicated H1 terrain adapter：`H1TerrainRuntime` + `H1TerrainBootstrapMixin`
+    （WorldLoader.load HEAD、server.properties level-name 读取 world binding/snapshot、
+    ensureManagedPack、reload PackRepository + enable managed pack）、`H1TerrainGenerationMixin`
+    （NoiseBasedChunkGenerator.buildTerrain HEAD 调 TerrainBuffer.fill 并写 sections/heightmaps）、
+    `H1TerrainDecorationMixin`（默认 off 取消 applyBiomeDecoration）；mixin 注册在
+    farlands-world.mixins.json。世界 `mod/run/world-m3-h1-terrain` 用 CLI terrain-install-world
+    预安装 A pack + 复用 world-v2-mc263 farlands.properties；`:mod:runServer` 无 env，
+    日志 bound-world/terrainHash `fb532aa3…`、world-bootstrap enabled=true、Done (1.041s)，
+    `[Frame] ... section=Address[x=0,y=0,z=0]` 零 frame、noise=mc263。forceload 五个 signed
+    seam chunk，与 M1 CLI A 同 98,304 行逐行 equal_sorted=True（H1_ALL_EQUAL True；SHA 同
+    d3b2b154… / b9fbdeb0… / f5c68cd2… / 224383d9… / c17feac7…）。证据
+    `build/generatorlab/v3/terrain/M3/`（m3-h1-compile1.log、m3-h1-server.log、m3-h1-parity.log、
+    h1-states/）。H1 rig server.properties 已恢复。
+  - [ ] M3 剩余：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）、
+    拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
   - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑
     `TerrainDocument` 编译、写 TerrainBundle、复制 datapack、算 digest/hash、写 terrain.json，
