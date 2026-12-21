@@ -160,6 +160,25 @@ ZIP 内含 `README.md`、neutral 生成器包、`standalone/mods/` runtime、`h1
   （不重打补丁），否则走独立 Fabric 模式。共享 `gameDir` 或无法确认的模式会拒绝并说明原因；
 - 删除不会刷新安装时生成的 README 列表，下一次安装会重写它。
 
+## 自定义维度（WorldProfile v1）
+
+编辑器第四页 **「④ 世界 World」** 为独立 Fabric 26.3 世界生成一个自定义维度。第一版支持固定
+生物群系和部分维度类型/noise settings 字段；右侧实时显示 `generatorlab.world/1` JSON。
+
+- **安装到存档…**：先退出世界，选择 `<versionDir>/saves/<world>/`（内有 `level.dat`）。编辑器从
+  该版本 26.3 客户端 jar 克隆原版 overworld 的 dimension_type/noise_settings，写
+  `<world>/datapacks/generatorlab-…/`（`pack.mcmeta` 的 min/max_format 为 121，以及
+  `dimension`、`dimension_type`、`worldgen/noise_settings` JSON），把维度 ID 合并进
+  `<world>/generatorlab-export/dimensions.json`，并写 `GENERATORLAB-WORLD-README.md`；
+  不覆盖已有数据包或其他维度 ID，数据包发布失败会回滚。**导出世界包 ZIP…** 生成同样的数据包、
+  dimensions 配置和 README，供手动安装。
+- **前提**：该世界已由 `generatorlab_runtime` 独立模式绑定生成器（含 GL3.02 自定义维度注入的
+  构建；Fabric 元数据版本 1.1.0）。自定义维度共用世界当前绑定的 GeneratorLab 生成器。
+  worldgen 数据需要离开并重新进入世界/重启服务器后才生效，传送到新维度：
+  `/execute in <dimensionId> run tp @s ~ ~ ~`。
+- **v1 边界**：每维度独立生成器/快照、H1 自定义维度、世界预设方式、多噪声生物群系布局、
+  surface/material rules、features、structures 均尚未实现；没有游戏客户端目视验收。
+
 ## 目录与持久化
 
 ```text
@@ -180,6 +199,9 @@ ZIP 内含 `README.md`、neutral 生成器包、`standalone/mods/` runtime、`h1
   generatorlab-export/
     binding.json
     snapshot/                      # 独立 runtime 世界快照
+    dimensions.json                # 使用当前绑定生成器的额外维度 ID（generatorlab.dimensions/1）
+  datapacks/generatorlab-…/         # WorldProfile 数据包（dimension / dimension_type / noise_settings）
+  GENERATORLAB-WORLD-README.md
 ```
 
 H1 创建世界时，FarLands 标签页的 noise 会显示生成器名称（来自包的 `generator.json`），
@@ -188,12 +210,14 @@ H1 创建世界时，FarLands 标签页的 noise 会显示生成器名称（来�
 
 ## 已验证与已知边界
 
-已通过的本地回归（2026-12-20）：
+已通过的本地回归（2026-12-21）：
 
-- editor `npm test`：**13 项通过**（含越界路径/junction、管理器会话、回滚、运行时哈希、marker/备份、改名模组、ZIP）；
+- editor `npm test`：**18 项通过**（含越界路径/junction、管理器会话、回滚、运行时哈希、marker/备份、改名模组、ZIP、WorldProfile 生成/合并/安装回滚）；
 - core 测试：**40 项 / 0 failure**；`:mod:compileJava`、`:generatorlab-standalone:compileJava`、Electron smoke 通过；
-- H1 和原版 vanilla 的 exact 轻量测试；真实独立 runtime 1.0.6 快照：新世界生成快照后移走库包并删除
+- H1 和原版 vanilla 的 exact 轻量测试；真实独立 runtime 1.0.7 快照：新世界生成快照后移走库包并删除
   `binding.json`，同世界重启能从快照恢复绑定；
+- 自定义维度：数据包 `generatorlab:worldprofile_accept` 在新鲜 26.3 世界加载、RCON forceload 成功，
+  router 日志为 `rolling_hills`，保存后区域文件含已生成区块（`build/generatorlab/v3/worldprofile-server*.log`）。
 - Codex 审查的 P0/P1 主体修复已提交，完整的复核结论见
   [docs/STATUS.md](docs/STATUS.md) `GL2.23`。
 

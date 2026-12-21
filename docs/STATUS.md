@@ -268,6 +268,34 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
+## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
+
+- 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选
+  26.3 版本的客户端 jar 克隆原版维度类型、噪声设置，保留原版 `final_density`，生成格式
+  121 的 `datapacks/generatorlab-<维度名>-<ID 摘要>/`。存档安装合并
+  `generatorlab-export/dimensions.json` 并写入 `GENERATORLAB-WORLD-README.md`。
+- `npm test` 18/18 通过，覆盖 ZIP、合并、冲突和数据包发布失败后的回滚。Electron smoke
+  通过全部四页，脚本验证 World 页的 schema、维度 ID 编辑与预览。
+  证据位于 `build/generatorlab/v3/` 的 `worldprofile-npm-test.log`、
+  `worldprofile-electron-smoke.log`、`editor-world-smoke.json` 和 `editor-world-smoke.png`。
+  lead 独立复跑：`lead-worldprofile-test2.log` 18/18、`lead-worldprofile-smoke.log` 通过，
+  重新查看 `editor-world-smoke.png`（World 页表单 + JSON 预览）。
+- 26.3 无头服务端验收使用新世界 `world-worldprofile-accept`，种子 1729，Fabric Loader
+  0.19.5，`rolling_hills`。导出的数据包从 Gradle 缓存的原版客户端 jar 生成。RCON 确认
+  `generatorlab:worldprofile_accept` 的 (0, 0) 已强制加载，router 日志为 `rolling_hills`，
+  保存后 `r.0.0.mca` 为 843776 字节，(0, 0) 有已生成的区块和方块状态。
+  `server.properties` 已逐字节还原，`level-name=world-runtime-snapshot-test2`。
+  同目录保存 `worldprofile-server-baseline.json`、`worldprofile-server.log`、
+  `worldprofile-rcon.log` 和 `worldprofile-server-evidence.json`。
+- 边界：该流程面向 standalone，所有列出的维度共用世界当前绑定的生成器。H1、每维度快照或
+  绑定、WorldProfile 文件存取均不在本轮范围。本轮未做 Minecraft 客户端视觉验收或 Electron
+  原生对话框手动点击测试。
+- 版本标识说明：rig 的本地 Maven 试装坐标是 `com.generatorlab:runtime:1.0.7`，而仓库
+  `VERSION` 与 `fabric.mod.json` 的 Fabric 元数据版本是 `1.1.0`（整个 H1/GeneratorLab
+  1.1.0 项目同此版本）。验收跑的就是这个含 GL3.02 注入改动的 runtime 构建；不需要寻找
+  人为的“1.0.7 Fabric 元数据”产物。面向玩家的 README 已改为“含 GL3.02 注入的构建”，
+  不再把内部试装坐标当成发布版本。Maven 坐标 1.0.7 与 UI 运行时构建对应同一 jar。
+
 ## GL3.02 自定义维度 runtime 注入 generator（closed）
 
 验证自定义维度不只是能加载，而且能让 GeneratorLab 生成器接管该维度的 final_density。

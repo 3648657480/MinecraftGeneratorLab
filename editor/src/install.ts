@@ -239,7 +239,7 @@ async function validatePatchedJar(file: string, original: string): Promise<void>
 
 type Rollback = Array<() => Promise<void>>;
 
-async function installTransaction<T>(directory: string, work: (rollback: Rollback) => Promise<T>): Promise<T> {
+export async function installTransaction<T>(directory: string, work: (rollback: Rollback) => Promise<T>): Promise<T> {
   return withVersionLock(directory, async () => {
     const rollback: Rollback = [];
     try {
@@ -262,7 +262,7 @@ async function installTransaction<T>(directory: string, work: (rollback: Rollbac
   });
 }
 
-async function replaceInstallText(target: string, value: string, rollback: Rollback): Promise<void> {
+export async function replaceInstallText(target: string, value: string, rollback: Rollback): Promise<void> {
   const previous = await checkedPath(target, 'file', true) ? await fs.readFile(target, 'utf8') : null;
   await writeFileAtomic(target, value);
   rollback.push(async () => {
@@ -736,7 +736,7 @@ Promise<Array<{ name: string; data: Buffer }>> {
   return out;
 }
 
-function buildZip(files: Array<{ name: string; data: Buffer }>, now: Date): Buffer {
+export function buildZip(files: Array<{ name: string; data: Buffer }>, now: Date): Buffer {
   const chunks: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;

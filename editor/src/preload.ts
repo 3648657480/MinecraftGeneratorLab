@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { defaultWorldProfile } from './world';
 
 contextBridge.exposeInMainWorld('glab', {
+  defaultWorldProfile,
+  worldExport: (profile: unknown) => ipcRenderer.invoke('glab:world-export', profile),
+  worldInstall: (profile: unknown) => ipcRenderer.invoke('glab:world-install', profile),
   info: () => ipcRenderer.invoke('glab:info'),
   templates: () => ipcRenderer.invoke('glab:templates'),
   presets: () => ipcRenderer.invoke('glab:presets'),

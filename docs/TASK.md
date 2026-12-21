@@ -184,3 +184,28 @@
 - [x] 验证：用 26.3 服务端 + glabtest:test_custom 数据包 + 有生成器包的新世界，RCON 在自定义维度
   forceload，验证日志/router 注入、保存区域与方块非空；与 final_density=0 的未注入结果对比。
 - 边界：此步只是 runtime probe（世界文件手工写），不是 WorldProfile 编辑器/安装器；H1 不在此步。
+
+## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
+
+Acceptance before implementation: npm test passes; Electron verifies the World tab, a live JSON edit, and a screenshot. Fresh 26.3 rig baseline uses seed 1729 and chunk (0,0), runtime 1.0.7 and rolling_hills. Expect the new dimension in the router log, a successful forceload, and a populated region file after shutdown. Preserve and restore the rig configuration.
+
+- [x] `editor/src/world.ts`：schema `generatorlab.world/1`；维度 ID、显示名、固定 biome、
+  dimension_type 子集（min_y/height/logical_height/ambient_light/has_skylight/has_ceiling）、
+  noise_settings 子集（sea_level/default_block/default_fluid/disable_mob_generation）。
+  校验标识符/范围（height 16 的倍数，min_y+height 有效，logical_height<=height）；错误拒绝。
+- [x] 从选中的 26.3 版本 jar 读取 `dimension_type/overworld.json` 与
+  `worldgen/noise_settings/overworld.json` 作为基线克隆，不把完整原版 JSON 硬编码进仓库；
+  生成 `pack.mcmeta`（min/max_format 121）、`data/<ns>/dimension/<path>.json`、
+  `dimension_type/<path>.json`、`worldgen/noise_settings/<path>.json`。
+- [x] 导出世界包 ZIP（data pack + `generatorlab-export/dimensions.json` + README）；安装到存档：
+  只接受 `<versionDir>/saves/<world>/level.dat` 布局，安全写 data pack、合并 dimensions.json
+  保留现有维度，不覆盖其他 datapack；回滚失败。
+- [x] 编辑器新增「④ 世界 World」页：字段表单、WorldProfile JSON 预览、导出/安装按钮与状态；
+  说明自定义维度共用该世界当前绑定的 GeneratorLab 生成器（不是每维度独立）。
+- [x] 新 Node 单测覆盖 profile 校验/模板应用/文件包/合并写入；Electron smoke 检查 World 页。
+  真实 26.3 服务端用生成的 data pack 安装到世界，确认维度可 forceload 且 runtime router 日志
+  指向 active GeneratorLab 生成器、区域非空；不改 H1。判据：单测 + 服务端日志 + 截图。
+- [x] 版本标识核对：rig 本地 Maven 坐标 1.0.7 是试装坐标，产物 `fabric.mod.json` 按仓库
+  `VERSION` 为 `1.1.0`；验收已针对同一构建完成。生成 README/UI 的版本说明已改为
+  “含 GL3.02 自定义维度注入的构建（Fabric 元数据版本 1.1.0）”，不要求额外的 1.0.7
+  Fabric 元数据工件。

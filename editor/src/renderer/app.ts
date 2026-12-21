@@ -1,4 +1,5 @@
-type Tab = 'tune' | 'template' | 'author';
+type Tab = 'tune' | 'template' | 'author' | 'world';
+type WorldProfile = import('../world').WorldProfile;
 
 interface TemplateParameter {
   key: string;
@@ -71,6 +72,9 @@ interface PreviewData {
 }
 
 interface GlabApi {
+  defaultWorldProfile(): WorldProfile;
+  worldExport(profile: WorldProfile): Promise<{ canceled: boolean; filePath?: string }>;
+  worldInstall(profile: WorldProfile): Promise<{ canceled: boolean; packDir?: string; readmePath?: string }>;
   info(): Promise<{ name: string; version: string; rootDir: string }>;
   templates(): Promise<TemplateInfo[]>;
   presets(): Promise<PresetInfo[]>;
@@ -201,6 +205,7 @@ function findTemplate(instance: Instance): TemplateInfo | null {
 async function init(): Promise<void> {
   wireStaticEvents();
   wireAuthorEvents();
+  wireWorldEvents();
   setupHover('xy');
   setupHover('xz');
   setupAuthorHover('xy');
@@ -268,6 +273,13 @@ function setActiveTab(tab: Tab, initial: boolean): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((button) => {
     button.classList.toggle('active', button.dataset.tab === tab);
   });
+  document.querySelector('.sidebar')?.classList.toggle('hidden', tab === 'world');
+  byId('world-panel').classList.toggle('hidden', tab !== 'world');
+  if (tab === 'world') {
+    for (const id of ['editor', 'empty', 'author-panel']) byId(id).classList.add('hidden');
+    setStatus('编辑世界配置');
+    return;
+  }
   renderSidebar();
   if (tab === 'author') {
     byId('editor').classList.add('hidden');
@@ -287,6 +299,87 @@ function setActiveTab(tab: Tab, initial: boolean): void {
   } else {
     showEmpty();
   }
+}
+
+function wireWorldEvents(): void {
+  const form = byId<HTMLFormElement>('world-form');
+  const biomePreset = byId<HTMLSelectElement>('world-biome-preset');
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const name = (key: string) => field(key).value;
+  const number = (key: string) => field(key).valueAsNumber;
+  const checked = (key: string) => field(key).checked;
+  const profile = (): WorldProfile => ({
+    schema: 'generatorlab.world/1',
+    name: name('name'),
+    dimensionId: name('dimensionId'),
+    dimensionType: {
+      minY: number('minY'), height: number('height'), logicalHeight: number('logicalHeight'),
+      ambientLight: number('ambientLight'), hasSkylight: checked('hasSkylight'), hasCeiling: checked('hasCeiling'),
+    },
+    noiseSettings: {
+      seaLevel: number('seaLevel'), defaultBlock: name('defaultBlock'), defaultFluid: name('defaultFluid'),
+      disableMobGeneration: checked('disableMobGeneration'), biome: name('biome'),
+    },
+  });
+  const refresh = () => {
+    biomePreset.value = name('biome');
+    if (biomePreset.selectedIndex === -1) biomePreset.value = '';
+    byId('world-preview').textContent = JSON.stringify(profile(), null, 2);
+  };
+  const reset = () => {
+    const defaults = window.glab.defaultWorldProfile();
+    const { schema: _schema, dimensionType, noiseSettings, ...identity } = defaults;
+    for (const [key, value] of Object.entries({ ...identity, ...dimensionType, ...noiseSettings })) {
+      if (typeof value === 'boolean') field(key).checked = value;
+      else field(key).value = String(value);
+    }
+    refresh();
+  };
+  const actions = [byId<HTMLButtonElement>('world-export'), byId<HTMLButtonElement>('world-install')];
+  form.addEventListener('input', (event) => {
+    if (event.target === biomePreset) {
+      if (!biomePreset.value) {
+        field('biome').focus();
+        return;
+      }
+      field('biome').value = biomePreset.value;
+    }
+    refresh();
+  });
+  form.addEventListener('submit', (event) => event.preventDefault());
+  byId('world-reset').addEventListener('click', reset);
+  const run = async (install: boolean) => {
+    if (!form.reportValidity()) {
+      setStatus('请检查世界配置表单中的字段', 'err');
+      return;
+    }
+    for (const action of actions) action.disabled = true;
+    setStatus(install ? '正在安装世界数据包…' : '正在导出世界数据包…', 'busy');
+    try {
+      const data = profile();
+      if (install) {
+        const result = await window.glab.worldInstall(data);
+        if (!result.canceled) {
+          setStatus('已安装。重新打开世界后生效。说明文件：' + result.readmePath, 'ok');
+          return;
+        }
+      } else {
+        const result = await window.glab.worldExport(data);
+        if (!result.canceled) {
+          setStatus('ZIP 已导出：' + result.filePath, 'ok');
+          return;
+        }
+      }
+      setStatus('已取消');
+    } catch (error) {
+      setStatus(shortError(error), 'err');
+    } finally {
+      for (const action of actions) action.disabled = false;
+    }
+  };
+  actions[0].addEventListener('click', () => void run(false));
+  actions[1].addEventListener('click', () => void run(true));
+  reset();
 }
 
 function showEmpty(): void {

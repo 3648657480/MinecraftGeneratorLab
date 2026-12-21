@@ -4,6 +4,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
 import { findFarlandsMods, validateFabric263VersionDirectory } from './publish';
+import { exportWorldZip, installWorldProfile } from './world-install';
+import { validateWorldProfile } from './world';
 import {
   deleteVersionGenerator,
   exportGeneratorZip,
@@ -83,6 +85,34 @@ function createWindow(): BrowserWindow {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('glab:world-export', async (event, profile: unknown) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Invalid WorldProfile window');
+    validateWorldProfile(profile);
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择 Minecraft 26.3 + Fabric Loader 版本目录',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+    await validateFabric263VersionDirectory(picked.filePaths[0]);
+    const save = await dialog.showSaveDialog(mainWindow!, {
+      title: '导出世界数据包 ZIP',
+      defaultPath: 'generatorlab-world.zip',
+      filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
+    });
+    if (save.canceled || !save.filePath) return { canceled: true };
+    return { canceled: false, ...await exportWorldZip(profile, picked.filePaths[0], save.filePath) };
+  });
+
+  ipcMain.handle('glab:world-install', async (event, profile: unknown) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Invalid WorldProfile window');
+    validateWorldProfile(profile);
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '退出游戏世界后，选择版本 saves 下的存档目录',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+    return { canceled: false, ...await installWorldProfile(profile, picked.filePaths[0]) };
+  });
   ipcMain.handle('glab:info', () => ({
     name: 'GeneratorLab',
     version: '0.1.0',
@@ -359,10 +389,10 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     }
     throw new Error('timed out waiting for: ' + expression);
   };
-  const capture = async (file: string): Promise<void> => {
+  const capture = async (file: string, directory = outDir): Promise<void> => {
     await sleep(350);
     const image = await window.webContents.capturePage();
-    await fs.writeFile(path.join(outDir, file), image.toPNG());
+    await fs.writeFile(path.join(directory, file), image.toPNG());
   };
   try {
     await waitUntil('document.getElementById("status")?.textContent.includes("预览就绪")');
@@ -376,6 +406,23 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' params:[...document.querySelectorAll(".param")].length})');
     await fs.writeFile(path.join(m3Dir, 'editor-smoke.json'),
       JSON.stringify(info, null, 2) + '\n', 'utf8');
+    const worldDir = path.join(rootDir, 'build', 'generatorlab', 'v3');
+    await fs.mkdir(worldDir, { recursive: true });
+    await js('document.querySelector(\'.tab[data-tab="world"]\').click()');
+    const world = await js(`(() => {
+      const panel = document.getElementById('world-panel');
+      const preview = () => JSON.parse(document.getElementById('world-preview').textContent);
+      const initial = preview();
+      const field = document.querySelector('#world-form [name="dimensionId"]');
+      field.value = 'generatorlab:smoke_dimension';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      return { visible: !panel.classList.contains('hidden'), initial, updated: preview() };
+    })()`);
+    if (!world.visible || world.initial.schema !== 'generatorlab.world/1'
+      || world.initial.dimensionId !== 'generatorlab:my_dimension'
+      || world.updated.dimensionId !== 'generatorlab:smoke_dimension') throw new Error('World tab smoke failed');
+    await fs.writeFile(path.join(worldDir, 'editor-world-smoke.json'), JSON.stringify(world, null, 2) + '\n');
+    await capture('editor-world-smoke.png', worldDir);
     await js('document.querySelector(\'.tab[data-tab="template"]\').click()');
     await waitUntil('document.querySelectorAll("#side-list .side-item").length === 3');
     const templateControls = await js(
@@ -461,6 +508,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
   } catch (error) {
     console.error('SMOKE FAILED', error);
     await fs.writeFile(path.join(outDir, 'editor-smoke-error.txt'), String(error), 'utf8');
+    process.exitCode = 1;
   } finally {
     app.quit();
   }

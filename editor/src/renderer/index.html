@@ -13,6 +13,7 @@
       <button class="tab active" data-tab="tune"><b>①</b> 调参 <span>Tune</span></button>
       <button class="tab" data-tab="template"><b>②</b> 模板 <span>Template</span></button>
       <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
+      <button class="tab" data-tab="world"><b>④</b> 世界 <span>World</span></button>
     </nav>
     <div id="status" class="status" role="status">就绪</div>
   </header>
@@ -72,6 +73,56 @@
               </div>
             </div>
             <div class="note">预览使用与 H1 世界生成相同的编译后密度采样器（v1 不加插值）。密度图不等于最终方块：表层、含水层、地物仍走 mc263。安装到世界只影响之后新生成的区块，请用新世界。</div>
+          </div>
+        </div>
+      </div>
+      <div id="world-panel" class="hidden">
+        <div class="editor-head">
+          <h1>自定义维度</h1>
+          <button id="world-export" class="btn primary" type="button">导出世界数据包 ZIP…</button>
+          <button id="world-install" class="btn" type="button">安装到存档…</button>
+          <button id="world-reset" class="btn" type="button">恢复默认配置</button>
+        </div>
+        <p class="hint">此维度共用世界当前绑定的 GeneratorLab 生成器。需要原版 Minecraft 26.3、Fabric 和含自定义维度注入的 generatorlab_runtime 构建（GL3.02+；Fabric 元数据版本 1.1.0）。</p>
+        <p class="hint">退出世界并备份存档后再安装。重新进入世界后，世界生成设置对新区块生效。</p>
+        <div class="world-grid">
+          <form id="world-form" class="panel world-fields">
+            <fieldset>
+              <legend>维度标识</legend>
+              <label>显示名称 <input name="name" type="text" required></label>
+              <label>维度 ID <input name="dimensionId" type="text" spellcheck="false" required></label>
+              <p class="hint">使用命名空间和路径，例如 generatorlab:my_dimension。</p>
+            </fieldset>
+            <fieldset>
+              <legend>维度类型</legend>
+              <label>最低 Y <input name="minY" type="number" min="-2032" max="2016" step="16" required></label>
+              <label>高度 <input name="height" type="number" min="16" max="4064" step="16" required></label>
+              <label>逻辑高度 <input name="logicalHeight" type="number" min="1" max="4064" required></label>
+              <label>环境亮度 <input name="ambientLight" type="number" min="0" max="1" step="any" required></label>
+              <label><input name="hasSkylight" type="checkbox"> 有天空光照</label>
+              <label><input name="hasCeiling" type="checkbox"> 有顶层</label>
+            </fieldset>
+            <fieldset>
+              <legend>噪声设置</legend>
+              <label>海平面 Y <input name="seaLevel" type="number" required></label>
+              <label>默认方块 <input name="defaultBlock" type="text" spellcheck="false" required></label>
+              <label>默认流体 <input name="defaultFluid" type="text" spellcheck="false" required></label>
+              <label>生物群系预设
+                <select id="world-biome-preset">
+                  <option value="">自定义</option>
+                  <option value="minecraft:plains">平原</option>
+                  <option value="minecraft:forest">森林</option>
+                  <option value="minecraft:desert">沙漠</option>
+                  <option value="minecraft:snowy_plains">雪原</option>
+                </select>
+              </label>
+              <label>固定生物群系 <input name="biome" type="text" spellcheck="false" required></label>
+              <label><input name="disableMobGeneration" type="checkbox"> 禁用地形生成时的生物生成</label>
+            </fieldset>
+          </form>
+          <div class="panel">
+            <div class="panel-head">WorldProfile JSON 预览</div>
+            <pre id="world-preview"></pre>
           </div>
         </div>
       </div>
