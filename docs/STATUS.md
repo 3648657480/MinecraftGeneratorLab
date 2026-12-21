@@ -748,7 +748,13 @@ new BlockPos(x,y,z),0,0))` 并打印 `[GeneratorLab] terrain spawn applied x,y,z
   保存后 `level.dat Data.spawn.pos=[7,6,9]`、dimension overworld（`m5-h1-spawn-leveldat.log`）。
   证据：`m5-h1-spawn-compile.log`、`m5-h1-spawn-install.log`、`m5-h1-spawn-server.log`、
   `m5-h1-spawn-rcon.log`、`m5-h1-spawn-leveldat.log`；H1 rig server.properties 已恢复。未单独
-  跑 H1 unsafe spawn fallback 与附近安全点搜索；编辑器 spawn 配置仍没有，M5a 未关闭。
+  未跑附近安全点搜索；编辑器 spawn 配置仍没有，M5a 未关闭。
+  **H1 不安全 fallback 实测（本轮）**：新世界 `mod/run/world-m5-h1-spawn-bad` 安装
+  `bad_spawn_terrain`（spawn 8,6,8，脚下空气）+ world-v2-mc263 farlands.properties；
+  H1 日志 `terrain spawn rejected unsafe point 8,6,8; keeping vanilla spawn` /
+  Done (1.330s)；保存后 `level.dat spawn.pos=[96,3,16]`，不是 8,6,8。
+  证据 `m5-h1-bad-spawn-install.log`、`m5-h1-bad-spawn-server.log`、
+  `m5-h1-bad-spawn-rcon.log`、`m5-h1-bad-spawn-leveldat.log`；H1 server.properties 已恢复。
 
 ### GL3.10 M6 起步：TerrainWorldStore install staging 与失败回滚
 
