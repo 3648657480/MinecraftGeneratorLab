@@ -618,8 +618,22 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   d3b2b154…/b9fbdeb0…/f5c68cd2…/224383d9…/c17feac7…。证据：`m3-h1-compile1.log`、
   `m3-h1-server.log`、`m3-h1-rcon.log`、`m3-h1-parity.log`、`h1-states/`。
   测试后 H1 `server.properties` 已恢复 `world-v2-perf-island-after`。
+- **H1 新世界 `farlands.properties` 选择**：`H1TerrainRuntime.installFromWorldProperties` 在
+  `H1TerrainBootstrapMixin` 的 WorldLoader.load HEAD 先执行：仅当世界没有
+  binding/level.dat/region/dimensions/generatorlab/datapacks 数据、且 farlands.properties 有
+  `terrain=<id>@<64hex>` 时，从 `GeneratorLibrary.root()/terrains` 找 pack、调
+  TerrainWorldStore.install；若同时 `noise=lab:…` 拒绝。新世界 `world-m3-h1-select` 只放
+  `farlands.properties`（复制 world-v2-mc263 的 noise=mc263 等）+ terrain=A 配置，
+  无 CLI 预安装；H1 启动日志 `selected terrain=m1_fixture@fb532aa3… for new world=…`、
+  `bound-world …`、`world-bootstrap … enabled=true`、`Done (1.013s)`。RCON forceload+saved
+  chunk (0,0) 与 CLI A 98,304 行 `equal_sorted=True`（SHA d3b2b154…，non_air 416，
+  highest y=5）。测试时临时复制 version-mock/generatorlab 到 `mod/run/generatorlab`，
+  已移除；`mod/run/server.properties` 已恢复。证据：`m3-h1-select-*.log`、
+  `h1-select-chunk_0_0/`。
 - **M3 未完成**：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）；
   拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
+  farlands.properties 配置选择已通过；`noise=lab:` 与 terrain 同时配置的拒绝代码已写，
+  未单独跑测试。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

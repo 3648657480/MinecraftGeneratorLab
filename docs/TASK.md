@@ -137,8 +137,17 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     d3b2b154… / b9fbdeb0… / f5c68cd2… / 224383d9… / c17feac7…）。证据
     `build/generatorlab/v3/terrain/M3/`（m3-h1-compile1.log、m3-h1-server.log、m3-h1-parity.log、
     h1-states/）。H1 rig server.properties 已恢复。
+  - [x] H1 新世界配置选择：`farlands.properties` 写 `terrain=m1_fixture@fb532aa3…`（noise=mc263），
+    无 CLI 预安装；H1 bootstrap 在 `WorldLoader.load` HEAD 读 dedicated world 的 farlands.properties，
+    只对无 world data 的新世界从 `GeneratorLibrary.root()/terrains` 安装 snapshot/managed/binding；
+    日志 `selected terrain=… for new world=…`、`bound-world …`、`world-bootstrap … enabled=true`、
+    Done (1.013s)；chunk (0,0) 与 CLI A 98,304 行 `equal_sorted=True`。世界
+    `mod/run/world-m3-h1-select`，测试时临拷 `mod/run/generatorlab`（测试后移除），
+    server.properties 恢复。证据 `m3-h1-select-*.log`、`h1-select-chunk_0_0/`。
   - [ ] M3 剩余：H1 创建世界界面的地形包选择入口（当前 CLI 预安装 + dedicated 自动绑定）、
     拒绝非零/移动 frame、宽坐标、冲突 provider；集成客户端 timing；M3 未关闭。
+    （新世界 farlands.properties 配置选择已通过；`noise=lab:` 与 terrain 同时配置的拒绝代码已写，
+    未单独跑测试。）
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
   - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑
     `TerrainDocument` 编译、写 TerrainBundle、复制 datapack、算 digest/hash、写 terrain.json，

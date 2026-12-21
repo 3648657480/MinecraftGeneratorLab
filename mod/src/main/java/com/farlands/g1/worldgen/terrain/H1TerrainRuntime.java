@@ -5,7 +5,9 @@ import com.generatorlab.core.terrain.LoadedTerrainGenerator;
 import com.generatorlab.core.terrain.TerrainBlockState;
 import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
+import com.farlands.g1.worldgen.generatorlab.GeneratorLibrary;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,6 +16,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -33,6 +36,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class H1TerrainRuntime {
     public static final String VERSION = "generatorlab-h1-terrain-v1";
     public static final String ENV_WORLD_DIR = "GENERATORLAB_H1_TERRAIN_WORLD_DIR";
+    private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
+    private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
     private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
@@ -79,6 +84,57 @@ public final class H1TerrainRuntime {
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("H1 terrain activation failed", e);
         }
+    }
+
+    /**
+     * Dedicated H1 creation selection: a new world's farlands.properties may
+     * contain terrain=<id>@<hash>. Existing worlds and already-bound worlds
+     * are never changed here.
+     */
+    public static synchronized boolean installFromWorldProperties(Path worldDir) {
+        try {
+            Path world = worldDir.toAbsolutePath().normalize();
+            if (Files.exists(world.resolve(TerrainWorldStore.BINDING), LinkOption.NOFOLLOW_LINKS)
+                    || hasWorldData(world)) {
+                return false;
+            }
+            Path file = world.resolve("farlands.properties");
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return false;
+            Properties values = new Properties();
+            try (var in = Files.newInputStream(file)) { values.load(in); }
+            String selection = values.getProperty("terrain", "").trim();
+            if (selection.isEmpty()) return false;
+            String noise = values.getProperty("noise", "").trim();
+            if (noise.startsWith("lab:")) {
+                throw new IllegalStateException("farlands.properties cannot select both terrain and a GeneratorLab density noise");
+            }
+            int at = selection.lastIndexOf('@');
+            if (at <= 0 || at == selection.length() - 1) {
+                throw new IllegalStateException("terrain must be <id>@<64-hex full hash>, got " + selection);
+            }
+            String id = selection.substring(0, at);
+            String hash = selection.substring(at + 1);
+            if (!ID.matcher(id).matches() || !HASH.matcher(hash).matches()) {
+                throw new IllegalStateException("terrain must be <id>@<64-hex full hash>, got " + selection);
+            }
+            TerrainPack pack = TerrainLibrary.find(GeneratorLibrary.root(), id, hash);
+            TerrainWorldStore.install(world, pack.directory());
+            System.out.println("[GeneratorLab] " + VERSION + " selected terrain=" + id + "@" + hash
+                    + " for new world=" + world);
+            System.out.flush();
+            return true;
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof IllegalStateException state) throw state;
+            throw new IllegalStateException("H1 terrain config selection failed", e);
+        }
+    }
+
+    private static boolean hasWorldData(Path world) {
+        return Files.exists(world.resolve("level.dat"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("dimensions"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("datapacks"), LinkOption.NOFOLLOW_LINKS);
     }
 
     public static boolean isBoundTo(Path worldDir) {

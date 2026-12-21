@@ -21,10 +21,14 @@ public class H1TerrainBootstrapMixin {
     private static void glab$terrainBootstrap(CallbackInfoReturnable<CompletableFuture<?>> ci,
             @Local(argsOnly = true) WorldLoader.InitConfig initConfig) {
         Path world = H1TerrainRuntime.locateWorldDir();
-        if (world == null || !Files.isRegularFile(world.resolve(TerrainWorldStore.BINDING))) {
+        if (world == null) {
             return;
         }
         try {
+            H1TerrainRuntime.installFromWorldProperties(world);
+            if (!Files.isRegularFile(world.resolve(TerrainWorldStore.BINDING))) {
+                return;
+            }
             TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
             TerrainWorldStore.ensureManagedPack(world, binding);
             H1TerrainRuntime.activate(world);
