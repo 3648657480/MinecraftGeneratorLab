@@ -500,9 +500,22 @@ managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径�
   `active=new-world id=rolling_hills …`、`router seed=1729 … dimension=minecraft:overworld`，
   无 terrain-bound（`m2-density-regression.log`、`m2-density-rcon.log`）。Runtime rig
   server.properties/config 恢复原状。
-- **M2 未完成 / 边界**：用户可见地形包枚举与选择（目前是 CLI install + dedicated 自动定位；
-  集成客户端仍 env）；invalid hash/preset 的用户入口行为（hash 内容测试已过）、取消重试、
-  集成客户端 creation timing 均未做；install 不是完整事务
+- **Runtime config 选择（dedicated 新世界）**：Runtime 1.0.16 在 mod init 读
+  `config/generatorlab.properties` 的 `terrain=<id>@<64hex>`；仅当 dedicated 世界目录不存在或
+  为空（没有 level.dat/region/dimensions/datapacks 等）才从
+  `libraryRoot/terrains/<id>/<hash>` 安装；已有地形绑定或已有世界直接忽略选择并记日志。
+  新世界 `world-m2-select`（无 env、无 CLI 预安装）日志
+  `selected terrain=m1_fixture@fb532aa3… for new world=…`、
+  `bound-world id=m1_fixture terrainHash=fb532aa3…`、`world-bootstrap … enabled=true`、
+  `terrain-bound world=true density=skipped`、`Done (0.633s)`；chunk (0,0) 与 CLI A 98,304
+  行 `equal_sorted=True`（`m2-select-*.log`、`select-chunk_0_0/`）。
+  同一 config 指向已有未绑定世界 `world-m2-plain`：
+  `terrain config selection ignored for existing/newly-bound world=…`，无 terrain-bound，
+  Done (1.830s)（`m2-select-oldworld.log`）。TerrainLibrary 现在接受 versionDir 或
+  generatorlab library root，修复了 config selection 第一次用 libraryRoot 查找时的路径错误。
+- **M2 未完成 / 边界**：用户可见 GUI picker（目前是 CLI install/枚举 + dedicated config/env
+  选择）；invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、集成客户端
+  creation timing 均未做；install 不是完整事务
   （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
   terrain pack，WorldProfile 自定义维度路径继续独立保留。
 

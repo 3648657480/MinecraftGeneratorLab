@@ -25,6 +25,10 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
     public static final String MANIFEST = "terrain.json";
     public static final String DATAPACK = "datapack";
 
+    public Path directory() {
+        return bundle.directory();
+    }
+
     public static String computeHash(String id, String bundleHash, String dataPackDigest) {
         return DocumentCodec.sha256Hex(("generatorlab.terrain/1\n" + id + "\n" + bundleHash + "\n"
                 + dataPackDigest + "\n").getBytes(StandardCharsets.UTF_8));

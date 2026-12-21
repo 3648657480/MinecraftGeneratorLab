@@ -15,8 +15,15 @@ public final class TerrainLibrary {
     private TerrainLibrary() {
     }
 
+    /** Accept either a version directory or its generatorlab library root. */
+    private static Path terrainsRoot(Path root) {
+        Path normalized = root.toAbsolutePath().normalize();
+        return Files.isDirectory(normalized.resolve("terrains"), LinkOption.NOFOLLOW_LINKS)
+                ? normalized.resolve("terrains") : normalized.resolve("generatorlab/terrains");
+    }
+
     public static List<TerrainPack> list(Path versionDir) {
-        Path root = versionDir.toAbsolutePath().normalize().resolve("generatorlab/terrains");
+        Path root = terrainsRoot(versionDir);
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
             return List.of();
         }
@@ -44,7 +51,7 @@ public final class TerrainLibrary {
 
     /** Exact lookup by id and full hash; never picks a different hash automatically. */
     public static TerrainPack find(Path versionDir, String id, String hash) {
-        Path dir = versionDir.toAbsolutePath().normalize().resolve("generatorlab/terrains").resolve(id).resolve(hash);
+        Path dir = terrainsRoot(versionDir).resolve(id).resolve(hash);
         TerrainPack pack = TerrainPack.read(dir);
         if (!dir.getParent().getFileName().toString().equals(id)
                 || !dir.getFileName().toString().equals(pack.hash())

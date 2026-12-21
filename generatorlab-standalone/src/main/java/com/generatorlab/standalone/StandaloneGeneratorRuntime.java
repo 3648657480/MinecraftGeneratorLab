@@ -110,7 +110,7 @@ public final class StandaloneGeneratorRuntime {
         }
     }
 
-    private static Path libraryRoot() {
+    static Path libraryRoot() {
         String override = System.getProperty("farlands.generatorlab.home");
         if (override == null || override.isBlank()) {
             override = System.getProperty("generatorlab.home");

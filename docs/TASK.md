@@ -104,9 +104,15 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - [x] density 默认回归：`world-m2-density`（无 terrain binding、config generator=rolling_hills、
     runtime-library-customdim）Done (3.653s)，`active=new-world id=rolling_hills …`、
     `router seed=1729 … dimension=minecraft:overworld`，无 terrain-bound 日志。
-  - [ ] M2 剩余 gate：用户可见地形包枚举/选择入口（当前 CLI install + dedicated auto-binding）、
-    invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、集成客户端 creation timing；
-    未完成不关闭 M2。
+  - [x] Runtime config 选择（dedicated 新世界）：`config/generatorlab.properties`
+    `terrain=m1_fixture@fb532aa3…`、无 env/无 CLI 预安装，新世界 `world-m2-select` 启动：
+    `selected terrain=… for new world=…`、`bound-world …`、`world-bootstrap … enabled=true`、
+    `terrain-bound density=skipped`、Done (0.633s)；chunk (0,0) 与 CLI A 98,304 行
+    `equal_sorted=True`。同一 config 指向已有未绑定世界 `world-m2-plain`：
+    `terrain config selection ignored for existing/newly-bound world=…`，保持不变；Done (1.830s)。
+    Runtime 1.0.16；TerrainLibrary 现在也接受 generatorlab library root（terrains 直接子目录）。
+  - [ ] M2 剩余 gate：用户可见 GUI picker、invalid hash/preset 的入口行为（hash 内容测试已过）、
+    取消/重试、集成客户端 creation timing；未完成不关闭 M2。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。

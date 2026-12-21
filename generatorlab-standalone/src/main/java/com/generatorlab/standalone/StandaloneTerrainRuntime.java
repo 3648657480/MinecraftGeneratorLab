@@ -5,15 +5,18 @@ import com.generatorlab.core.terrain.TerrainBlockState;
 import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.generatorlab.core.terrain.LoadedTerrainGenerator;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -36,6 +39,8 @@ public final class StandaloneTerrainRuntime {
     public static final String VERSION = "generatorlab-terrain-v1";
     public static final String ENV_ROOT = "GENERATORLAB_M1_TERRAIN_PACK_ROOT";
     public static final String ENV_WORLD_DIR = "GENERATORLAB_M2_WORLD_DIR";
+    private static final Pattern TERRAIN_ID = Pattern.compile("[a-z][a-z0-9_]{1,31}");
+    private static final Pattern TERRAIN_HASH = Pattern.compile("[0-9a-f]{64}");
     private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
@@ -46,23 +51,24 @@ public final class StandaloneTerrainRuntime {
 
     public static synchronized void initialize() {
         String root = System.getenv(ENV_ROOT);
-        if (root == null || root.isBlank()) {
+        if (root != null && !root.isBlank()) {
+            try {
+                Path path = Path.of(root).toAbsolutePath().normalize();
+                if (!Files.isDirectory(path)) {
+                    throw new IllegalStateException("terrain pack root is not a directory: " + path);
+                }
+                LoadedTerrainGenerator next = TerrainBundle.read(path);
+                loaded = next;
+                System.out.println("[GeneratorLab] " + VERSION + " active id=" + next.document().id()
+                        + " documentHash=" + next.documentHash() + " bundleHash=" + next.bundleHash()
+                        + " root=" + path);
+                System.out.flush();
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("GeneratorLab terrain runtime initialization failed", e);
+            }
             return;
         }
-        try {
-            Path path = Path.of(root).toAbsolutePath().normalize();
-            if (!Files.isDirectory(path)) {
-                throw new IllegalStateException("terrain pack root is not a directory: " + path);
-            }
-            LoadedTerrainGenerator next = TerrainBundle.read(path);
-            loaded = next;
-            System.out.println("[GeneratorLab] " + VERSION + " active id=" + next.document().id()
-                    + " documentHash=" + next.documentHash() + " bundleHash=" + next.bundleHash()
-                    + " root=" + path);
-            System.out.flush();
-        } catch (RuntimeException e) {
-            throw new IllegalStateException("GeneratorLab terrain runtime initialization failed", e);
-        }
+        initializeFromConfigSelection();
     }
 
     public static boolean isActiveFor(ResourceKey<Level> dimension) {
@@ -104,17 +110,86 @@ public final class StandaloneTerrainRuntime {
         return current == null ? "" : current.terrainHash();
     }
 
+    /** M2 config selection for a new dedicated world: terrain=<id>@<fullHash>. */
+    private static void initializeFromConfigSelection() {
+        try {
+            Path configFile = FabricLoader.getInstance().getConfigDir().resolve("generatorlab.properties");
+            if (!Files.isRegularFile(configFile)) {
+                return;
+            }
+            Properties config = new Properties();
+            try (var in = Files.newInputStream(configFile)) {
+                config.load(in);
+            }
+            String selection = config.getProperty("terrain", "").trim();
+            if (selection.isEmpty()) {
+                return;
+            }
+            Path world = configuredWorldDir(false);
+            if (world == null) {
+                return;
+            }
+            if (Files.isRegularFile(world.resolve(TerrainWorldStore.BINDING), LinkOption.NOFOLLOW_LINKS)
+                    || isExistingWorld(world)) {
+                System.out.println("[GeneratorLab] " + VERSION
+                        + " terrain config selection ignored for existing/newly-bound world=" + world);
+                System.out.flush();
+                return;
+            }
+            String generator = config.getProperty("generator", "").trim();
+            if (!generator.isEmpty()) {
+                throw new IllegalStateException("config/generatorlab.properties cannot set both generator and terrain");
+            }
+            int at = selection.lastIndexOf('@');
+            if (at <= 0 || at == selection.length() - 1) {
+                throw new IllegalStateException("terrain must be <id>@<64-hex full hash>, got: " + selection);
+            }
+            String id = selection.substring(0, at);
+            String hash = selection.substring(at + 1);
+            if (!TERRAIN_ID.matcher(id).matches() || !TERRAIN_HASH.matcher(hash).matches()) {
+                throw new IllegalStateException("terrain must be <id>@<64-hex full hash>, got: " + selection);
+            }
+            TerrainPack pack = TerrainLibrary.find(StandaloneGeneratorRuntime.libraryRoot(), id, hash);
+            TerrainWorldStore.install(world, pack.directory());
+            System.out.println("[GeneratorLab] " + VERSION + " selected terrain=" + id + "@" + hash
+                    + " for new world=" + world);
+            System.out.flush();
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof IllegalStateException state) throw state;
+            throw new IllegalStateException("GeneratorLab terrain config selection failed", e);
+        }
+    }
+
+    private static boolean isExistingWorld(Path world) throws IOException {
+        if (!Files.exists(world, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        if (Files.exists(world.resolve("level.dat"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("dimensions"), LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(world.resolve("datapacks"), LinkOption.NOFOLLOW_LINKS)) {
+            return true;
+        }
+        try (var entries = Files.list(world)) {
+            return entries.findAny().isPresent();
+        }
+    }
+
     /**
-     * Resolve the world directory for the developer gate. The explicit env is
+     * Resolve the world directory for the dedicated gate. The explicit env is
      * used for both environments; on a dedicated server we also read
-     * server.properties level-name so a CLI-installed world binding is picked
-     * up without an env. Integrated client selection still requires the env
-     * until the real UI hook lands.
+     * server.properties level-name. Integrated client selection still needs
+     * the real UI hook.
      */
     public static Path locateWorldDir() {
+        return configuredWorldDir(true);
+    }
+
+    private static Path configuredWorldDir(boolean requireExistingDirectory) {
         String env = System.getenv(ENV_WORLD_DIR);
         if (env != null && !env.isBlank()) {
-            return Path.of(env).toAbsolutePath().normalize();
+            Path explicit = Path.of(env).toAbsolutePath().normalize();
+            return !requireExistingDirectory || Files.isDirectory(explicit) ? explicit : null;
         }
         try {
             if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) {
@@ -134,7 +209,7 @@ public final class StandaloneTerrainRuntime {
                 return null;
             }
             Path world = cwd.resolve(name).normalize();
-            if (!world.startsWith(cwd) || !Files.isDirectory(world)) {
+            if (!world.startsWith(cwd) || (requireExistingDirectory && !Files.isDirectory(world))) {
                 return null;
             }
             return world;
