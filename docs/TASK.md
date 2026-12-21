@@ -111,8 +111,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `equal_sorted=True`。同一 config 指向已有未绑定世界 `world-m2-plain`：
     `terrain config selection ignored for existing/newly-bound world=…`，保持不变；Done (1.830s)。
     Runtime 1.0.16；TerrainLibrary 现在也接受 generatorlab library root（terrains 直接子目录）。
-  - [ ] M2 剩余 gate：用户可见 GUI picker、invalid hash/preset 的入口行为（hash 内容测试已过）、
-    取消/重试、集成客户端 creation timing；未完成不关闭 M2。
+  - [x] invalid hash 与重试：新世界 `world-m2-retry` 配置 hash 全 0 时 mod init 以
+    `terrain pack is not a local directory …000…` 失败，无 world dir/binding 被创建；
+    改回有效 A hash 后同一世界名重试成功：`selected terrain=…` → `bound-world` →
+    `terrain-bound density=skipped` → Done (0.634s)；chunk (0,0) 与 CLI A
+    `equal_sorted=True`。`m2-retry-invalid.log`、`m2-retry-valid.log`、`m2-retry-parity.log`。
+  - [ ] M2 剩余 gate：用户可见 GUI picker / 集成客户端 creation timing；invalid preset
+    （当前无 preset 声明）；其余（hash 校验/重试/旧世界/density-vanilla 默认）已过。
+    未完成不关闭 M2。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。

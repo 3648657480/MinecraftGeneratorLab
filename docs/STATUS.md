@@ -513,9 +513,17 @@ managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径�
   `terrain config selection ignored for existing/newly-bound world=…`，无 terrain-bound，
   Done (1.830s)（`m2-select-oldworld.log`）。TerrainLibrary 现在接受 versionDir 或
   generatorlab library root，修复了 config selection 第一次用 libraryRoot 查找时的路径错误。
-- **M2 未完成 / 边界**：用户可见 GUI picker（目前是 CLI install/枚举 + dedicated config/env
-  选择）；invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、集成客户端
-  creation timing 均未做；install 不是完整事务
+- **invalid hash 与重试**：新世界 `world-m2-retry` 配置 hash 为 64 个 0，mod init 失败
+  `GeneratorLab terrain config selection failed` / `terrain pack is not a local directory:
+  …terrains\m1_fixture\000…`；失败后 `world-m2-retry` 目录和 binding 均不存在（未创建）。
+  仅把 config 改回有效 A hash，同世界名重试：`selected terrain=… for new world=…`、
+  `bound-world …`、`world-bootstrap … enabled=true`、`terrain-bound density=skipped`、
+  `Done (0.634s)`；chunk (0,0) 与 CLI A 98,304 行 `equal_sorted=True`
+  （`m2-retry-invalid.log`、`m2-retry-valid.log`、`m2-retry-parity.log`、`retry-chunk_0_0/`）。
+  这覆盖了 bad hash 拒绝与失败后重试；`preset` 尚无声明，不能校验。
+- **M2 未完成 / 边界**：用户可见 GUI picker / 集成客户端 creation timing（目前是 CLI
+  install/枚举 + dedicated config/env 选择）；invalid preset（当前无 preset 字段）；
+  install 不是完整事务
   （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
   terrain pack，WorldProfile 自定义维度路径继续独立保留。
 
