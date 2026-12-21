@@ -87,8 +87,13 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `terrain-bound world=true density=skipped`；5 个 signed seam chunk 98,304 行与 M1 CLI 全部
     `equal_sorted=True`；删除 managed datapack 后重启由 snapshot 重建（Done 0.387s），
     chunk (2,0) 与 CLI `equal_sorted=True`。
+  - [x] 同一 id 两 hash：同 id `m1_fixture`、同 datapack 的变体 B（gold→emerald 源码，bundle
+    `c1e382b1…`、pack hash `0ea7ecb9…`）与 A（pack hash `fb532aa3…`）并存版本库；CLI 安装
+    `world-m2-b` 后 Runtime bound-world/world-bootstrap 选择 B；chunk (0,0) 与 CLI B
+    `equal_sorted=True`（98,304 行），与 A 体积 `equal=False`（B gold=0/emerald=256）。
+    core 测试亦验证 terrain.json hash 被替换为全 0 时 TerrainPack.read 拒绝（测试 5/5 仍通过）。
   - [ ] M2 剩余 gate：用户可见的地形包枚举/选择入口（当前 env world-dir + CLI install）、
-    同一 id 两个 hash 的选择、invalid hash/preset、取消/重试、旧世界不迁移、density/vanilla
+    invalid hash/preset 的入口行为（hash 内容测试已过）、取消/重试、旧世界不迁移、density/vanilla
     默认路径回归、集成客户端 creation timing；未完成不关闭 M2。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。

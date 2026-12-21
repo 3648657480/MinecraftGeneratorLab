@@ -474,8 +474,17 @@ managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径�
   - 删除 managed datapack 后重启：由 snapshot 重建并再次启用（`Done (0.387s)`，
     `m2-world-a-restart.log`），新 chunk (2,0) 与 CLI `equal_sorted=True`
     （`m2-world-a-restart-parity.log`）。
+- **同一 id 两 hash 选择**：版本库 `terrains/m1_fixture/<hash>/` 同时放 A（`fb532aa3…`，
+  bundle `fd53dcd6…`、gold floor）与 B（`0ea7ecb9…`，bundle `c1e382b1…`，源码把
+  gold_block 换成 emerald_block，同 datapack digest）。CLI 安装到新世界 `world-m2-b` 后，
+  Runtime bound-world/world-bootstrap 选择 B（日志 `terrainHash=0ea7ecb9…`、`packId=file/
+  generatorlab-terrain-0ea7ecb9…`、density=skipped），chunk (0,0) 与 CLI B 的 98,304 行
+  `equal_sorted=True`；与 A 同坐标体积 `equal=False`，B gold=0、emerald=256。
+  证据：`m2-world-b-server.log`、`m2-world-b-parity.log`、`cli-b-chunk_0_0.tsv`、
+  `world-b-chunk_0_0/`。core 测试新增 terrain.json hash 被改成全 0 时 `TerrainPack.read`
+  拒绝（5/5 通过）。
 - **M2 未完成 / 边界**：用户可见地形包枚举与选择（目前是 CLI install + env world dir 的
-  developer gate）；同一 id 两 hash 的选择/无效 hash/preset 拒绝/取消重试/旧世界不迁移/
+  developer gate）；invalid hash/preset 的用户入口行为（hash 内容测试已过）、取消重试、旧世界不迁移/
   density & vanilla 默认回归/集成客户端 creation timing 均未做；install 不是完整事务
   （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
   terrain pack，WorldProfile 自定义维度路径继续独立保留。

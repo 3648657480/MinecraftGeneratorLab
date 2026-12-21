@@ -187,6 +187,11 @@ class TerrainCoreTest {
         manifest.addProperty("dataPackDigest", digest);
         Files.writeString(pack.resolve(TerrainPack.MANIFEST), GSON.toJson(manifest), StandardCharsets.UTF_8);
         assertEquals(hash, TerrainPack.read(pack).hash());
+        String validManifest = Files.readString(pack.resolve(TerrainPack.MANIFEST), StandardCharsets.UTF_8);
+        Files.writeString(pack.resolve(TerrainPack.MANIFEST),
+                validManifest.replace(hash, "0".repeat(64)), StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainPack.read(pack));
+        Files.writeString(pack.resolve(TerrainPack.MANIFEST), validManifest, StandardCharsets.UTF_8);
 
         Path world = dir.resolve("world");
         TerrainWorldStore.install(world, pack);
