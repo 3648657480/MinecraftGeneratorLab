@@ -207,8 +207,13 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     Done (1.205s)；forceload chunk (0,0) 保存后 `non_air=672`, `stone=255`,
     `cobblestone=1`，SHA `02ced004…` 与 Runtime enabled 完全相同。证据
     `m5-h1-enabled-*.log`、`h1-enabled-chunk_0_0/`；H1 server.properties 已恢复。
+  - [x] 伪造/不匹配 confirmation 拒绝：builder confirmed 多出未启用 switch 抛
+    GeneratorLabException；把已启用 pack 的 terrain.json `confirmedSwitches` 改为 [] 后
+    TerrainPack.read 抛错；恢复原 manifest 后可读。加入
+    `vanillaDecorationSwitchRequiresMatchingConfirmation`；TerrainCoreTest 8/0，
+    `m5-forged-confirm-test.log`。
   - [ ] M5 剩余：`carvers`、`features`、`structures`、`mobs` 独立开关及各自证据、独立开关
-    编辑器 UI、伪造确认拒绝；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
+    编辑器 UI；当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration
     阶段，含 features/structure placement，不含 carvers/mobs）。
   - [x] M5b 编辑器/确认入口：Terrain 页新增 checkbox「开启原版 vanilla decoration（默认关…）」；
     `terrainBuild(draft, switches)` IPC，main 校验白名单/重复，版本确认后再弹

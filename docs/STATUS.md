@@ -687,6 +687,12 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   confirmedSwitches=[vanillaDecoration]、validate 通过（`editor-terrain-smoke.json`、
   `m5-editor-switch-smoke2.log`）。**原生 warning 对话框没有自动化点击**；独立
   carvers/features/structures/mobs 开关仍待做。
+- **伪造/不匹配 confirmation 拒绝**：builder 传 confirmed 多出未启用 switch 抛
+  GeneratorLabException；将已启用 pack 的 terrain.json 的 confirmedSwitches 改为 []
+  （保留 switched true 与旧 hash）后 `TerrainPack.read` 抛错，恢复原 manifest 后可读。
+  断言并入 `vanillaDecorationSwitchRequiresMatchingConfirmation`；TerrainCoreTest 8/0，
+  证据 `m5-forged-confirm-test.log`。**边界**：这是 manifest 精确匹配校验，不是加密签名；
+  手工同时改 switches + confirmedSwitches 并重算 hash 的 pack 仍会被当作用户已确认的 pack。
 - **H1 enabled switch 实测（本轮）**：`mod/run/world-m5-h1-enabled` 安装 enabled pack
   `0e1a606a…` + farlands.properties；H1 bound-world/world-bootstrap enabled=true、
   Done (1.205s)；forceload chunk (0,0) 保存后 non_air=672、stone=255、cobblestone=1，

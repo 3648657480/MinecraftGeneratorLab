@@ -19,6 +19,10 @@ import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainPackBuilder;
 import com.generatorlab.core.terrain.TerrainPackZip;
 import com.generatorlab.core.terrain.TerrainLibrary;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
@@ -265,6 +269,16 @@ class TerrainCoreTest {
         assertEquals(true, enabled.vanillaDecoration());
         assertNotEquals(plain.hash(), enabled.hash());
         assertTrue(confirmed(enabled).contains("vanillaDecoration"));
+        assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
+                document(), datapack, dir.resolve("extra-confirm"), Map.of(), Set.of("vanillaDecoration")));
+        Path manifest = enabled.directory().resolve("terrain.json");
+        String original = Files.readString(manifest, StandardCharsets.UTF_8);
+        JsonObject forged = JsonParser.parseString(original).getAsJsonObject();
+        forged.add("confirmedSwitches", new JsonArray());
+        Files.writeString(manifest, new Gson().toJson(forged), StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainPack.read(enabled.directory()));
+        Files.writeString(manifest, original, StandardCharsets.UTF_8);
+        TerrainPack.read(enabled.directory());
     }
 
     private static Set<String> confirmed(TerrainPack pack) {
