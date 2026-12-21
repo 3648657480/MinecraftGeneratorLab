@@ -118,11 +118,20 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `equal_sorted=True`。`m2-retry-invalid.log`、`m2-retry-valid.log`、`m2-retry-parity.log`。
   - [ ] M2 剩余 gate：用户可见 GUI picker / 集成客户端 creation timing；invalid preset
     （当前无 preset 声明）；其余（hash 校验/重试/旧世界/density-vanilla 默认）已过。
-    未完成不关闭 M2。
+    未完成不关闭 M2。**暂停边界**：M2 的剩余项是 GUI picker/integrated timing；重启条件为
+    M4 编辑器地形页/安装入口接上 `TerrainWorldStore` 与 `TerrainPackBuilder`。dedicated
+    CLI/config 选择、自动绑定、快照/受管包与回归都已通过。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
+  - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑
+    `TerrainDocument` 编译、写 TerrainBundle、复制 datapack、算 digest/hash、写 terrain.json，
+    经临时 staging 发布到版本库；不覆盖不同 pack；CLI `terrain-pack-build`。core 新增
+    `TerrainCoreTest.terrainPackBuilderSealsIntoVersionLibrary`，**6 个 terrain 测试通过**；
+    CLI 用 M1 fixture doc + m0-hook datapack 重建出已有 A pack hash `fb532aa3…`（幂等）。
+  - [ ] M4 UI：编辑器 terrain 页面（编写源码/seed/chunk、X-Y/X-Z/俯视 2D 方块预览、重采样）、
+    ZIP 导出/安装/重新打开编辑；当前只有 CLI/core backend，无编辑器 UI。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。

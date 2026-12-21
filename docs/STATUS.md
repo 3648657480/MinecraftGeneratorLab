@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0、M1 closed，M2 剩余 paused，M4 backend 进行中）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -297,8 +297,10 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 **M0 技术门关闭**（主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过；
 剩余观测边界移 M2/M3/M5a/M6）。M0 探针、构建、世界、日志在
 `build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**（API/compiler/bundle/CLI/Runtime
-最小竖切 + 逆序/并发 gate），**M2 进行中**：TerrainPack manifest/hash + world binding/snapshot/
-managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径等尚未收尾。
+最小竖切 + 逆序/并发 gate），**M2** 的 dedicated CLI/config 选择、auto-binding、snapshot/managed
+datapack、两 hash、hash/retry、旧世界/density-vanilla 回归均通过；剩余 GUI picker/集成客户端 timing
+**paused**（重启条件：M4 地形页/安装入口接上）。当前 **M4 backend 进行中**：
+`TerrainPackBuilder` + `terrain-pack-build`。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
@@ -525,7 +527,25 @@ managed datapack dev gate 已通过；用户选择入口/两 hash/拒绝路径�
   install/枚举 + dedicated config/env 选择）；invalid preset（当前无 preset 字段）；
   install 不是完整事务
   （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
-  terrain pack，WorldProfile 自定义维度路径继续独立保留。
+  terrain pack，WorldProfile 自定义维度路径继续独立保留。**暂停项**：GUI picker / 集成客户端
+  creation timing；重启条件：M4 编辑器地形页/安装入口接上 TerrainWorldStore + TerrainPackBuilder。
+
+### GL3.10 M4 后端起步：TerrainPackBuilder + CLI terrain-pack-build
+
+证据目录 `build/generatorlab/v3/terrain/M4/`（未提交）。
+
+- `TerrainPackBuilder.build(TerrainDocument, datapackDir, versionDir)`：编译文档、写
+  TerrainBundle、复制 embedded datapack、算 dataPackDigest、生成 terrain.json（schema/
+  id/name/hash/bundleHash/documentHash/dataPackDigest）、经临时 staging 目录发布到
+  `<versionDir>/generatorlab/terrains/<id>/<hash>/`；同 hash 幂等，不覆盖不同 pack；未写
+  ZIP/编辑器 UI/源码重开。
+- CLI `terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>`。
+  `TerrainCoreTest.terrainPackBuilderSealsIntoVersionLibrary` 新增并通过；terrain 测试
+  **6 个通过**（全 core 仍通过；当前文件 `m4-builder-test1.log`，XML `TerrainCoreTest.xml`
+  tests=6 failures=0）。用 M1 fixture doc + m0-hook datapack 经 CLI 经 builder 重建得到已有
+  A hash `fb532aa3…`（幂等；`m4-pack-build-cli.log`）。
+- 下一步：M4 编辑器 terrain 页面（源码编辑、seed/chunk、XY/XZ/俯视 2D 预览、重采样、
+  ZIP 导出/安装/重新打开）。M3 H1 适配待 M4 或 M2 关闭后开始。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

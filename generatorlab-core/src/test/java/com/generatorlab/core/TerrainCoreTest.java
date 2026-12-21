@@ -16,6 +16,8 @@ import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainPackBuilder;
+import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
@@ -210,5 +212,20 @@ class TerrainCoreTest {
 
         Files.writeString(pack.resolve("datapack/extra.json"), "{}", StandardCharsets.UTF_8);
         assertThrows(GeneratorLabException.class, () -> TerrainPack.read(pack));
+    }
+
+    @Test
+    void terrainPackBuilderSealsIntoVersionLibrary(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        Path version = dir.resolve("version");
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, version);
+        assertTrue(Files.isRegularFile(version.resolve("generatorlab/terrains/m1_fixture")
+                .resolve(pack.hash()).resolve("terrain.json")));
+        assertEquals(pack.hash(), TerrainPackBuilder.build(document(), datapack, version).hash());
+        TerrainPack found = TerrainLibrary.find(version, "m1_fixture", pack.hash());
+        assertEquals(pack.bundleHash(), found.bundleHash());
+        assertEquals(1, TerrainLibrary.list(version).size());
     }
 }

@@ -27,6 +27,7 @@ import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.generatorlab.core.terrain.TerrainPack;
+import com.generatorlab.core.terrain.TerrainPackBuilder;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.Gson;
@@ -90,6 +91,7 @@ public final class Main {
                 case "terrain-pack-validate" -> terrainPackValidate(args, out);
                 case "terrain-install-world" -> terrainInstallWorld(args, out);
                 case "terrain-library-list" -> terrainLibraryList(args, out);
+                case "terrain-pack-build" -> terrainPackBuild(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -126,6 +128,7 @@ public final class Main {
         out.println("  terrain-pack-validate <terrainPackDir>");
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
+        out.println("  terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>");
     }
 
     private static int version(PrintStream out) {
@@ -219,6 +222,17 @@ public final class Main {
             array.add(item);
         }
         out.println(GSON.toJson(array));
+        return 0;
+    }
+
+    private static int terrainPackBuild(String[] args, PrintStream out) throws IOException {
+        TerrainDocument document = terrainDocument(args[1]);
+        Map<String, String> options = options(args, 2);
+        Path datapack = Path.of(required(options, "--datapack"));
+        Path version = Path.of(required(options, "--version"));
+        TerrainPack pack = TerrainPackBuilder.build(document, datapack, version);
+        out.println("OK terrain-built id=" + pack.id() + " hash=" + pack.hash()
+                + " bundleHash=" + pack.bundleHash() + " path=" + pack.directory());
         return 0;
     }
 
