@@ -102,3 +102,50 @@ export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, ve
     });
   });
 }
+
+export interface TerrainZipExport {
+  id: string;
+  hash: string;
+  filePath: string;
+  entries: number;
+}
+
+export async function exportTerrainZip(core: CoreBridge, packDir: string, target: string): Promise<TerrainZipExport> {
+  const { stdout } = await core.run(['terrain-pack-export-zip', packDir, '--out', target], 60000, 65536);
+  const match = /^OK terrain-pack-export id=([a-z0-9_]+) hash=([a-f0-9]{64}) entries=(\d+) out=/m.exec(stdout);
+  if (!match) throw new Error('无法读取 terrain-pack-export 的输出');
+  return { id: match[1], hash: match[2], entries: Number(match[3]), filePath: target };
+}
+
+export async function importTerrainZip(core: CoreBridge, zip: string, versionDir: string): Promise<TerrainBuild> {
+  const stat = await fs.stat(zip);
+  if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw new Error('地形 ZIP 必须为小于 64 MiB 的文件');
+  return withVersionLock(versionDir, async () => {
+    await validateFabric263VersionDirectory(versionDir);
+    const { stdout } = await core.run(['terrain-pack-import-zip', zip, '--version', versionDir], 60000, 65536);
+    const match = /^OK terrain-pack-import id=([a-z0-9_]+) hash=([a-f0-9]{64}) path=(.+)$/m.exec(stdout.trim());
+    if (!match) throw new Error('无法读取 terrain-pack-import 的输出');
+    return { id: match[1], hash: match[2], packDir: match[3].trim() };
+  });
+}
+
+export function terrainDraftFromDocument(raw: unknown): TerrainDraft {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('地形文档必须是 JSON 对象');
+  const doc = raw as Record<string, unknown>;
+  if (doc.schema !== 'generatorlab.terrain.document/1' || doc.kind !== 'java' || doc.terrainApi !== 1) {
+    throw new Error('不是受支持的 generatorlab.terrain.document/1 Java 地形文档');
+  }
+  const source = doc.source as Record<string, unknown> | undefined;
+  if (!source || typeof source.entryClass !== 'string' || !source.files
+    || typeof source.files !== 'object' || Array.isArray(source.files)) {
+    throw new Error('地形文档缺少 source.entryClass/files');
+  }
+  const files = source.files as Record<string, unknown>;
+  const pathKey = source.entryClass.replaceAll('.', '/') + '.java';
+  const code = files[pathKey];
+  if (typeof code !== 'string') throw new Error('地形文档缺少入口类源码 ' + pathKey);
+  if (typeof doc.id !== 'string' || typeof doc.name !== 'string') throw new Error('地形文档缺少 id/name');
+  const draft: TerrainDraft = { id: doc.id, name: doc.name, entryClass: source.entryClass, code };
+  terrainDocument(draft);
+  return draft;
+}

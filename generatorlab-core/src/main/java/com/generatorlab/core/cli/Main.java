@@ -28,6 +28,7 @@ import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainPackBuilder;
+import com.generatorlab.core.terrain.TerrainPackZip;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.Gson;
@@ -92,6 +93,8 @@ public final class Main {
                 case "terrain-install-world" -> terrainInstallWorld(args, out);
                 case "terrain-library-list" -> terrainLibraryList(args, out);
                 case "terrain-pack-build" -> terrainPackBuild(args, out);
+                case "terrain-pack-export-zip" -> terrainPackExportZip(args, out);
+                case "terrain-pack-import-zip" -> terrainPackImportZip(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -129,6 +132,8 @@ public final class Main {
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
         out.println("  terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>");
+        out.println("  terrain-pack-export-zip <terrainPackDir> --out <file.zip>");
+        out.println("  terrain-pack-import-zip <file.zip> --version <versionDir>");
     }
 
     private static int version(PrintStream out) {
@@ -233,6 +238,25 @@ public final class Main {
         TerrainPack pack = TerrainPackBuilder.build(document, datapack, version);
         out.println("OK terrain-built id=" + pack.id() + " hash=" + pack.hash()
                 + " bundleHash=" + pack.bundleHash() + " path=" + pack.directory());
+        return 0;
+    }
+
+    private static int terrainPackExportZip(String[] args, PrintStream out) throws IOException {
+        TerrainPack pack = TerrainPack.read(Path.of(args[1]));
+        Map<String, String> options = options(args, 2);
+        Path target = Path.of(required(options, "--out"));
+        int entries = TerrainPackZip.export(pack, target);
+        out.println("OK terrain-pack-export id=" + pack.id() + " hash=" + pack.hash()
+                + " entries=" + entries + " out=" + target.toAbsolutePath());
+        return 0;
+    }
+
+    private static int terrainPackImportZip(String[] args, PrintStream out) throws IOException {
+        Map<String, String> options = options(args, 2);
+        TerrainPack pack = TerrainPackZip.importZip(Path.of(args[1]),
+                Path.of(required(options, "--version")));
+        out.println("OK terrain-pack-import id=" + pack.id() + " hash=" + pack.hash()
+                + " path=" + pack.directory());
         return 0;
     }
 

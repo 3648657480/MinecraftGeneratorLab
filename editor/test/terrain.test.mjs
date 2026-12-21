@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
 import { terrainStarter } from '../dist/terrain.js';
-import { terrainDocument, validateTerrainView } from '../dist/terrain-worker.js';
+import { terrainDocument, terrainDraftFromDocument, validateTerrainView } from '../dist/terrain-worker.js';
 
 const view = {
   seed: '9007199254740993', chunkX: -1, chunkZ: 2,
@@ -11,6 +11,14 @@ const view = {
 const air = 'minecraft:air';
 const gold = 'minecraft:gold_block';
 const log = 'minecraft:oak_log[axis=x]';
+
+test('terrain document round-trips to an editable draft', () => {
+  const starter = terrainStarter();
+  const document = JSON.parse(JSON.stringify(terrainDocument(starter)));
+  assert.deepEqual(terrainDraftFromDocument(document), starter);
+  assert.throws(() => terrainDraftFromDocument({ ...document, schema: 'wrong' }), /generatorlab\.terrain\.document\/1/);
+  assert.throws(() => terrainDraftFromDocument({ ...document, source: { ...document.source, files: {} } }), /入口类源码/);
+});
 
 function volume() {
   const rows = [];

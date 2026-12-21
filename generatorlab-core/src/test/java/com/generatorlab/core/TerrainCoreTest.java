@@ -17,6 +17,7 @@ import com.generatorlab.core.terrain.TerrainDocument;
 import com.generatorlab.core.terrain.TerrainDocumentCodec;
 import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainPackBuilder;
+import com.generatorlab.core.terrain.TerrainPackZip;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
 import com.google.gson.JsonObject;
@@ -227,5 +228,24 @@ class TerrainCoreTest {
         TerrainPack found = TerrainLibrary.find(version, "m1_fixture", pack.hash());
         assertEquals(pack.bundleHash(), found.bundleHash());
         assertEquals(1, TerrainLibrary.list(version).size());
+    }
+
+    @Test
+    void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path zip = dir.resolve("terrain.zip");
+        int entries = TerrainPackZip.export(pack, zip);
+        assertTrue(entries >= 5);
+        assertTrue(Files.size(zip) > 100);
+        Path importedVersion = dir.resolve("imported");
+        TerrainPack imported = TerrainPackZip.importZip(zip, importedVersion);
+        assertEquals(pack.hash(), imported.hash());
+        assertEquals(pack.bundleHash(), imported.bundleHash());
+        assertEquals(pack.id(), TerrainLibrary.find(importedVersion, "m1_fixture", pack.hash()).id());
+        // Idempotent re-import returns the existing verified pack.
+        assertEquals(pack.hash(), TerrainPackZip.importZip(zip, importedVersion).hash());
     }
 }

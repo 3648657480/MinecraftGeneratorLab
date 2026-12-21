@@ -142,8 +142,18 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     非法源码显示 javac 诊断；同源码重建 hash 幂等、改显示名 hash 改变、旧包仍 validate。
     证据目录 `build/generatorlab/v3/terrain/M4/`（`editor-npm-test.log`、`editor-smoke.log`、
     `editor-terrain-smoke.png/json`、`lead-editor-test.log`、`lead-editor-smoke.log`）。
-  - [ ] M4 剩余：ZIP 导出/导入、terrain-document 保存/重新打开源码、ZIP/存档安装入口的
-    原生对话框实点；当前构建写版本库且源码只在内存编辑，旧 hash 保留；无 H1 选择。
+  - [x] M4 ZIP 与源文件：`TerrainPackZip.export/importZip`（zip root 为 pack 目录内容；
+    拒绝绝对路径/`..`/反斜杠/重复项、最多 512 entries/32 MiB；导入到临时 staging 校验
+    `TerrainPack.read` 后移到版本库 `terrains/<id>/<hash>`，同 hash 幂等）；CLI
+    `terrain-pack-export-zip` / `terrain-pack-import-zip`；core 新 ZIP round-trip 测试，
+    TerrainCoreTest 7 项、全 core **47/0**。CLI 实测 A pack → ZIP 3323 bytes / 6 entries →
+    imported-version，hash 仍 `fb532aa3…`。编辑器新增 4 个按钮/IPC：
+    保存/打开 terrain-document JSON（`terrainDraftFromDocument`）、导出/导入地形包 ZIP；
+    保存/打开源码与 ZIP 按钮 UI 已接 main dialogs；`npm test` **23/23**（新增 document
+    round-trip 测试）；Electron smoke 仍过（`TERRAIN SMOKE OK`）。证据：
+    `m4-zip-*.log`、`terrain-export-test.zip`、`imported-version/`、`m4-core-full-test2.log`。
+  - [ ] M4 剩余：ZIP/保存/打开按钮的原生对话框未实点、ZIP/源文件 UI smoke 未做、未从导入
+    pack 自动回填源码；构建源码只在内存编辑但保存/打开文档可用；旧 hash 保留；无 H1 选择。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
 - [ ] **M6** 恢复/发布硬化、全矩阵回归、文档关闭（含实验 guard 移除条件）。

@@ -547,7 +547,7 @@ Terrain tab + 真实 2D 预览 + 构建到版本库；ZIP/源文件重新打开�
 - 下一步：M4 编辑器 terrain 页面（源码编辑、seed/chunk、XY/XZ/俯视 2D 预览、重采样、
   ZIP 导出/安装/重新打开）。M3 H1 适配待 M4 或 M2 关闭后开始。
 
-### GL3.10 M4 编辑器 Terrain 第一切片（in progress；ZIP/重新打开/原生对话框未做）
+### GL3.10 M4 编辑器 Terrain 第一切片（in progress；ZIP/源码文档已接，原生对话框实点/UI smoke 未做）
 
 Codex/GPT 在本轮实现，lead 独立复跑 `npm test` 22/22 与 Electron smoke（`TERRAIN SMOKE OK`），
 并复核截图。git tracked 改动：editor `core.ts/main.ts/preload.ts/renderer/{app.ts,index.html,styles.css,terrain-page.ts}`、
@@ -575,9 +575,24 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `pattern_terrain` hash `02c3d355…` 幂等、改显示名变 `70dea614…`、旧包仍 `terrain-pack-validate`。
   截图 `editor-terrain-smoke.png` 已读。`lead-editor-test.log`、`lead-editor-smoke.log` 为
   lead 独立复跑。
-- **M4 未做**：ZIP 导出/导入、terrain-document JSON 保存/重新打开源码（当前只内存编辑，
-  构建包内带源码）、原生目录/确认对话框实点、Minecraft 客户端目视；H1 选择/激活仍属 M3/M4
-  后续；GUI 世界 picker 仍是 M2 paused 边界。
+- **ZIP 交换（core）**：`TerrainPackZip.export/importZip`（zip root = pack 目录内容；
+  拒绝绝对路径/`..`/反斜杠/重复项，MAX_ENTRIES=512、MAX_TOTAL_BYTES=32 MiB；导入写临时
+  staging、`TerrainPack.read` 验证后移到 `generatorlab/terrains/<id>/<hash>`，同 hash 幂等）。
+  CLI `terrain-pack-export-zip`、`terrain-pack-import-zip`。TerrainCoreTest 新增
+  `terrainPackZipRoundTripPreservesIdentity`，terrain tests 7、全 core **47 / 0 failures**。
+  实测 A pack 导出 `terrain-export-test.zip`（3323 bytes、6 entries），导入新版本目录得到
+  同一 hash `fb532aa3…`（`m4-zip-*.log`、`zip-export-cli.log`、`zip-import-cli.log`）。
+- **编辑器 ZIP / 源码文档**：新增按钮「保存源码…」「打开源码…」「导出地形包 ZIP…」
+  （构建成功后启用）「导入地形包 ZIP…」；main IPC `glab:terrain-export-zip` /
+  `glab:terrain-import-zip`（ZIP 与版本目录原生对话框）/ `glab:terrain-save-document` /
+  `glab:terrain-open-document`（JSON 对话框 + `terrainDraftFromDocument` 校验）；preload 暴露对应
+  bridge；打开源码回填并清 trust/lastPack，导入显示 packDir 与 `terrain=<id>@<hash>` 提示。
+  `npm test` **23/23**（新增 document round-trip 测试），Electron smoke 仍 exit 0
+  `TERRAIN SMOKE OK`（`m4-zip-editor-test2.log`、`m4-zip-smoke.log`）。未 click 新按钮的原生
+  对话框，故 ZIP/保存/打开按钮的 UI 端到端 smoke 未验。
+- **M4 未做**：原生目录/确认/文件对话框实点、ZIP/保存/打开按钮的 UI E2E、未从导入 pack
+  自动回填源码（导入只显示 hash/配置）；Minecraft 客户端目视；H1 选择/激活仍属 M3/M4 后续；
+  GUI 世界 picker 仍是 M2 paused 边界。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

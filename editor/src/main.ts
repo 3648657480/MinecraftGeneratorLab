@@ -8,7 +8,9 @@ import { exportWorldZip, installWorldProfile } from './world-install';
 import { validateWorldProfile } from './world';
 import type { TerrainDraft } from './terrain';
 import type { TerrainView } from './terrain-preview';
-import { buildTerrainPack, previewTerrain, terrainDocument } from './terrain-worker';
+import {
+  buildTerrainPack, exportTerrainZip, importTerrainZip, previewTerrain, terrainDocument, terrainDraftFromDocument,
+} from './terrain-worker';
 import { terrainStarter } from './terrain';
 import assert from 'node:assert/strict';
 import {
@@ -123,6 +125,53 @@ function registerIpc(): void {
       cancelId: 1,
     });
     return confirmation.response === 0 ? buildTerrainPack(bridge, draft, versionDir) : null;
+  }));
+  ipcMain.handle('glab:terrain-export-zip', (event, packDir: string) => runTerrain(event, async () => {
+    if (typeof packDir !== 'string' || !packDir) throw new Error('缺少地形包目录');
+    const save = await dialog.showSaveDialog(mainWindow!, {
+      title: '导出地形包 ZIP',
+      defaultPath: 'generatorlab-terrain.zip',
+      filters: [{ name: 'GeneratorLab terrain pack', extensions: ['zip'] }],
+    });
+    if (save.canceled || !save.filePath) return null;
+    return exportTerrainZip(bridge, packDir, save.filePath);
+  }));
+  ipcMain.handle('glab:terrain-import-zip', (event) => runTerrain(event, async () => {
+    const zip = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择地形包 ZIP',
+      properties: ['openFile'],
+      filters: [{ name: 'GeneratorLab terrain pack', extensions: ['zip'] }],
+    });
+    if (zip.canceled || !zip.filePaths[0]) return null;
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择 Minecraft 26.3 + Fabric Loader 版本目录',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    const versionDir = picked.filePaths[0];
+    await validateFabric263VersionDirectory(versionDir);
+    return importTerrainZip(bridge, zip.filePaths[0], versionDir);
+  }));
+  ipcMain.handle('glab:terrain-save-document', (event, draft: TerrainDraft) => runTerrain(event, async () => {
+    const document = terrainDocument(draft);
+    const save = await dialog.showSaveDialog(mainWindow!, {
+      title: '保存地形源码文档',
+      defaultPath: document.id + '.terrain.json',
+      filters: [{ name: 'GeneratorLab terrain document', extensions: ['json'] }],
+    });
+    if (save.canceled || !save.filePath) return null;
+    await fs.writeFile(save.filePath, JSON.stringify(document, null, 2) + '\n', 'utf8');
+    return save.filePath;
+  }));
+  ipcMain.handle('glab:terrain-open-document', (event) => runTerrain(event, async () => {
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '打开地形源码文档',
+      properties: ['openFile'],
+      filters: [{ name: 'GeneratorLab terrain document', extensions: ['json'] }],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    const raw: unknown = JSON.parse(await fs.readFile(picked.filePaths[0], 'utf8'));
+    return { draft: terrainDraftFromDocument(raw), filePath: picked.filePaths[0] };
   }));
   ipcMain.handle('glab:world-export', async (event, profile: unknown) => {
     if (event.sender !== mainWindow?.webContents) throw new Error('Invalid WorldProfile window');

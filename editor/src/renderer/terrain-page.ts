@@ -7,6 +7,10 @@ function wireTerrainEvents(): void {
   const pathLabel = byId('terrain-source-path');
   const previewButton = byId<HTMLButtonElement>('terrain-preview');
   const buildButton = byId<HTMLButtonElement>('terrain-build');
+  const exportButton = byId<HTMLButtonElement>('terrain-export-zip');
+  const importButton = byId<HTMLButtonElement>('terrain-import-zip');
+  const saveButton = byId<HTMLButtonElement>('terrain-save-document');
+  const openButton = byId<HTMLButtonElement>('terrain-open-document');
   const trust = input('trusted');
   const starter = window.glab.terrainStarter();
   for (const key of ['id', 'name', 'entryClass'] as const) input(key).value = starter[key];
@@ -28,10 +32,12 @@ function wireTerrainEvents(): void {
   refreshPath();
   let busy = false;
   let revision = 0;
+  let lastPack: import('../terrain-worker').TerrainBuild | undefined;
   let preview: import('../terrain-preview').TerrainPreview | undefined;
   const refreshButtons = () => {
     previewButton.disabled = busy || !trust.checked;
     buildButton.disabled = busy;
+    exportButton.disabled = busy || !lastPack;
   };
   refreshButtons();
   trust.addEventListener('change', refreshButtons);
@@ -40,6 +46,11 @@ function wireTerrainEvents(): void {
     revision++;
     if (event.target === source || event.target === input('entryClass')) {
       trust.checked = false;
+      refreshButtons();
+    }
+    if (event.target === source || event.target === input('entryClass')
+      || event.target === input('id') || event.target === input('name')) {
+      lastPack = undefined;
       refreshButtons();
     }
     refreshPath();
@@ -138,6 +149,63 @@ function wireTerrainEvents(): void {
         + `terrain=${result.id}@${result.hash}\n`
         + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';
       installed.classList.remove('hidden');
+      lastPack = result;
+      refreshButtons();
+    });
+  });
+  exportButton.addEventListener('click', () => {
+    const pack = lastPack;
+    if (!pack) return;
+    void run('正在导出地形包 ZIP…', async () => {
+      const result = await window.glab.terrainExportZip(pack.packDir);
+      if (!result) {
+        status.textContent = '已取消导出';
+        return;
+      }
+      status.textContent = `ZIP 已导出：${result.filePath}（${result.entries} 个文件）`;
+    });
+  });
+  importButton.addEventListener('click', () => {
+    void run('正在导入地形包 ZIP…', async () => {
+      const result = await window.glab.terrainImportZip();
+      if (!result) {
+        status.textContent = '已取消导入';
+        return;
+      }
+      lastPack = result;
+      refreshButtons();
+      status.textContent = '地形包已导入版本库';
+      installed.textContent = result.packDir + '\nconfig/generatorlab.properties\n'
+        + `terrain=${result.id}@${result.hash}\n`
+        + 'Runtime M2 专用服务器在新世界创建时读取此配置。现有世界不会迁移。';
+      installed.classList.remove('hidden');
+    });
+  });
+  saveButton.addEventListener('click', () => {
+    void run('正在保存地形源码文档…', async () => {
+      const filePath = await window.glab.terrainSaveDocument(draft());
+      status.textContent = filePath ? `源码文档已保存：${filePath}` : '已取消保存';
+    });
+  });
+  openButton.addEventListener('click', () => {
+    void run('正在打开地形源码文档…', async () => {
+      const result = await window.glab.terrainOpenDocument();
+      if (!result) {
+        status.textContent = '已取消打开';
+        return;
+      }
+      const opened = result.draft;
+      input('id').value = opened.id;
+      input('name').value = opened.name;
+      input('entryClass').value = opened.entryClass;
+      source.value = opened.code;
+      trust.checked = false;
+      revision++;
+      lastPack = undefined;
+      preview = undefined;
+      refreshPath();
+      refreshButtons();
+      status.textContent = `已打开源码：${result.filePath}（请重新勾选信任后预览）`;
     });
   });
 }

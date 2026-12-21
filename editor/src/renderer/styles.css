@@ -258,6 +258,7 @@ input.invalid { border-color: var(--bad); box-shadow: 0 0 0 1px #7d3e43; }
 
 .terrain-trust { display: block; margin: 10px 0 14px; color: var(--muted); font-size: 13px; }
 .terrain-layout { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(540px, 1.55fr); gap: 12px; }
+.terrain-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .terrain-code, .terrain-sampling { min-width: 0; padding: 14px; }
 .terrain-code { display: flex; flex-direction: column; gap: 8px; }
 .terrain-code label, .terrain-fields label { display: grid; gap: 4px; font-size: 12px; }
