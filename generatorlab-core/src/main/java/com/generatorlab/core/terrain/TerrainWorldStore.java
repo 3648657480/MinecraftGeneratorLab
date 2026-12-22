@@ -216,6 +216,48 @@ public final class TerrainWorldStore {
         return managed;
     }
 
+    /**
+     * Explicit recovery path: verify the frozen snapshot against the binding,
+     * then rebuild a missing or corrupted managed datapack from that snapshot.
+     * Normal startup remains strict and never silently repairs a tampered pack.
+     */
+    public static Path restoreManagedPack(Path worldDir) throws IOException {
+        Path world = worldDir.toAbsolutePath().normalize();
+        Binding binding = readBinding(world);
+        TerrainPack snap = TerrainPack.read(world.resolve(SNAPSHOT));
+        if (!snap.hash().equals(binding.terrainHash()) || !snap.bundleHash().equals(binding.bundleHash())
+                || !snap.documentHash().equals(binding.documentHash())
+                || !snap.dataPackDigest().equals(binding.dataPackDigest())) {
+            throw new GeneratorLabException("terrain snapshot does not match binding for " + world);
+        }
+        Set<String> enabled = new TreeSet<>();
+        for (Map.Entry<String, Boolean> entry : snap.switches().entrySet()) {
+            if (Boolean.TRUE.equals(entry.getValue())) enabled.add(entry.getKey());
+        }
+        if (!enabled.equals(binding.enabledSwitches())) {
+            throw new GeneratorLabException("terrain snapshot switches do not match binding for " + world);
+        }
+        Path managed = world.resolve("datapacks").resolve(binding.managedPack());
+        if (Files.isDirectory(managed, LinkOption.NOFOLLOW_LINKS)
+                && TerrainPack.treeDigest(managed).equals(binding.dataPackDigest())) {
+            return managed;
+        }
+        if (Files.exists(managed, LinkOption.NOFOLLOW_LINKS)) deleteTree(managed);
+        Files.createDirectories(managed.getParent());
+        Path stageRoot = Files.createTempDirectory(managed.getParent(), ".terrain-repair-");
+        Path staged = stageRoot.resolve("datapack");
+        try {
+            copyTree(world.resolve(SNAPSHOT).resolve(TerrainPack.DATAPACK), staged);
+            if (!TerrainPack.treeDigest(staged).equals(binding.dataPackDigest())) {
+                throw new GeneratorLabException("staged repaired terrain datapack digest mismatch for " + world);
+            }
+            Files.move(staged, managed);
+        } finally {
+            deleteTree(stageRoot);
+        }
+        return managed;
+    }
+
     private static void copyTree(Path from, Path to) throws IOException {
         if (!Files.isDirectory(from, LinkOption.NOFOLLOW_LINKS)) {
             throw new GeneratorLabException("cannot copy non-directory terrain tree: " + from);

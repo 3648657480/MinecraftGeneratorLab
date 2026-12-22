@@ -298,8 +298,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     GeneratorLabException，kill/wait 子进程后重试成功并 readBinding 正确。
     TerrainCoreTest **11**、全 core **51/0**（`m6-cross-process-lock-test.log`、
     `m6-cross-lock-full.log`、`m6-core-test-summary3.txt`）。
-  - [ ] M6 剩余：已存在 binding 的安装失败回滚证明、managed 部分损坏
-    修复/恢复证明、其他异常注入路径、全矩阵回归与最终关闭评审。
+  - [x] M6 managed 损坏恢复：新增 `TerrainWorldStore.restoreManagedPack(world)` 与 CLI
+    `terrain-repair-world <worldDir>`；先校验 binding + snapshot/hash/bundle/document/
+    digest/enabledSwitches，再显式删除并重建 managed，staging 校验 digest 后发布。
+    正常 `ensureManagedPack` 仍严格拒绝损坏，不静默修复。测试在已有 tamper 断言后调用
+    restoreManagedPack → digest 恢复、ensureManagedPack 通过；TerrainCoreTest 11、
+    全 core **51/0**（`m6-repair-test1.log`）。
+  - [ ] M6 剩余：已存在 binding 的安装失败回滚证明、其他异常注入路径、全矩阵回归与最终
+    关闭评审。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。

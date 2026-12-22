@@ -219,6 +219,9 @@ class TerrainCoreTest {
         assertEquals(digest, TerrainPack.treeDigest(managed));
         Files.writeString(managed.resolve("pack.mcmeta"), "tampered", StandardCharsets.UTF_8);
         assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.ensureManagedPack(world, binding));
+        Path repaired = TerrainWorldStore.restoreManagedPack(world);
+        assertEquals(digest, TerrainPack.treeDigest(repaired));
+        TerrainWorldStore.ensureManagedPack(world, binding);
 
         Files.writeString(pack.resolve("datapack/extra.json"), "{}", StandardCharsets.UTF_8);
         assertThrows(GeneratorLabException.class, () -> TerrainPack.read(pack));

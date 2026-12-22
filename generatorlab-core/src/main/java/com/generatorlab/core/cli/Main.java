@@ -97,6 +97,7 @@ public final class Main {
                 case "terrain-pack-build" -> terrainPackBuild(args, out);
                 case "terrain-pack-export-zip" -> terrainPackExportZip(args, out);
                 case "terrain-pack-import-zip" -> terrainPackImportZip(args, out);
+                case "terrain-repair-world" -> terrainRepairWorld(args, out);
                 default -> {
                     err.println("unknown command: " + args[0]);
                     usage(err);
@@ -137,6 +138,7 @@ public final class Main {
         out.println("          [--switch vanillaDecoration[,mobs] --confirm vanillaDecoration[,mobs]]");
         out.println("  terrain-pack-export-zip <terrainPackDir> --out <file.zip>");
         out.println("  terrain-pack-import-zip <file.zip> --version <versionDir>");
+        out.println("  terrain-repair-world <worldDir>");
     }
 
     private static int version(PrintStream out) {
@@ -268,6 +270,15 @@ public final class Main {
                 Path.of(required(options, "--version")));
         out.println("OK terrain-pack-import id=" + pack.id() + " hash=" + pack.hash()
                 + " path=" + pack.directory());
+        return 0;
+    }
+
+    private static int terrainRepairWorld(String[] args, PrintStream out) throws IOException {
+        Path world = Path.of(args[1]);
+        Path managed = TerrainWorldStore.restoreManagedPack(world);
+        TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
+        out.println("OK terrain-repaired-world id=" + binding.id() + " hash=" + binding.terrainHash()
+                + " path=" + managed);
         return 0;
     }
 

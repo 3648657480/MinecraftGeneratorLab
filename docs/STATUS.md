@@ -772,8 +772,15 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   TerrainCoreTest **9**、全 core **49 / 0 failures**（`m6-rollback-test2.log`、
   `m6-core-full-test.log`、`m6-core-test-summary.txt`）。Runtime 1.0.21 已构建并切到
   rig，H1 compile 通过；没有在此次 store 改动后重跑 Runtime/H1 server 矩阵。
-- **M6 未完成**：已有 binding 时的失败回滚未证明；managed 被部分破坏后的恢复/修复未做；
-  其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭仍未做。M6 未关闭。
+- **M6 未完成**：已有 binding 时的失败回滚未证明；其他异常注入、恢复矩阵、最终全矩阵回归
+  和文档关闭仍未做。M6 未关闭。
+- **managed 损坏恢复（本轮）**：新增 `TerrainWorldStore.restoreManagedPack` 与 CLI
+  `terrain-repair-world <worldDir>`。先验证 binding + snapshot 的 hash/bundle/document/
+  dataPackDigest/enabledSwitches；managed 缺失或 digest 不符时删除并以 snapshot datapack
+  staging 重建，校验 digest 后发布。正常 `ensureManagedPack` 仍拒绝篡改（不自动静默修复）。
+  测试在既有 tamper 断言后调用 restoreManagedPack，再 ensureManagedPack 通过；
+  TerrainCoreTest 11、全 core **51/0**（`m6-repair-test1.log`）。没有测试 CLI 实跑或
+  磁盘完全缺失/symlink 场景；已有 binding 回滚与全矩阵仍待做。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。
