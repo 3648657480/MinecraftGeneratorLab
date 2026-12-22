@@ -304,7 +304,7 @@ headless create-world picker、编辑器三视图/构建/ZIP/源码重编辑与 
 恢复、junction 拒绝等均已落地。最近矩阵（Round 47）：core **58/0**、editor **27/27**、
 H1 `terrainPickerCheck` PASS、Runtime 1.0.25 smoke、Electron `TERRAIN SMOKE OK`。
 仍未关闭的边界：图形 integrated client 在本机以 `0xC0000005` 崩溃无法实点、carvers 未提供、
-mobs 实体证据未决、完整 M6 异常注入/性能/旧路径矩阵与最终评审、原生 Electron 对话框实点；
+完整 M6 异常注入/性能/旧路径矩阵与最终评审、原生 Electron 对话框实点；
 详见各里程碑后续条目与 TASK。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
@@ -728,14 +728,15 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   `world-m2-a` 默认 off 启动 Done (0.622s)（`m5-mobs-regression-server.log`），rig 已恢复。
   **未实测 entity count、enabled mobs 是否真的生成怪、H1 mobs 行为**；`carvers`、
   `features`、`structures` 独立开关仍未做。
-- **mobs 实体观测尝试（未决）**：新增 normal-biome 最小 datapack + `grass_terrain`
+- **mobs 实体观测（先未决、后解决）**：新增 normal-biome 最小 datapack + `grass_terrain`
   （y=0 grass_block）fixture；off pack hash `53aac2e0…`、mobs-enabled `b473876a…`。
   Runtime 1.0.24 两个 fresh world 启动分别 Done (2.181s)/(2.116s)，RCON
   `execute in minecraft:overworld run execute if entity @e[type=!minecraft:player]`
-  两边都 `Test failed`（未发现非玩家实体），所以没有得出 mobs 开关实体效果证据；
-  mobs 仍只由 switch manifest + 编译/默认 off 启动回归支撑，不能宣称实体验证通过。
-  证据 `m5-mobs-off-*.log`、`m5-mobs-on-*.log`、`m5-mobs-grass-*.log`；Runtime rig
-  server.properties/config 已恢复。
+  两边都 `Test failed`。随后在两端分别 `forceload add 256 0` 强制新 chunk (16,0) 再查：
+  **off `Test failed`，on `Test passed. Count: 4`**，证明 Runtime mobs 开关在新 chunk
+  初始生物生成中实际生效。证据 `m5-mobs-off-second-rcon.log`、
+  `m5-mobs-on-second-rcon.log`（及 earlier `m5-mobs-off/on-*.log`）；Runtime rig
+  server.properties/config 已恢复。H1 mobs 实体效果尚未实测。
 
 - **独立 features/structures 开关（本轮，Codex/GPT）**：AVAILABLE_SWITCHES 现为
   `{vanillaDecoration, features, structures, mobs}`。legacy vanillaDecoration 执行时展开
@@ -843,7 +844,7 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   链接/reparse、性能/旧路径全矩阵和最终关闭评审，M6 未关闭。
 - **使用文档（本轮）**：新增 `docs/TERRAIN-PACK-GUIDE.md` 并在 README 链接；文档按已
   验证事实写出 Java 地形、编辑器流程、开关确认、Runtime/H1 新世界选择、安全出生点、
-  binding/snapshot/repair 和未完成边界（含 carvers 不可启用、mobs 实体证据未决、图形
+binding/snapshot/repair 和未完成边界（含 carvers 不可启用、Runtime mobs 已测但 H1 未测、图形
   integrated client 未验收）。未改变功能。
 - **release matrix 快照（本轮）**：Gradle `:generatorlab-api:build :generatorlab-core:test
   :generatorlab-standalone:build :mod:build` 成功（33s，`terrain-picker-check-v1 PASS`，
