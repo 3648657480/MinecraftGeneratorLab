@@ -67,15 +67,47 @@ public class FarLandsWorldTab extends GridLayoutTab {
         for (var provider : providers) {
             noiseLabels.put(provider.value(), provider.label());
         }
+        java.util.List<com.generatorlab.core.terrain.TerrainPack> terrainPacks;
+        try {
+            terrainPacks = com.generatorlab.core.terrain.TerrainLibrary.list(
+                    com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.root());
+        } catch (RuntimeException e) {
+            terrainPacks = java.util.List.of();
+        }
+        java.util.Map<String, String> terrainLabels = new java.util.HashMap<>();
+        java.util.List<String> terrainValues = new java.util.ArrayList<>();
+        for (var pack : terrainPacks) {
+            String value = "terrain:" + pack.id() + "@" + pack.hash();
+            terrainLabels.put(value, "Terrain " + pack.name() + " @ " + pack.hash().substring(0, 8));
+            terrainValues.add(value);
+        }
+        String terrainDraft = d.getProperty("terrain", "").trim();
+        String initialNoise = terrainDraft.isEmpty()
+                ? d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE) : "terrain:" + terrainDraft;
+        java.util.List<String> noiseValues = new java.util.ArrayList<>(
+                java.util.List.of("pre118", "post118", "mc263", "mc263_debug", "cwg"));
+        noiseValues.addAll(providers.stream()
+                .map(com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption::value).toList());
+        noiseValues.addAll(terrainValues);
+        if (initialNoise.startsWith("terrain:") && !terrainLabels.containsKey(initialNoise)) {
+            terrainLabels.put(initialNoise, initialNoise + " (missing)");
+            noiseValues.add(initialNoise);
+        }
         CycleButton<String> noise = CycleButton.builder(
-                value -> Component.literal(noiseLabels.getOrDefault(value, value)),
-                d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
-            .withValues(java.util.stream.Stream.concat(
-                    java.util.stream.Stream.of("pre118", "post118", "mc263", "mc263_debug", "cwg"),
-                    providers.stream().map(com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption::value))
-                    .toArray(String[]::new))
+                value -> Component.literal(noiseLabels.containsKey(value)
+                        ? noiseLabels.get(value) : terrainLabels.getOrDefault(value, value)),
+                initialNoise)
+            .withValues(noiseValues.toArray(String[]::new))
             .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
-                (btn, val) -> WorldDraft.put(FarConfig.NOISE, val));
+                (btn, val) -> {
+                    if (val.startsWith("terrain:")) {
+                        WorldDraft.put("terrain", val.substring("terrain:".length()));
+                        WorldDraft.put(FarConfig.NOISE, "mc263");
+                    } else {
+                        WorldDraft.put(FarConfig.NOISE, val);
+                        WorldDraft.put("terrain", "");
+                    }
+                });
         inputs.add(noise);
         pair(h, font, "噪声", "Noise",
             "pre118 使用 1.12.2 的主世界基础地形与表层。post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "

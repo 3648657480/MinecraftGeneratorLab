@@ -812,6 +812,25 @@ M3 的 H1 创建界面选择、实际非零/移动 frame 失败、宽坐标/其�
 M6 的已有 binding 失败回滚、managed 部分损坏恢复、全矩阵回归与最终关闭评审。
 因此 goal 保持 active，不标 complete；这轮只提供下一轮/收尾的回归基线。
 
+### GL3.10 M3 H1 创建世界地形 picker（代码切片；integrated client 未实点）
+
+本轮补了 H1 create-world UI 的代码路径，尚未启动真实 integrated client 点击验证：
+
+- `FarLandsWorldTab` 的 Noise CycleButton 读取
+  `TerrainLibrary.list(GeneratorLibrary.root())`，把每个 terrain pack 作为
+  `terrain:<id>@<hash>` 选项（label `Terrain <name> @ <hash8>`）。选中时
+  `WorldDraft.put("terrain", "<id>@<hash>")` 并把 noise 设为 `mc263`；选回普通
+  noise/provider 时清空 terrain。
+- `WorldDraft.KEYS` 加入 `"terrain"`，新建世界写 farlands.properties 时带入该键；
+  `WorldDraft.writeTo` 将 worldDir 设为 `H1TerrainRuntime.pendingWorldDir`。
+- `H1TerrainRuntime.locateWorldDir` 在 EnvType.CLIENT 使用 pending dir；
+  `H1TerrainBootstrapMixin` finally 清理 pending；`hasWorldData` 不再把单独
+  `level.dat` 当作已有世界（仅 region/dimensions/generatorlab 或非空 datapacks）。
+- `:mod:compileJava` 通过（`build/generatorlab/v3/terrain/M3/m3-h1-picker-compile2.log`）。
+  **边界**：没有实际启动 integrated client 点击 picker、没有验证 WorldDraft/WorldLoader
+  timing 在真实 create-world 流程中能成功安装 snapshot；如果该 timing 不符，仍会走回
+  dedicated farlands.properties 路径。M3 未关闭。
+
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 
 - 编辑器「④ 世界 World」提供 `generatorlab.world/1` 表单和实时 JSON。导出与安装从所选

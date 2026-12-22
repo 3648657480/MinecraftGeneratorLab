@@ -50,6 +50,8 @@ public class H1TerrainBootstrapMixin {
             if (!enabled) throw new IllegalStateException("H1 cannot enable managed terrain datapack " + packId);
         } catch (IOException e) {
             throw new IllegalStateException("H1 terrain bootstrap failed for " + world, e);
+        } finally {
+            H1TerrainRuntime.clearPendingWorldDir(world);
         }
     }
 }

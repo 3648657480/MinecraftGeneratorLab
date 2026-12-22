@@ -20,6 +20,7 @@ public final class WorldDraft {
     private static final String[] KEYS = {
         "mode",
         FarConfig.NOISE,
+        "terrain",
         "wide_chunk_save",
         "fluid_tick_limit",
         "debug",
@@ -72,6 +73,7 @@ public final class WorldDraft {
             FarConfig.appendGenerationOptions(sb, p);
             Path file = worldDir.resolve("farlands.properties");
             Files.writeString(file, sb.toString());
+            com.farlands.g1.worldgen.terrain.H1TerrainRuntime.setPendingWorldDir(worldDir);
             System.out.println("[FarLands-G1] wrote world config: " + file
                 + (draft == null ? " (from global template)" : " (from create-world draft)"));
         } catch (Exception e) {

@@ -49,6 +49,7 @@ public final class H1TerrainRuntime {
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
     private static volatile TerrainPack activePack;
+    private static volatile Path pendingWorldDir;
 
     private H1TerrainRuntime() {
     }
@@ -57,6 +58,10 @@ public final class H1TerrainRuntime {
         String explicit = System.getenv(ENV_WORLD_DIR);
         if (explicit != null && !explicit.isBlank()) {
             return Path.of(explicit).toAbsolutePath().normalize();
+        }
+        Path pending = pendingWorldDir;
+        if (pending != null && FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
+            return pending;
         }
         try {
             if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return null;
@@ -71,6 +76,18 @@ public final class H1TerrainRuntime {
             return world.startsWith(cwd) && Files.isDirectory(world) ? world : null;
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    public static void setPendingWorldDir(Path worldDir) {
+        pendingWorldDir = worldDir == null ? null : worldDir.toAbsolutePath().normalize();
+    }
+
+    public static void clearPendingWorldDir(Path worldDir) {
+        Path pending = pendingWorldDir;
+        if (pending != null && worldDir != null
+                && pending.equals(worldDir.toAbsolutePath().normalize())) {
+            pendingWorldDir = null;
         }
     }
 
@@ -139,11 +156,17 @@ public final class H1TerrainRuntime {
     }
 
     private static boolean hasWorldData(Path world) {
-        return Files.exists(world.resolve("level.dat"), LinkOption.NOFOLLOW_LINKS)
-                || Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
+        boolean generated = Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
                 || Files.exists(world.resolve("dimensions"), LinkOption.NOFOLLOW_LINKS)
-                || Files.exists(world.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS)
-                || Files.exists(world.resolve("datapacks"), LinkOption.NOFOLLOW_LINKS);
+                || Files.exists(world.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS);
+        if (generated) return true;
+        Path datapacks = world.resolve("datapacks");
+        if (!Files.isDirectory(datapacks, LinkOption.NOFOLLOW_LINKS)) return false;
+        try (var entries = Files.list(datapacks)) {
+            return entries.findAny().isPresent();
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     public static boolean isBoundTo(Path worldDir) {
