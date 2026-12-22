@@ -830,6 +830,12 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   验证事实写出 Java 地形、编辑器流程、开关确认、Runtime/H1 新世界选择、安全出生点、
   binding/snapshot/repair 和未完成边界（含 carvers 不可启用、mobs 实体证据未决、图形
   integrated client 未验收）。未改变功能。
+- **release matrix 快照（本轮）**：Gradle `:generatorlab-api:build :generatorlab-core:test
+  :generatorlab-standalone:build :mod:build` 成功（33s，`terrain-picker-check-v1 PASS`，
+  core 56/0）；刷新 `:generatorlab-core:installDist` 后 editor npm 25/25、Electron smoke
+  `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-release-matrix-*.log` /
+  `m6-release-matrix-summary.txt`。仍无性能预算、旧路径/wide 全矩阵、真实图形 client
+  验收；不能据此关闭 M6。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。

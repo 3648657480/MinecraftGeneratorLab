@@ -353,6 +353,13 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - [x] 玩家使用文档：`docs/TERRAIN-PACK-GUIDE.md`（地形源码、编辑器预览/构建/ZIP、
     features/structures/vanillaDecoration/mobs 开关与确认、Runtime/H1 选择、安全出生点、
     snapshot/binding/repair 与当前边界）+ README 链接。
+  - [x] 本轮 release matrix 快照：`:generatorlab-api:build :generatorlab-core:test
+    :generatorlab-standalone:build :mod:build` → BUILD SUCCESSFUL 33s（含
+    `terrain-picker-check-v1 PASS`；core 56/0）；`:generatorlab-core:installDist` 后
+    editor npm **25/25**、Electron smoke `TERRAIN SMOKE OK`。证据
+    `m6-release-matrix-gradle.log`、`m6-release-matrix-installDist.log`、
+    `m6-release-matrix-editor.log`、`m6-release-matrix-smoke.log`、
+    `m6-release-matrix-summary.txt`。仍非性能/旧路径/图形 client 完整矩阵。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
