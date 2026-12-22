@@ -273,7 +273,9 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     off `Test failed`、on `Test passed. Count: 4`。这证明 Runtime mobs 开关在新 chunk 的
     初始生物生成中实际生效（off 无、on 4）。证据 `m5-mobs-off-second-rcon.log`、
     `m5-mobs-on-second-rcon.log`；此前启动即查的 `m5-mobs-off/on-*.log` 保留为未决尝试。
-    H1 的 mobs 实体效果尚未实测。
+    H1 同样实测（本轮）：world-m5-h1-mobs-off/on，`forceload add 256 0` 新 chunk (16,0)；
+    off `Test failed`、on `Test passed. Count: 4`；Done off 3.469s / on 3.095s；H1
+    server.properties 已恢复。证据 `m5-h1-mobs-off/on-*.log`。mobs 实体效果 Runtime+H1 均已验。
   - [x] 独立 `features` / `structures` 开关（Codex/GPT）：AVAILABLE_SWITCHES 加
     features/structures；legacy `vanillaDecoration` 执行时展开为两者，但不改 manifest/
     confirmation/hash 名称；granular 选择只启用对应阶段。Runtime/H1 mixin：

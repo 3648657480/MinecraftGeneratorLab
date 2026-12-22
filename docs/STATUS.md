@@ -736,7 +736,10 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **off `Test failed`，on `Test passed. Count: 4`**，证明 Runtime mobs 开关在新 chunk
   初始生物生成中实际生效。证据 `m5-mobs-off-second-rcon.log`、
   `m5-mobs-on-second-rcon.log`（及 earlier `m5-mobs-off/on-*.log`）；Runtime rig
-  server.properties/config 已恢复。H1 mobs 实体效果尚未实测。
+  server.properties/config 已恢复。**H1 也补测（本轮）**：world-m5-h1-mobs-off/on，
+  `forceload add 256 0` 新 chunk 后 off `Test failed`、on `Test passed. Count: 4`；
+  H1 Done off 3.469s / on 3.095s；H1 server.properties 已恢复。证据
+  `m5-h1-mobs-off/on-rcon.log`、`m5-h1-mobs-off/on-server.log`。
 
 - **独立 features/structures 开关（本轮，Codex/GPT）**：AVAILABLE_SWITCHES 现为
   `{vanillaDecoration, features, structures, mobs}`。legacy vanillaDecoration 执行时展开
@@ -844,7 +847,7 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   链接/reparse、性能/旧路径全矩阵和最终关闭评审，M6 未关闭。
 - **使用文档（本轮）**：新增 `docs/TERRAIN-PACK-GUIDE.md` 并在 README 链接；文档按已
   验证事实写出 Java 地形、编辑器流程、开关确认、Runtime/H1 新世界选择、安全出生点、
-binding/snapshot/repair 和未完成边界（含 carvers 不可启用、Runtime mobs 已测但 H1 未测、图形
+binding/snapshot/repair 和未完成边界（含 carvers 不可启用、mobs 已在 Runtime/H1 实测、图形
   integrated client 未验收）。未改变功能。
 - **release matrix 快照（本轮）**：Gradle `:generatorlab-api:build :generatorlab-core:test
   :generatorlab-standalone:build :mod:build` 成功（33s，`terrain-picker-check-v1 PASS`，

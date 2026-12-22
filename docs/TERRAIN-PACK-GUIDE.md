@@ -68,7 +68,7 @@ terrain-pack-build <doc> --datapack <dir> --version <versionDir> \
 - `features`：运行原版 biome feature placement；
 - `structures`：运行原版结构 starts/references 与 placement；
 - `vanillaDecoration`：兼容旧包，执行时等价于 features + structures；
-- `mobs`：允许原版初始生物生成；默认关。Runtime 新 chunk 实测 off 无实体 / on 4 个，H1 尚未测；
+- `mobs`：允许原版初始生物生成；默认关。Runtime/H1 新 chunk 均实测 off 无实体 / on 4 个；
 - `carvers`：当前**不可启用**，没有安全独立 pass。
 
 开关写入 `terrain.json` 的 `switches` 与 `confirmedSwitches`，并参与 terrain hash；
@@ -134,7 +134,7 @@ install 文件锁；失败回滚与恢复证据在 `docs/STATUS.md` 的 GL3.10 �
 - 坐标先做普通坐标；H1 非零/移动 frame 会被明确拒绝；
 - 仅替换主世界，不新建维度；Nether/End 继续 vanilla；
 - 已有世界不迁移；不做旧密度包自动转换；
-- `carvers` 开关不可用；Runtime `mobs` 实体已测，H1 `mobs` 实体尚未测；
+- `carvers` 开关不可用；`mobs` 实体已在 Runtime/H1 新 chunk 实测；
 - H1 图形 integrated client 的点击/进入世界/live reopen 尚未验证；
 - 原生 Electron 保存/打开对话框尚未自动化实点；
 - 详细验收证据、未完成事项和里程碑状态以 `docs/TASK.md`、`docs/STATUS.md` 为准。
