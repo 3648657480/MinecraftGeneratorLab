@@ -364,6 +364,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     安装 A 后安装 B 被拒绝，binding/snapshot 仍为 A，ensureManagedPack 通过；再次
     install A 幂等。新测试 `terrainInstallDoesNotMigrateExistingWorldToDifferentPack`，
     全 core **57/0**（`m6-no-migration-test.log`）。
+  - [x] 性能探针（H1 testgen）：fresh `world-m6-perf`（terrain=A + noise=mc263）以
+    `-Dfarlands.testgen=0,0 -Dfarlands.testgen.grid=8` 跑 64 chunks；
+    `[Bench] grid=8 n=64 totalMs=564.738 p50=5.256 p95=15.185 max=165.351
+    chunksPerSec=113.327 origin=(0,0,0) seed=1729 pathInterp=0`，Done (0.972s)。
+    这是 H1 dedicated testgen 的 FULL 网格时间，不是完整 light/palette/磁盘 flush 基准；
+    证据 `m6-perf-h1-server.log`；server 已自动停止，H1 server.properties/library 已恢复。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。

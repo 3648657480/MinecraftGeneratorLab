@@ -840,6 +840,13 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   已安装 A 的 world 再次 install B 抛错，binding/snapshot 保持 A 且 ensureManagedPack
   通过；再次 install A 幂等。新增 `terrainInstallDoesNotMigrateExistingWorldToDifferentPack`，
   core **57 / 0 failures**（`m6-no-migration-test.log`）。
+- **H1 64-chunk 性能探针（本轮）**：fresh `world-m6-perf`，terrain=A、noise=mc263，
+  `-Dfarlands.testgen=0,0 -Dfarlands.testgen.grid=8`（串行、单 bg 线程）：
+  `[Bench] grid=8 n=64 totalMs=564.738 p50=5.256 p95=15.185 max=165.351
+  chunksPerSec=113.327 origin=(0,0,0) seed=1729 pathInterp=0`，Done (0.972s)。
+  这是 testgen FULL 网格计时，不是完整 light/palette/flush/客户端预算；仅作为一个
+  可复现基线。证据 `build/generatorlab/v3/terrain/M6/m6-perf-h1-server.log`；
+  server 自动停止，H1 server.properties/library 已恢复。
 - **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
   `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
   `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。
