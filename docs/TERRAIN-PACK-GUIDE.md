@@ -36,6 +36,7 @@ public final class PatternTerrain implements TerrainGenerator {
 ## 2. 编辑器「⑤ 地形 Terrain」
 
 1. 在 Terrain 页编辑 terrain ID、名称、入口类、源码；
+   可从「源码模板」下拉载入 Pattern / Flat / Void 三个可编辑 starter（不是参数化模板）；
 2. 勾选信任源码，设置 seed / chunk / XY 的 Z / XZ 的 Y 等，点「预览 / 重采样」：
    编辑器实际调用 core `terrain-fill`，显示 X-Y、X-Z、top-down 三张 2D 方块预览；
 3. 点「构建到版本库…」选择 Minecraft 26.3 + Fabric Loader 版本目录；

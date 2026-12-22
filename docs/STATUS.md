@@ -602,6 +602,11 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `m4-import-draft-test.log`）。Electron 未重跑（此改动不触发 native dialog）。
 - **M4 未做**：原生目录/确认/文件对话框实点、ZIP/保存/打开按钮的 UI E2E；Minecraft 客户端
   目视；H1 选择/激活属 M3 后续；GUI 世界 picker 仍是 M2 paused 边界。导入 pack 现在会回填源码。
+- **源码模板选择（本轮）**：Terrain 页新增下拉，`terrainTemplates()` 提供 Pattern、
+  Flat、Void 三个可编辑源码模板（不是参数化文档模板）；选择回填 id/name/entryClass/source，
+  清 trust/preview/lastPack。editor npm **26/26**、Electron smoke `TERRAIN SMOKE OK`
+  （`m4-template-selector-test.log`、`m4-template-selector-smoke.log`）。参数化的
+  TerrainDocument 参数模板仍未实现。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

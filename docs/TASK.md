@@ -227,6 +227,11 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   reload 测试）。证据 `m4-import-draft-test.log`。
 - [ ] M4 剩余：ZIP/保存/打开按钮的原生对话框未实点、ZIP/源文件 UI smoke 未做；构建源码可
   编辑/保存/打开，旧 hash 保留；无 H1 选择。
+  - [x] 源码模板选择（本轮）：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
+    Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
+    模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。
+    editor npm **26/26**、Electron smoke `TERRAIN SMOKE OK`（`m4-template-selector-*.log`）。
+    这是源码模板，不是参数化文档模板；参数模板仍未实现。
 - [ ] **M5a/M5b** 可选安全出生点；原版 carvers/features/structures/mobs 开关默认关与确认、
   开关独立证据、伪造确认拒绝。
   - [x] M5b 起步（worldgen switch）：`TerrainPack` 可选 `switches` 对象，目前唯一可用

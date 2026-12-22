@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { defaultWorldProfile } from './world';
-import { terrainStarter } from './terrain';
+import { terrainStarter, terrainTemplates } from './terrain';
 
 contextBridge.exposeInMainWorld('glab', {
   defaultWorldProfile,
   terrainStarter,
+  terrainTemplates,
   terrainPreview: (draft: unknown, view: unknown) => ipcRenderer.invoke('glab:terrain-preview', draft, view),
   terrainBuild: (draft: unknown, switches?: string[]) => ipcRenderer.invoke('glab:terrain-build', draft, switches),
   terrainExportZip: (packDir: string) => ipcRenderer.invoke('glab:terrain-export-zip', packDir),

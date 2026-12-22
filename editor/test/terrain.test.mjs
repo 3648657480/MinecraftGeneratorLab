@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
-import { terrainStarter } from '../dist/terrain.js';
+import { terrainStarter, terrainTemplates } from '../dist/terrain.js';
 import {
   buildTerrainPack, terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
 } from '../dist/terrain-worker.js';
@@ -51,6 +51,17 @@ test('terrain document round-trips to an editable draft', () => {
   assert.deepEqual(terrainDraftFromDocument(document), starter);
   assert.throws(() => terrainDraftFromDocument({ ...document, schema: 'wrong' }), /generatorlab\.terrain\.document\/1/);
   assert.throws(() => terrainDraftFromDocument({ ...document, source: { ...document.source, files: {} } }), /入口类源码/);
+});
+
+test('terrain source templates are distinct valid documents', () => {
+  const templates = terrainTemplates();
+  assert.ok(templates.length >= 3);
+  assert.equal(new Set(templates.map((item) => item.id)).size, templates.length);
+  for (const template of templates) {
+    const document = terrainDocument(template);
+    assert.equal(document.id, template.id);
+    assert.equal(document.source.entryClass, template.entryClass);
+  }
 });
 
 test('terrain pack document loads back into the editor draft', async () => {

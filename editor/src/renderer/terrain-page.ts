@@ -13,6 +13,15 @@ function wireTerrainEvents(): void {
   const openButton = byId<HTMLButtonElement>('terrain-open-document');
   const trust = input('trusted');
   const starter = window.glab.terrainStarter();
+  const templates = window.glab.terrainTemplates();
+  const templateSelect = byId<HTMLSelectElement>('terrain-template');
+  for (const template of templates) {
+    const option = document.createElement('option');
+    option.value = template.id;
+    option.textContent = template.name;
+    templateSelect.appendChild(option);
+  }
+  templateSelect.value = starter.id;
   for (const key of ['id', 'name', 'entryClass'] as const) input(key).value = starter[key];
   source.value = starter.code;
 
@@ -238,5 +247,20 @@ function wireTerrainEvents(): void {
       refreshButtons();
       status.textContent = `已打开源码：${result.filePath}（请重新勾选信任后预览）`;
     });
+  });
+  templateSelect.addEventListener('change', () => {
+    const template = templates.find((candidate) => candidate.id === templateSelect.value);
+    if (!template) return;
+    input('id').value = template.id;
+    input('name').value = template.name;
+    input('entryClass').value = template.entryClass;
+    source.value = template.code;
+    trust.checked = false;
+    revision++;
+    lastPack = undefined;
+    preview = undefined;
+    refreshPath();
+    refreshButtons();
+    status.textContent = `已载入模板：${template.name}（请重新勾选信任后预览）`;
   });
 }

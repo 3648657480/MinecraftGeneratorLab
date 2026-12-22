@@ -6,7 +6,12 @@ export interface TerrainDraft {
 }
 
 export function terrainStarter(): TerrainDraft {
-  return {
+  return terrainTemplates()[0];
+}
+
+export function terrainTemplates(): TerrainDraft[] {
+  return [
+    {
     id: 'pattern_terrain',
     name: 'Pattern Terrain',
     entryClass: 'generatorlab.testing.PatternTerrain',
@@ -38,5 +43,40 @@ public final class PatternTerrain implements TerrainGenerator {
     }
 }
 `,
-  };
+    },
+    {
+      id: 'flat_terrain',
+      name: 'Flat Terrain',
+      entryClass: 'generatorlab.testing.FlatTerrain',
+      code: `package generatorlab.testing;
+import com.generatorlab.api.terrain.*;
+
+public final class FlatTerrain implements TerrainGenerator {
+    @Override
+    public void generate(TerrainChunk chunk, TerrainWriter out) {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                out.setBlock(x, 0, z, "minecraft:stone");
+            }
+        }
+    }
+}
+`,
+    },
+    {
+      id: 'void_terrain',
+      name: 'Void Terrain',
+      entryClass: 'generatorlab.testing.VoidTerrain',
+      code: `package generatorlab.testing;
+import com.generatorlab.api.terrain.*;
+
+public final class VoidTerrain implements TerrainGenerator {
+    @Override
+    public void generate(TerrainChunk chunk, TerrainWriter out) {
+        // Intentionally empty: no blocks are written.
+    }
+}
+`,
+    },
+  ];
 }
