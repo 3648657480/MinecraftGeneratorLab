@@ -92,8 +92,13 @@
             <button class="btn" id="terrain-export-zip" type="button" disabled>导出地形包 ZIP…</button>
             <button class="btn" id="terrain-import-zip" type="button">导入地形包 ZIP…</button>
           </div>
-          <label class="terrain-trust"><input name="switchVanillaDecoration" type="checkbox">
-            开启原版 vanilla decoration（默认关；打开后需在构建时确认，启用 features/structure placement）</label>
+          <div class="terrain-actions">
+            <label><input name="switchFeatures" type="checkbox" value="features">原版地物 (features)</label>
+            <label><input name="switchStructures" type="checkbox" value="structures">原版结构 (structures)</label>
+            <label><input name="switchMobs" type="checkbox" value="mobs">初始生物 (mobs)</label>
+            <label><input name="switchVanillaDecoration" type="checkbox" value="vanillaDecoration">旧版地物与结构 (vanillaDecoration)</label>
+          </div>
+          <div class="hint">默认全关，构建时需确认。预览仅显示自定义地形。</div>
           <label class="terrain-trust"><input name="trusted" type="checkbox">
             我信任当前 Java 源码。预览会以当前用户权限执行代码。</label>
           <div class="terrain-layout">

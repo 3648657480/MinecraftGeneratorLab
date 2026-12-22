@@ -118,9 +118,14 @@ public final class StandaloneTerrainRuntime {
         return current == null ? "" : current.terrainHash();
     }
 
-    public static boolean vanillaDecorationEnabled() {
+    public static boolean allowsFeatures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return current != null && current.vanillaDecoration();
+        return !isActiveFor(dimension) || (current != null && current.featuresEnabled());
+    }
+
+    public static boolean allowsStructures(ResourceKey<Level> dimension) {
+        TerrainPack current = activePack;
+        return !isActiveFor(dimension) || (current != null && current.structuresEnabled());
     }
 
     public static boolean mobsEnabled() {

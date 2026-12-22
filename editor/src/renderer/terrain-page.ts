@@ -26,7 +26,18 @@ function wireTerrainEvents(): void {
     localZ: input('localZ').valueAsNumber, sliceY: input('sliceY').valueAsNumber,
     bottomY: input('bottomY').valueAsNumber, topY: input('topY').valueAsNumber,
   });
-  const requestedSwitches = () => (input('switchVanillaDecoration').checked ? ['vanillaDecoration'] : []);
+  const switches = Array.from(form.querySelectorAll<HTMLInputElement>('input[name^="switch"]'));
+  const requestedSwitches = () => switches.filter((box) => box.checked).map((box) => box.value);
+  const refreshSwitches = () => {
+    const legacy = input('switchVanillaDecoration').checked;
+    input('switchFeatures').disabled = legacy;
+    input('switchStructures').disabled = legacy;
+  };
+  const loadSwitches = (names: string[]) => {
+    for (const box of switches) box.checked = names.includes(box.value);
+    refreshSwitches();
+  };
+  loadSwitches([]);
   const refreshPath = () => {
     pathLabel.textContent = input('entryClass').value.trim().replaceAll('.', '/') + '.java';
   };
@@ -49,7 +60,11 @@ function wireTerrainEvents(): void {
       trust.checked = false;
       refreshButtons();
     }
-    if (event.target === source || event.target === input('entryClass')
+    if (event.target === input('switchVanillaDecoration')) {
+      input('switchFeatures').checked = input('switchStructures').checked = false;
+      refreshSwitches();
+    }
+    if (switches.some((box) => box === event.target) || event.target === source || event.target === input('entryClass')
       || event.target === input('id') || event.target === input('name')) {
       lastPack = undefined;
       refreshButtons();
@@ -180,6 +195,7 @@ function wireTerrainEvents(): void {
       input('name').value = loaded.name;
       input('entryClass').value = loaded.entryClass;
       source.value = loaded.code;
+      loadSwitches(result.switches);
       trust.checked = false;
       revision++;
       preview = undefined;
@@ -213,6 +229,7 @@ function wireTerrainEvents(): void {
       input('name').value = opened.name;
       input('entryClass').value = opened.entryClass;
       source.value = opened.code;
+      loadSwitches([]);
       trust.checked = false;
       revision++;
       lastPack = undefined;

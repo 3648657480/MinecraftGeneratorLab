@@ -6,7 +6,7 @@ import test from 'node:test';
 import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
 import { terrainStarter } from '../dist/terrain.js';
 import {
-  terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
+  buildTerrainPack, terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
 } from '../dist/terrain-worker.js';
 
 const view = {
@@ -16,6 +16,34 @@ const view = {
 const air = 'minecraft:air';
 const gold = 'minecraft:gold_block';
 const log = 'minecraft:oak_log[axis=x]';
+
+test('terrain build sends one matching comma list and rejects invalid switches before invoking core', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'glab-switches-'));
+  try {
+    await fs.writeFile(path.join(dir, 'fixture.json'), JSON.stringify({
+      id: 'fixture', mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+      inheritsFrom: '26.3', libraries: [{ name: 'net.fabricmc:fabric-loader:0.19.5' }],
+    }));
+    await fs.writeFile(path.join(dir, 'fixture.jar'), '');
+    const draft = terrainStarter();
+    const calls = [];
+    const core = { run: async (args) => {
+      calls.push(args);
+      return { stdout: `OK terrain-built id=${draft.id} hash=${'a'.repeat(64)} bundleHash=${'b'.repeat(64)} path=test` };
+    } };
+    for (const switches of [[], ['features'], ['structures'], ['features', 'structures', 'mobs'], ['vanillaDecoration']]) {
+      const pack = await buildTerrainPack(core, draft, dir, switches);
+      assert.deepEqual(pack.switches, switches);
+      const csv = switches.join(',');
+      assert.deepEqual(calls.at(-1).slice(6), switches.length ? ['--switch', csv, '--confirm', csv] : []);
+    }
+    await assert.rejects(buildTerrainPack(core, draft, dir, ['carvers']), /未知地形开关/);
+    await assert.rejects(buildTerrainPack(core, draft, dir, ['features', 'features']), /不能重复/);
+    assert.equal(calls.length, 5);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
 
 test('terrain document round-trips to an editable draft', () => {
   const starter = terrainStarter();

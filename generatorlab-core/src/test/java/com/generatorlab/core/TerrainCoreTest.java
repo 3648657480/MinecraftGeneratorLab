@@ -356,14 +356,19 @@ class TerrainCoreTest {
         Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
         TerrainPack plain = TerrainPackBuilder.build(document(), datapack, dir.resolve("plain"));
         assertEquals(false, plain.vanillaDecoration());
+        assertEquals(false, plain.featuresEnabled());
+        assertEquals(false, plain.structuresEnabled());
+        assertEquals(TerrainPack.computeHash(plain.id(), plain.bundleHash(), plain.dataPackDigest()), plain.hash());
         assertEquals(false, plain.mobsEnabled());
         assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
                 document(), datapack, dir.resolve("unconfirmed"), Map.of("vanillaDecoration", true), Set.of()));
         TerrainPack enabled = TerrainPackBuilder.build(document(), datapack, dir.resolve("enabled"),
                 Map.of("vanillaDecoration", true), Set.of("vanillaDecoration"));
         assertEquals(true, enabled.vanillaDecoration());
+        assertTrue(enabled.featuresEnabled());
+        assertTrue(enabled.structuresEnabled());
+        assertEquals(Set.of("vanillaDecoration"), enabled.confirmedSwitches());
         assertNotEquals(plain.hash(), enabled.hash());
-        assertTrue(confirmed(enabled).contains("vanillaDecoration"));
         assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
                 document(), datapack, dir.resolve("extra-confirm"), Map.of(), Set.of("vanillaDecoration")));
         Path manifest = enabled.directory().resolve("terrain.json");
@@ -373,7 +378,13 @@ class TerrainCoreTest {
         Files.writeString(manifest, new Gson().toJson(forged), StandardCharsets.UTF_8);
         assertThrows(GeneratorLabException.class, () -> TerrainPack.read(enabled.directory()));
         Files.writeString(manifest, original, StandardCharsets.UTF_8);
-        TerrainPack.read(enabled.directory());
+        JsonObject legacy = JsonParser.parseString(original).getAsJsonObject();
+        legacy.getAsJsonObject("switches").remove("features");
+        legacy.getAsJsonObject("switches").remove("structures");
+        Files.writeString(manifest, GSON.toJson(legacy));
+        TerrainPack reopened = TerrainPack.read(enabled.directory());
+        assertTrue(reopened.featuresEnabled() && reopened.structuresEnabled());
+        assertEquals(enabled.hash(), reopened.hash());
         assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
                 document(), datapack, dir.resolve("mobs-unconfirmed"), Map.of("mobs", true), Set.of()));
         TerrainPack mobs = TerrainPackBuilder.build(document(), datapack, dir.resolve("mobs"),
@@ -382,7 +393,58 @@ class TerrainCoreTest {
         assertNotEquals(plain.hash(), mobs.hash());
     }
 
-    private static Set<String> confirmed(TerrainPack pack) {
-        return pack.confirmedSwitches();
+    @Test
+    void independentSwitchesRoundTripAndRequireExactNames(@TempDir Path dir) throws Exception {
+        Path datapack = Files.createDirectory(dir.resolve("datapack"));
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}");
+        Path version = dir.resolve("version");
+        TerrainPack features = TerrainPackBuilder.build(document(), datapack, version,
+                Map.of("features", true), Set.of("features"));
+        TerrainPack structures = TerrainPackBuilder.build(document(), datapack, version,
+                Map.of("structures", true), Set.of("structures"));
+        assertTrue(features.featuresEnabled() && !features.structuresEnabled());
+        assertTrue(structures.structuresEnabled() && !structures.featuresEnabled());
+        assertNotEquals(features.hash(), structures.hash());
+        for (TerrainPack pack : new TerrainPack[]{features, structures}) {
+            assertTrue(!pack.vanillaDecoration() && !pack.mobsEnabled());
+            assertNotEquals(TerrainPack.computeHash(pack.id(), pack.bundleHash(), pack.dataPackDigest()), pack.hash());
+            Path world = dir.resolve(pack.hash());
+            TerrainWorldStore.install(world, pack.directory());
+            assertEquals(pack.confirmedSwitches(), TerrainWorldStore.readBinding(world).enabledSwitches());
+            assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
+                    document(), datapack, version, pack.switches(), Set.of("vanillaDecoration")));
+        }
+        assertThrows(GeneratorLabException.class, () -> TerrainPackBuilder.build(
+                document(), datapack, version, Map.of("carvers", true), Set.of("carvers")));
+        Path manifest = features.directory().resolve(TerrainPack.MANIFEST);
+        JsonObject forged = JsonParser.parseString(Files.readString(manifest)).getAsJsonObject();
+        forged.add("confirmedSwitches", GSON.toJsonTree(Set.of("structures")));
+        Files.writeString(manifest, GSON.toJson(forged));
+        assertThrows(GeneratorLabException.class, () -> TerrainPack.read(features.directory()));
+        forged.add("switches", GSON.toJsonTree(Map.of("structures", true)));
+        Files.writeString(manifest, GSON.toJson(forged));
+        assertThrows(GeneratorLabException.class, () -> TerrainPack.read(features.directory()));
+    }
+
+    @Test
+    void cliAcceptsCommaSeparatedSwitchesAndChecksConfirmations(@TempDir Path dir) throws Exception {
+        Path doc = dir.resolve("terrain-document.json");
+        Files.writeString(doc, documentJson("m1_fixture", "M1 fixture"));
+        Path datapack = Files.createDirectory(dir.resolve("datapack"));
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}");
+        String[] args = {"terrain-pack-build", doc.toString(), "--datapack", datapack.toString(),
+                "--version", dir.toString(), "--switch", "features,structures,mobs",
+                "--confirm", "mobs, structures,features"};
+        ByteArrayOutputStream log = new ByteArrayOutputStream();
+        PrintStream stream = new PrintStream(log, true, StandardCharsets.UTF_8);
+        assertEquals(0, Main.run(args, stream, stream), log.toString(StandardCharsets.UTF_8));
+        TerrainPack pack = TerrainLibrary.list(dir).getFirst();
+        assertEquals(Set.of("features", "structures", "mobs"), pack.confirmedSwitches());
+        assertTrue(pack.featuresEnabled() && pack.structuresEnabled() && pack.mobsEnabled());
+        assertEquals(false, pack.vanillaDecoration());
+        for (String invalid : new String[]{"features,mobs", "features,structures,mobs,mobs", "features,structures,mobs,"}) {
+            args[args.length - 1] = invalid;
+            assertNotEquals(0, Main.run(args, stream, stream));
+        }
     }
 }

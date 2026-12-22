@@ -81,11 +81,18 @@ export interface TerrainBuild {
   switches: string[];
 }
 
+export function validateTerrainSwitches(switches: string[]): void {
+  const available = ['vanillaDecoration', 'features', 'structures', 'mobs'];
+  if (!Array.isArray(switches) || switches.some((name) => !available.includes(name))) {
+    throw new Error('未知地形开关');
+  }
+  if (new Set(switches).size !== switches.length) throw new Error('地形开关不能重复');
+}
+
 export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, versionDir: string,
                                        switches: string[] = []): Promise<TerrainBuild> {
   const document = terrainDocument(draft);
-  if (switches.some((name) => name !== 'vanillaDecoration')) throw new Error('未知地形开关');
-  if (new Set(switches).size !== switches.length) throw new Error('地形开关不能重复');
+  validateTerrainSwitches(switches);
   return withVersionLock(versionDir, async () => {
     await validateFabric263VersionDirectory(versionDir);
     const libraryRoot = path.join(versionDir, 'generatorlab', 'terrains', document.id);
@@ -97,7 +104,7 @@ export async function buildTerrainPack(core: CoreBridge, draft: TerrainDraft, ve
         pack: { min_format: 121, max_format: 121, description: 'GeneratorLab terrain pack' },
       }), 'utf8');
       const args = ['terrain-pack-build', file, '--datapack', datapack, '--version', versionDir];
-      for (const name of switches) args.push('--switch', name, '--confirm', name);
+      if (switches.length) args.push('--switch', switches.join(','), '--confirm', switches.join(','));
       const { stdout } = await core.run(args, TIMEOUT_MS, 65536);
       const match = /^OK terrain-built id=([a-z0-9_]+) hash=([a-f0-9]{64}) bundleHash=[a-f0-9]{64} path=/m.exec(stdout);
       if (!match || match[1] !== document.id) throw new Error('无法读取 terrain-pack-build 的包 ID 和 hash');

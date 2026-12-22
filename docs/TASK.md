@@ -245,9 +245,24 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     mobs=false、缺确认拒绝、mobs=true 且 hash 改变；TerrainCoreTest 10、全 core **50/0**。
     Runtime 1.0.23、H1 compile 通过；`world-m2-a`（默认 off）启动 Done (0.622s) 无异常。
     未做 entity-count/enabled mobs 实测；default-off cancel 的实体验证未做。
-  - [ ] M5 剩余：`carvers`、`features`、`structures` 独立开关及各自证据、独立开关编辑器 UI；
-    当前只有合并的 `vanillaDecoration`（vanilla 的 biome decoration 阶段，含
-    features/structure placement，不含 carvers）与 `mobs`。
+  - [x] 独立 `features` / `structures` 开关（Codex/GPT）：AVAILABLE_SWITCHES 加
+    features/structures；legacy `vanillaDecoration` 执行时展开为两者，但不改 manifest/
+    confirmation/hash 名称；granular 选择只启用对应阶段。Runtime/H1 mixin：
+    `createStructures`/`createReferences` 在 structures=false 时 cancel；用
+    `ModifyExpressionValue` 仅对 `StructureManager.shouldGenerateStructures` 与
+    `BiomeGenerationSettings.features()` 应用 terrain 许可，保持 vanilla step order/seed/
+    world veto。编辑器新增 features/structures/mobs checkbox、CLI 逗号列表、文档打开清空
+    switches、ZIP 恢复 declarations。core 54/0、editor 25/25（lead 独立复跑）、
+    `:mod:terrainPickerCheck` PASS（lead）。**证据**：`codex-independent-switches-report.md`、
+    `independent-verify.log`、`independent-trials-1..4.log`、`independent-editor-*.log`；
+    18 个 dedicated fresh-world trial（Runtime/H1 成对）：fixture A off 416；features-only
+    672 (stone255/cobble1)；structures-only（test-only fortress probe）7,557（nether_bricks
+    7,092；starts/references 1/1）；features+structures 7,813；legacy true 7,813 同 SHA；
+    world veto 下 features-only 672 等。features-only 相对 off 仅 256 行不同；dual/legacy
+    逐行相同。Runtime 1.0.24。
+  - [ ] M5 剩余：`carvers` 独立开关（Codex 确认 `NoiseBasedChunkGenerator.generateCarvers`
+    在已被替换的 buildTerrain 内，未找到独立安全 pass；当前仍不可启用，不伪装支持）；
+    编辑器仍只允许已声明开关，H1/Runtime 图形 UI 实点未完成；M5 未关闭。
   - [x] M5b 编辑器/确认入口：Terrain 页新增 checkbox「开启原版 vanilla decoration（默认关…）」；
     `terrainBuild(draft, switches)` IPC，main 校验白名单/重复，版本确认后再弹
     「确认开启原版 worldgen 开关」warning（默认取消），确认后才向 core CLI 传

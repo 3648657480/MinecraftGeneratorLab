@@ -29,7 +29,7 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
     public static final String SCHEMA = "generatorlab.terrain/1";
     public static final String MANIFEST = "terrain.json";
     public static final String DATAPACK = "datapack";
-    public static final Set<String> AVAILABLE_SWITCHES = Set.of("vanillaDecoration", "mobs");
+    public static final Set<String> AVAILABLE_SWITCHES = Set.of("vanillaDecoration", "features", "structures", "mobs");
 
     public Path directory() {
         return bundle.directory();
@@ -50,6 +50,16 @@ public record TerrainPack(String id, String name, String hash, String bundleHash
 
     public boolean vanillaDecoration() {
         return Boolean.TRUE.equals(switches.get("vanillaDecoration"));
+    }
+
+    // Expand the legacy switch only at execution time. Confirmations and hashes
+    // describe the declared names, including for existing v1 snapshots.
+    public boolean featuresEnabled() {
+        return vanillaDecoration() || Boolean.TRUE.equals(switches.get("features"));
+    }
+
+    public boolean structuresEnabled() {
+        return vanillaDecoration() || Boolean.TRUE.equals(switches.get("structures"));
     }
 
     public boolean mobsEnabled() {

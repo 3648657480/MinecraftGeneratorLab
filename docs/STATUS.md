@@ -709,6 +709,24 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **未实测 entity count、enabled mobs 是否真的生成怪、H1 mobs 行为**；`carvers`、
   `features`、`structures` 独立开关仍未做。
 
+- **独立 features/structures 开关（本轮，Codex/GPT）**：AVAILABLE_SWITCHES 现为
+  `{vanillaDecoration, features, structures, mobs}`。legacy vanillaDecoration 执行时展开
+  为 features+structures，不改变 manifest/confirmation/hash 的名称；granular 只启用对应
+  阶段。Runtime/H1 mixin 在 structures=false 时 cancel `createStructures`/`createReferences`；
+  以 `ModifyExpressionValue` 对 `shouldGenerateStructures` 与 BiomeGenerationSettings.features()
+  应用 terrain 许可，保留 vanilla step order/seed/world veto。编辑器三 checkbox + CLI
+  逗号列表 + 打开文档清 switches + ZIP 恢复。lead 独立复跑 core **54/0**、editor **25/25**、
+  `:mod:terrainPickerCheck` PASS（`lead-independent-switch-check.log`、
+  `lead-independent-switch-editor.log`）；Codex `:mod:build` 和 Runtime 1.0.24 通过。
+  dedicated 18-trial（Runtime/H1 成对）关键值：off 416；features-only 672
+  (stone255/cobble1)；structures-only（test-only fortress probe）7,557（nether_bricks
+  7,092, starts/references 1/1）；features+structures 7,813；legacy true 7,813 同 SHA；
+  world veto 抑制 fortress 只留 features 672。features-only 相对 off 仅 256 行不同；
+  dual/legacy 逐行相同。证据 `codex-independent-switches-report.md`、
+  `independent-verify.log`、`independent-trials-1..4.log`、`independent-editor-*.log`。
+  **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
+  trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
+
 ### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 
 Runtime 1.0.19（`generatorlab-runtime-rig/build.gradle`）。`StandaloneServerMixin` 在

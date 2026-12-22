@@ -26,6 +26,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.Level;
@@ -173,13 +174,18 @@ public final class H1TerrainRuntime {
                 && boundWorld.equals(worldDir.toAbsolutePath().normalize());
     }
 
-    public static boolean isActiveFor(net.minecraft.resources.ResourceKey<Level> dimension) {
+    public static boolean isActiveFor(ResourceKey<Level> dimension) {
         return loaded != null && dimension == Level.OVERWORLD;
     }
 
-    public static boolean vanillaDecorationEnabled() {
+    public static boolean allowsFeatures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return current != null && current.vanillaDecoration();
+        return !isActiveFor(dimension) || (current != null && current.featuresEnabled());
+    }
+
+    public static boolean allowsStructures(ResourceKey<Level> dimension) {
+        TerrainPack current = activePack;
+        return !isActiveFor(dimension) || (current != null && current.structuresEnabled());
     }
 
     public static boolean mobsEnabled() {

@@ -10,7 +10,7 @@ import type { TerrainDraft } from './terrain';
 import type { TerrainView } from './terrain-preview';
 import {
   buildTerrainPack, exportTerrainZip, importTerrainZip, loadTerrainPackDraft, previewTerrain, terrainDocument,
-  terrainDraftFromDocument,
+  terrainDraftFromDocument, validateTerrainSwitches,
 } from './terrain-worker';
 import { terrainStarter } from './terrain';
 import assert from 'node:assert/strict';
@@ -109,8 +109,7 @@ function registerIpc(): void {
   ipcMain.handle('glab:terrain-build', (event, draft: TerrainDraft, requestedSwitches?: string[]) => runTerrain(event, async () => {
     const document = terrainDocument(draft);
     const switches = requestedSwitches ?? [];
-    if (!Array.isArray(switches) || switches.some((name) => name !== 'vanillaDecoration')
-      || new Set(switches).size !== switches.length) throw new Error('无效的地形开关');
+    validateTerrainSwitches(switches);
     const picked = await dialog.showOpenDialog(mainWindow!, {
       title: '选择 Minecraft 26.3 + Fabric Loader 版本目录',
       properties: ['openDirectory'],
@@ -135,7 +134,7 @@ function registerIpc(): void {
         title: '确认开启原版 worldgen 开关',
         message: document.name + ' 将启用原版世界生成阶段',
         detail: '默认关闭的开关：' + switches.join(', ') + '\n'
-          + '开启后会运行原版 biome decoration（包括 features 和 structure placement），不再保证自定义地形是唯一方块来源。\n'
+          + '原版地物或结构可能改变地形方块。vanillaDecoration 同时开启两者。mobs 允许初始生物生成。\n'
           + '请确认仍要将这些开关写入地形包。',
         buttons: ['确认启用', '取消'],
         defaultId: 1,

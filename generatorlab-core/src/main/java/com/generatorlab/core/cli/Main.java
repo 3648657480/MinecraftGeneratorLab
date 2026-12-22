@@ -135,7 +135,8 @@ public final class Main {
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
         out.println("  terrain-pack-build <terrain-document.json> --datapack <dir> --version <versionDir>");
-        out.println("          [--switch vanillaDecoration[,mobs] --confirm vanillaDecoration[,mobs]]");
+        out.println("          [--switch <names> --confirm <same names>] (comma-separated)");
+        out.println("          features, structures, mobs, vanillaDecoration (features + structures)");
         out.println("  terrain-pack-export-zip <terrainPackDir> --out <file.zip>");
         out.println("  terrain-pack-import-zip <file.zip> --version <versionDir>");
         out.println("  terrain-repair-world <worldDir>");
@@ -235,19 +236,26 @@ public final class Main {
         return 0;
     }
 
+    private static Set<String> switchNames(Map<String, String> options, String key) {
+        if (!options.containsKey(key)) return Set.of();
+        Set<String> names = new HashSet<>();
+        for (String item : required(options, key).split(",", -1)) {
+            String name = item.trim();
+            if (name.isEmpty() || !names.add(name)) {
+                throw new GeneratorLabException(key + " requires distinct, nonempty switch names");
+            }
+        }
+        return names;
+    }
+
     private static int terrainPackBuild(String[] args, PrintStream out) throws IOException {
         TerrainDocument document = terrainDocument(args[1]);
         Map<String, String> options = options(args, 2);
         Path datapack = Path.of(required(options, "--datapack"));
         Path version = Path.of(required(options, "--version"));
         Map<String, Boolean> switches = new LinkedHashMap<>();
-        if (options.containsKey("--switch")) {
-            for (String name : required(options, "--switch").split(",")) switches.put(name.trim(), true);
-        }
-        Set<String> confirmed = new HashSet<>();
-        if (options.containsKey("--confirm")) {
-            for (String name : required(options, "--confirm").split(",")) confirmed.add(name.trim());
-        }
+        for (String name : switchNames(options, "--switch")) switches.put(name, true);
+        Set<String> confirmed = switchNames(options, "--confirm");
         TerrainPack pack = TerrainPackBuilder.build(document, datapack, version, switches, confirmed);
         out.println("OK terrain-built id=" + pack.id() + " hash=" + pack.hash()
                 + " bundleHash=" + pack.bundleHash() + " path=" + pack.directory());
