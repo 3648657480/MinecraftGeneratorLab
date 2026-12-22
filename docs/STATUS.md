@@ -836,6 +836,13 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-release-matrix-*.log` /
   `m6-release-matrix-summary.txt`。仍无性能预算、旧路径/wide 全矩阵、真实图形 client
   验收；不能据此关闭 M6。
+- **不迁移现有世界（本轮）**：同 id 的 A/B（B 多一个 datapack 文件）产生不同 hash；
+  已安装 A 的 world 再次 install B 抛错，binding/snapshot 保持 A 且 ensureManagedPack
+  通过；再次 install A 幂等。新增 `terrainInstallDoesNotMigrateExistingWorldToDifferentPack`，
+  core **57 / 0 failures**（`m6-no-migration-test.log`）。
+- **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
+  `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
+  `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。

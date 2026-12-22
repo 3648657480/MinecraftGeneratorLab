@@ -379,6 +379,30 @@ class TerrainCoreTest {
     }
 
     @Test
+    void terrainInstallDoesNotMigrateExistingWorldToDifferentPack(@TempDir Path dir) throws Exception {
+        Path datapackA = dir.resolve("datapack-a");
+        Files.createDirectories(datapackA);
+        Files.writeString(datapackA.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        Path datapackB = dir.resolve("datapack-b");
+        Files.createDirectories(datapackB);
+        Files.writeString(datapackB.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        Files.writeString(datapackB.resolve("extra.json"), "{}", StandardCharsets.UTF_8);
+        Path version = dir.resolve("version");
+        TerrainPack a = TerrainPackBuilder.build(document(), datapackA, version);
+        TerrainPack b = TerrainPackBuilder.build(document(), datapackB, version);
+        assertNotEquals(a.hash(), b.hash());
+        Path world = dir.resolve("world");
+        TerrainWorldStore.install(world, a.directory());
+        assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.install(world, b.directory()));
+        TerrainWorldStore.Binding binding = TerrainWorldStore.readBinding(world);
+        assertEquals(a.hash(), binding.terrainHash());
+        assertEquals(a.hash(), TerrainPack.read(world.resolve(TerrainWorldStore.SNAPSHOT)).hash());
+        TerrainWorldStore.ensureManagedPack(world, binding);
+        TerrainWorldStore.install(world, a.directory());
+        assertEquals(a.hash(), TerrainWorldStore.readBinding(world).terrainHash());
+    }
+
+    @Test
     void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
         Path datapack = dir.resolve("datapack");
         Files.createDirectories(datapack);

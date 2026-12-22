@@ -360,6 +360,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `m6-release-matrix-gradle.log`、`m6-release-matrix-installDist.log`、
     `m6-release-matrix-editor.log`、`m6-release-matrix-smoke.log`、
     `m6-release-matrix-summary.txt`。仍非性能/旧路径/图形 client 完整矩阵。
+  - [x] 不迁移现有世界：same id 的 A/B（不同 datapack digest）构建两个 hash；world
+    安装 A 后安装 B 被拒绝，binding/snapshot 仍为 A，ensureManagedPack 通过；再次
+    install A 幂等。新测试 `terrainInstallDoesNotMigrateExistingWorldToDifferentPack`，
+    全 core **57/0**（`m6-no-migration-test.log`）。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
