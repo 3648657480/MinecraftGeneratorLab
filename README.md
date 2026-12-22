@@ -189,6 +189,9 @@ ZIP 内含 `README.md`、neutral 生成器包、`standalone/mods/` runtime、`h1
 `terrain=<id>@<hash>` 写入 `config/generatorlab.properties`，然后创建**新世界**。
 现有世界不会迁移。
 
+完整的使用说明（Java 地形写法、worldgen 开关、Runtime/H1 选择、安全出生点、恢复与边界）见
+[docs/TERRAIN-PACK-GUIDE.md](docs/TERRAIN-PACK-GUIDE.md)。
+
 ## 目录与持久化
 
 ```text

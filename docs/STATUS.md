@@ -826,6 +826,10 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   sentinel 不存在。TerrainCoreTest **13**、全 core **56 / 0 failures**
   （`m6-corrupt-validation-test.log`、`m6-zip-alias-test.log`）。仍未做完整异常注入、
   链接/reparse、性能/旧路径全矩阵和最终关闭评审，M6 未关闭。
+- **使用文档（本轮）**：新增 `docs/TERRAIN-PACK-GUIDE.md` 并在 README 链接；文档按已
+  验证事实写出 Java 地形、编辑器流程、开关确认、Runtime/H1 新世界选择、安全出生点、
+  binding/snapshot/repair 和未完成边界（含 carvers 不可启用、mobs 实体证据未决、图形
+  integrated client 未验收）。未改变功能。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。

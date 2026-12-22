@@ -350,6 +350,9 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     13、全 core **56/0**（`m6-corrupt-validation-test.log`、`m6-zip-alias-test.log`）。
   - [ ] M6 剩余：更完整异常注入/发布后失败恢复 matrix、跨平台链接/reparse、完整
     性能与旧路径矩阵、最终关闭评审。
+  - [x] 玩家使用文档：`docs/TERRAIN-PACK-GUIDE.md`（地形源码、编辑器预览/构建/ZIP、
+    features/structures/vanillaDecoration/mobs 开关与确认、Runtime/H1 选择、安全出生点、
+    snapshot/binding/repair 与当前边界）+ README 链接。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
