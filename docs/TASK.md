@@ -253,6 +253,11 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     mobs=false、缺确认拒绝、mobs=true 且 hash 改变；TerrainCoreTest 10、全 core **50/0**。
     Runtime 1.0.23、H1 compile 通过；`world-m2-a`（默认 off）启动 Done (0.622s) 无异常。
     未做 entity-count/enabled mobs 实测；default-off cancel 的实体验证未做。
+    实体观测尝试（本轮）：`grass_terrain`（y=0 grass_block，normal biome 最小 datapack）
+    off hash `53aac2e0…`、on hash `b473876a…`，Runtime 各 fresh 启动 Done ~2.1s，RCON
+    `execute in minecraft:overworld run execute if entity @e[type=!minecraft:player]` 两次都
+    `Test failed`（无可观测非玩家实体）；不能证明 mobs 开关实体效果，记录为未决/inconclusive。
+    证据 `m5-mobs-off-*.log`、`m5-mobs-on-*.log`、`m5-mobs-grass-*.log`。
   - [x] 独立 `features` / `structures` 开关（Codex/GPT）：AVAILABLE_SWITCHES 加
     features/structures；legacy `vanillaDecoration` 执行时展开为两者，但不改 manifest/
     confirmation/hash 名称；granular 选择只启用对应阶段。Runtime/H1 mixin：

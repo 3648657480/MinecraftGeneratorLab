@@ -708,6 +708,14 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   `world-m2-a` 默认 off 启动 Done (0.622s)（`m5-mobs-regression-server.log`），rig 已恢复。
   **未实测 entity count、enabled mobs 是否真的生成怪、H1 mobs 行为**；`carvers`、
   `features`、`structures` 独立开关仍未做。
+- **mobs 实体观测尝试（未决）**：新增 normal-biome 最小 datapack + `grass_terrain`
+  （y=0 grass_block）fixture；off pack hash `53aac2e0…`、mobs-enabled `b473876a…`。
+  Runtime 1.0.24 两个 fresh world 启动分别 Done (2.181s)/(2.116s)，RCON
+  `execute in minecraft:overworld run execute if entity @e[type=!minecraft:player]`
+  两边都 `Test failed`（未发现非玩家实体），所以没有得出 mobs 开关实体效果证据；
+  mobs 仍只由 switch manifest + 编译/默认 off 启动回归支撑，不能宣称实体验证通过。
+  证据 `m5-mobs-off-*.log`、`m5-mobs-on-*.log`、`m5-mobs-grass-*.log`；Runtime rig
+  server.properties/config 已恢复。
 
 - **独立 features/structures 开关（本轮，Codex/GPT）**：AVAILABLE_SWITCHES 现为
   `{vanillaDecoration, features, structures, mobs}`。legacy vanillaDecoration 执行时展开
