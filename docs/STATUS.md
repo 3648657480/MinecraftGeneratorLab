@@ -718,6 +718,8 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   逗号列表 + 打开文档清 switches + ZIP 恢复。lead 独立复跑 core **54/0**、editor **25/25**、
   `:mod:terrainPickerCheck` PASS（`lead-independent-switch-check.log`、
   `lead-independent-switch-editor.log`）；Codex `:mod:build` 和 Runtime 1.0.24 通过。
+  本轮 lead 又在 `:generatorlab-core:installDist` 后重跑 Electron smoke：
+  `TERRAIN SMOKE OK`（`lead-independent-switch-smoke.log`）。
   dedicated 18-trial（Runtime/H1 成对）关键值：off 416；features-only 672
   (stone255/cobble1)；structures-only（test-only fortress probe）7,557（nether_bricks
   7,092, starts/references 1/1）；features+structures 7,813；legacy true 7,813 同 SHA；
