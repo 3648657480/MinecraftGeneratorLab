@@ -843,6 +843,12 @@ farlands.properties 后不会再次调用 `WorldLoader.load`，原 pendingWorldD
 - **仍缺**：没有实际图形 `:mod:runClient` 点击/进入 integrated world、没有一次真实
   integrated server FULL chunk save/live reopen；dummy level.dat 只是存在性检查；编辑/
   自定义 preset 分支及 live UI 仍需客户端验收。M3 未关闭。
+- **图形客户端尝试（2026-12-22 10:57，未成功）**：临时复制 version-mock/generatorlab 到
+  `mod/run/generatorlab` 后执行 `:mod:runClient`。日志显示 SDL windows 窗口创建、OpenGL
+  3.3.0 驱动和 LWJGL 3.4.3-snapshot 初始化，开始 ResourceManager 字体重载后 Gradle 以
+  `-1073741819 (0xC0000005)` 退出；没有 client crash-report 或 hs_err，未进入可操作画面。
+  临时 library 已删除；`build/generatorlab/v3/terrain/M3/m3-h1-client-ui.log` 留存。
+  这阻断的是图形 UI 实点/live reopen 证据，不改变前面 headless picker PASS 的结论；M3 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

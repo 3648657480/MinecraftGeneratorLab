@@ -175,6 +175,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     保存或 live reopen**；报告 `codex-h1-picker-review-report.md`、`picker-review/`。
   - [ ] M3 剩余：图形 integrated client 点击/进入世界与 live reopen 验收、
     实际非零/移动 frame 失败测试、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
+    BLOCKED（仅图形客户端实点）：2026-12-22 尝试 `:mod:runClient`，客户端窗口已创建、
+    OpenGL 驱动打印后开始资源重载时进程以 `-1073741819` / `0xC0000005` 退出，无
+    crash-report/hs_err；测试用 `mod/run/generatorlab` 已移除，没有 UI 成功证据。headless
+    `terrainPickerCheck` 和 Fabric Knot probes 仍通过；需要可正常启动图形客户端的会话继续。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
   - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑
     `TerrainDocument` 编译、写 TerrainBundle、复制 datapack、算 digest/hash、写 terrain.json，
