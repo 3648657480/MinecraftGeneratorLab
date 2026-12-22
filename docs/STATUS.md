@@ -859,6 +859,11 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   GeneratorLabException。新测试 `terrainPackBuilderRejectsJunctionInsideDatapack` 用
   `cmd /c mklink /J` 在 datapack 内建 junction；TerrainCoreTest **14**、全 core **58/0**
   （`m6-junction-test3.log`、`junction-probe.log`）。仍未覆盖其他 reparse 类型/非 Windows。
+- **读取路径 junction 拒绝（本轮）**：`TerrainPack.treeDigest` 在 digest walk 中对每个
+  entry 检查 `BasicFileAttributes(NOFOLLOW).isSymbolicLink()||isOther()`，对库内已存在
+  junction 不再静默遍历/哈希。扩展前轮 junction 测试：合法 pack 生成后再放 junction，
+  `TerrainPack.read` 抛 GeneratorLabException；core **58/0**
+  （`m6-junction-read-test.log`）。仍未覆盖其他 reparse 类型/非 Windows。
 - **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
   `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
   `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。

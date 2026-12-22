@@ -421,6 +421,17 @@ class TerrainCoreTest {
         } finally {
             Files.deleteIfExists(link);
         }
+        Files.deleteIfExists(link);
+        Path pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version")).directory();
+        Process laterJunction = new ProcessBuilder("cmd", "/c", "mklink", "/J",
+                pack.resolve("datapack/linked").toString(), external.toString())
+                .redirectErrorStream(true).start();
+        assertEquals(0, laterJunction.waitFor());
+        try {
+            assertThrows(GeneratorLabException.class, () -> TerrainPack.read(pack));
+        } finally {
+            Files.deleteIfExists(pack.resolve("datapack/linked"));
+        }
     }
 
     @Test

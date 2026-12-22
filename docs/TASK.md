@@ -381,6 +381,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     但 `isOther=true`，已拒绝。新测试 `terrainPackBuilderRejectsJunctionInsideDatapack`
     用 `cmd mklink /J` 在 datapack 内放 junction，builder 抛 GeneratorLabException；
     TerrainCoreTest 14、全 core **58/0**（`m6-junction-test3.log`、`junction-probe.log`）。
+  - [x] 读取路径 likewise：`TerrainPack.treeDigest` 的 walk 先以 BasicFileAttributes
+    (NOFOLLOW) 检查 isSymbolicLink||isOther，防止库内已有 junction 被 digest 遍历；
+    测试在合法 pack 生成后再 datapack 内加 junction，`TerrainPack.read` 抛错
+    （`m6-junction-read-test.log`）。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
