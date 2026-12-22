@@ -16,6 +16,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -269,6 +270,11 @@ public final class TerrainWorldStore {
         Path target = to.toAbsolutePath().normalize();
         try (Stream<Path> walk = Files.walk(source)) {
             for (Path entry : walk.sorted(Comparator.naturalOrder()).toList()) {
+                BasicFileAttributes attributes = Files.readAttributes(entry, BasicFileAttributes.class,
+                        LinkOption.NOFOLLOW_LINKS);
+                if (attributes.isSymbolicLink() || attributes.isOther()) {
+                    throw new GeneratorLabException("terrain tree contains a link or reparse point: " + entry);
+                }
                 Path relative = source.relativize(entry);
                 Path destination = target.resolve(relative.toString());
                 if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {

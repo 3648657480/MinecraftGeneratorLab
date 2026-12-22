@@ -403,6 +403,27 @@ class TerrainCoreTest {
     }
 
     @Test
+    void terrainPackBuilderRejectsJunctionInsideDatapack(@TempDir Path dir) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        Path external = dir.resolve("external");
+        Files.createDirectories(external);
+        Files.writeString(external.resolve("secret.txt"), "outside", StandardCharsets.UTF_8);
+        Path link = datapack.resolve("linked");
+        Process junction = new ProcessBuilder("cmd", "/c", "mklink", "/J",
+                link.toString(), external.toString()).redirectErrorStream(true).start();
+        assertEquals(0, junction.waitFor());
+        try {
+            assertThrows(GeneratorLabException.class,
+                    () -> TerrainPackBuilder.build(document(), datapack, dir.resolve("version")));
+        } finally {
+            Files.deleteIfExists(link);
+        }
+    }
+
+    @Test
     void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
         Path datapack = dir.resolve("datapack");
         Files.createDirectories(datapack);

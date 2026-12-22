@@ -852,6 +852,13 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   这是 testgen FULL 网格计时，不是完整 light/palette/flush/客户端预算；仅作为一个
   可复现基线。证据 `build/generatorlab/v3/terrain/M6/m6-perf-h1-server.log`；
   server 自动停止，H1 server.properties/library 已恢复。
+- **Windows junction/reparse 拒绝（本轮）**：发现 `Files.isSymbolicLink` 对 Windows
+  directory junction 返回 false 且 NOFOLLOW `isDirectory=true`，原 copyTree 会接受并
+  产生空目录；现 `TerrainPackBuilder.copyTree`/`TerrainWorldStore.copyTree` 以
+  `BasicFileAttributes(NOFOLLOW)` 检查 `isSymbolicLink || isOther` 并抛
+  GeneratorLabException。新测试 `terrainPackBuilderRejectsJunctionInsideDatapack` 用
+  `cmd /c mklink /J` 在 datapack 内建 junction；TerrainCoreTest **14**、全 core **58/0**
+  （`m6-junction-test3.log`、`junction-probe.log`）。仍未覆盖其他 reparse 类型/非 Windows。
 - **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
   `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
   `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。
