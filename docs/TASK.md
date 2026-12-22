@@ -304,8 +304,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     正常 `ensureManagedPack` 仍严格拒绝损坏，不静默修复。测试在已有 tamper 断言后调用
     restoreManagedPack → digest 恢复、ensureManagedPack 通过；TerrainCoreTest 11、
     全 core **51/0**（`m6-repair-test1.log`）。
-  - [ ] M6 剩余：已存在 binding 的安装失败回滚证明、其他异常注入路径、全矩阵回归与最终
-    关闭评审。
+  - [x] M6 已有 binding 安装失败保护：安装 A 后删除 managed 并放 blocker 文件，再次安装
+    抛 IOException；binding 字节不变、readBinding hash 不变、snapshot hash 仍为 A；删除
+    blocker 后 ensureManagedPack 重建 managed，digest 与 pack 相同。新测试
+    `terrainInstallWithExistingBindingFailureKeepsOldWorldReadable`；TerrainCoreTest 12、
+    全 core **52/0**（`m6-existing-binding-test.log`）。
+  - [ ] M6 剩余：其他异常注入路径、全矩阵回归与最终关闭评审。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。

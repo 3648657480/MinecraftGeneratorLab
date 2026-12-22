@@ -772,15 +772,20 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   TerrainCoreTest **9**、全 core **49 / 0 failures**（`m6-rollback-test2.log`、
   `m6-core-full-test.log`、`m6-core-test-summary.txt`）。Runtime 1.0.21 已构建并切到
   rig，H1 compile 通过；没有在此次 store 改动后重跑 Runtime/H1 server 矩阵。
-- **M6 未完成**：已有 binding 时的失败回滚未证明；其他异常注入、恢复矩阵、最终全矩阵回归
-  和文档关闭仍未做。M6 未关闭。
+- **M6 未完成**：其他异常注入、恢复矩阵、最终全矩阵回归和文档关闭仍未做。M6 未关闭。
 - **managed 损坏恢复（本轮）**：新增 `TerrainWorldStore.restoreManagedPack` 与 CLI
   `terrain-repair-world <worldDir>`。先验证 binding + snapshot 的 hash/bundle/document/
   dataPackDigest/enabledSwitches；managed 缺失或 digest 不符时删除并以 snapshot datapack
   staging 重建，校验 digest 后发布。正常 `ensureManagedPack` 仍拒绝篡改（不自动静默修复）。
   测试在既有 tamper 断言后调用 restoreManagedPack，再 ensureManagedPack 通过；
   TerrainCoreTest 11、全 core **51/0**（`m6-repair-test1.log`）。没有测试 CLI 实跑或
-  磁盘完全缺失/symlink 场景；已有 binding 回滚与全矩阵仍待做。
+  磁盘完全缺失/symlink 场景；已有 binding 的失败保护见下条，全矩阵仍待做。
+- **已有 binding 的安装失败保护（本轮）**：安装 A 后删除 managed 并放 blocker，第二次
+  install 抛 IOException；binding 文件字节不变、readBinding hash 不变、snapshot hash 仍
+  为 A；删除 blocker 后 ensureManagedPack 重建 managed 且 digest 与 pack 一致。新测试
+  `terrainInstallWithExistingBindingFailureKeepsOldWorldReadable`；TerrainCoreTest **12**、
+  全 core **52/0**（`m6-existing-binding-test.log`）。这只证明该失败路径不改动已有
+  binding/snapshot；其他异常注入与全矩阵仍未做，M6 未关闭。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。
@@ -788,8 +793,8 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   pack install 成功、readBinding hash 正确。TerrainCoreTest **10**、全 core
   **50 / 0 failures**（`m6-lock-test1.log`、`m6-lock-full-build.log`、
   `m6-core-test-summary2.txt`）；Runtime 1.0.22、H1 compile 通过；未重跑 server 矩阵。
-  锁是 OS 文件锁；本轮补了真正跨进程锁定验证（下条）；已有 binding 回滚、managed
-  部分损坏恢复、全矩阵回归仍未做，M6 未关闭。
+  锁是 OS 文件锁；本轮补了真正跨进程锁定验证（下条）；已有 binding 失败保护与 managed
+  损坏恢复见后续条目；全矩阵回归仍未做，M6 未关闭。
 - **跨进程锁实测（本轮）**：`TerrainLockProbe` 子 JVM 打开并 `FileChannel.lock()` 同一个
   `terrain/.install.lock`（持 30s）；父测试确认子进程 alive 后 `TerrainWorldStore.install`
   抛 GeneratorLabException；`destroyForcibly`/`waitFor` 子进程后同 pack 重试成功，

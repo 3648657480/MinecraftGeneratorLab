@@ -308,6 +308,29 @@ class TerrainCoreTest {
     }
 
     @Test
+    void terrainInstallWithExistingBindingFailureKeepsOldWorldReadable(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        TerrainWorldStore.install(world, pack.directory());
+        TerrainWorldStore.Binding original = TerrainWorldStore.readBinding(world);
+        String bindingBefore = Files.readString(world.resolve(TerrainWorldStore.BINDING), StandardCharsets.UTF_8);
+        Path managed = world.resolve("datapacks").resolve(original.managedPack());
+        var tree = Files.walk(managed).sorted(java.util.Comparator.reverseOrder()).toList();
+        for (Path path : tree) Files.delete(path);
+        Files.writeString(managed, "blocker", StandardCharsets.UTF_8);
+        assertThrows(java.io.IOException.class, () -> TerrainWorldStore.install(world, pack.directory()));
+        assertEquals(bindingBefore, Files.readString(world.resolve(TerrainWorldStore.BINDING), StandardCharsets.UTF_8));
+        assertEquals(original.terrainHash(), TerrainWorldStore.readBinding(world).terrainHash());
+        assertEquals(pack.hash(), TerrainPack.read(world.resolve(TerrainWorldStore.SNAPSHOT)).hash());
+        Files.delete(managed);
+        TerrainWorldStore.ensureManagedPack(world, original);
+        assertEquals(pack.dataPackDigest(), TerrainPack.treeDigest(managed));
+    }
+
+    @Test
     void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
         Path datapack = dir.resolve("datapack");
         Files.createDirectories(datapack);
