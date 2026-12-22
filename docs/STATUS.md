@@ -806,6 +806,13 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   `terrainInstallWithExistingBindingFailureKeepsOldWorldReadable`；TerrainCoreTest **12**、
   全 core **52/0**（`m6-existing-binding-test.log`）。这只证明该失败路径不改动已有
   binding/snapshot；其他异常注入与全矩阵仍未做，M6 未关闭。
+- **额外拒绝补强（本轮）**：`corruptedBindingAndSnapshotAreRejected` 覆盖 binding 非法
+  JSON、binding hash 改成 0、snapshot manifest hash 改成 0，均抛
+  GeneratorLabException；恢复后 ensureManagedPack 通过。`TerrainPackZip.importZip` 对
+  entry 名做大小写折叠去重，拒绝 `a.txt`/`A.txt` 别名和 `../outside.txt` 穿越，外部
+  sentinel 不存在。TerrainCoreTest **13**、全 core **56 / 0 failures**
+  （`m6-corrupt-validation-test.log`、`m6-zip-alias-test.log`）。仍未做完整异常注入、
+  链接/reparse、性能/旧路径全矩阵和最终关闭评审，M6 未关闭。
 - **安装文件锁（Runtime 1.0.22）**：`TerrainWorldStore.install` 在
   `world/generatorlab-export/terrain/.install.lock` 上 `FileChannel.tryLock`，占用或
   同 JVM OverlappingFileLockException 抛 GeneratorLabException；try-with 自动释放。

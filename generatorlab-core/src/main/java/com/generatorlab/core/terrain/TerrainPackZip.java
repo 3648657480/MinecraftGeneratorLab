@@ -12,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -66,7 +67,7 @@ public final class TerrainPackZip {
                     String name = entry.getName();
                     if (name.endsWith("/")) continue;
                     if (name.isEmpty() || name.startsWith("/") || name.contains("\\") || name.contains(":")
-                            || !seen.add(name)) {
+                            || !seen.add(name.toLowerCase(Locale.ROOT))) {
                         throw new GeneratorLabException("unsafe or duplicate terrain ZIP entry: " + name);
                     }
                     for (String part : name.split("/")) {

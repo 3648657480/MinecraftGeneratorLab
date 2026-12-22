@@ -37,6 +37,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -328,6 +330,52 @@ class TerrainCoreTest {
         Files.delete(managed);
         TerrainWorldStore.ensureManagedPack(world, original);
         assertEquals(pack.dataPackDigest(), TerrainPack.treeDigest(managed));
+    }
+
+    @Test
+    void corruptedBindingAndSnapshotAreRejected(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        TerrainWorldStore.install(world, pack.directory());
+        Path bindingFile = world.resolve(TerrainWorldStore.BINDING);
+        String binding = Files.readString(bindingFile, StandardCharsets.UTF_8);
+        Files.writeString(bindingFile, "{not-json", StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.readBinding(world));
+        Files.writeString(bindingFile, binding.replace(pack.hash(), "0".repeat(64)), StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.readBinding(world));
+        Files.writeString(bindingFile, binding, StandardCharsets.UTF_8);
+        TerrainWorldStore.Binding valid = TerrainWorldStore.readBinding(world);
+        Path snapshotManifest = world.resolve(TerrainWorldStore.SNAPSHOT).resolve(TerrainPack.MANIFEST);
+        String snapshot = Files.readString(snapshotManifest, StandardCharsets.UTF_8);
+        Files.writeString(snapshotManifest, snapshot.replace(pack.hash(), "0".repeat(64)), StandardCharsets.UTF_8);
+        assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.ensureManagedPack(world, valid));
+        Files.writeString(snapshotManifest, snapshot, StandardCharsets.UTF_8);
+        TerrainWorldStore.ensureManagedPack(world, valid);
+    }
+
+    @Test
+    void terrainZipRejectsCaseAliasesAndTraversal(@TempDir Path dir) throws Exception {
+        Path alias = dir.resolve("alias.zip");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(alias))) {
+            out.putNextEntry(new ZipEntry("a.txt"));
+            out.write(1);
+            out.closeEntry();
+            out.putNextEntry(new ZipEntry("A.txt"));
+            out.write(2);
+            out.closeEntry();
+        }
+        assertThrows(GeneratorLabException.class, () -> TerrainPackZip.importZip(alias, dir.resolve("alias-version")));
+        Path traversal = dir.resolve("traversal.zip");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(traversal))) {
+            out.putNextEntry(new ZipEntry("../outside.txt"));
+            out.write(1);
+            out.closeEntry();
+        }
+        assertThrows(GeneratorLabException.class, () -> TerrainPackZip.importZip(traversal, dir.resolve("traversal-version")));
+        org.junit.jupiter.api.Assertions.assertFalse(Files.exists(dir.resolve("outside.txt")));
     }
 
     @Test

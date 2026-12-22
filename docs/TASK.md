@@ -332,7 +332,13 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     blocker 后 ensureManagedPack 重建 managed，digest 与 pack 相同。新测试
     `terrainInstallWithExistingBindingFailureKeepsOldWorldReadable`；TerrainCoreTest 12、
     全 core **52/0**（`m6-existing-binding-test.log`）。
-  - [ ] M6 剩余：其他异常注入路径、全矩阵回归与最终关闭评审。
+  - [x] M6 输入/归档拒绝补强：`corruptedBindingAndSnapshotAreRejected` 验证 binding
+    非法 JSON / hash 篡改、snapshot manifest hash 篡改均抛错，恢复后 ensureManagedPack
+    通过；`TerrainPackZip.importZip` 用大小写折叠后的 entry 名去重，拒绝
+    `a.txt`/`A.txt` 别名及 `../outside.txt` 穿越（外部 sentinel 不存在）；TerrainCoreTest
+    13、全 core **56/0**（`m6-corrupt-validation-test.log`、`m6-zip-alias-test.log`）。
+  - [ ] M6 剩余：更完整异常注入/发布后失败恢复 matrix、跨平台链接/reparse、完整
+    性能与旧路径矩阵、最终关闭评审。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
