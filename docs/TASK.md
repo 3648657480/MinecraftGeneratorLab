@@ -150,15 +150,30 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     未写 binding。`H1TerrainRuntime.fillChunk` 新增 `FarRandom.frame().isIdentity()` 检查，
     非零/移动 frame 抛异常；零 frame 的 `world-m3-h1-select` 重启 Done (0.682s)，
     worker 继续生成 H1 terrain chunk 无异常。未实际跑非零 frame 世界失败场景。
-  - [x] H1 创建世界界面地形 picker 代码切片：`FarLandsWorldTab` Noise CycleButton 从
-    `TerrainLibrary.list(GeneratorLibrary.root())` 枚举 terrain packs，加入
-    `terrain:<id>@<hash>` 选项；选择时写 `terrain=<id>@<hash>` 并设 noise=mc263，
-    切回普通 noise 时清空 terrain。`WorldDraft.KEYS` 加入 terrain 以落入新建世界
-    farlands.properties。`WorldDraft.writeTo` 记 pending world dir；`H1TerrainRuntime`
-    在 CLIENT 环境用 pending dir，Bootstrap finally 清理；新世界检测不再把单独
-    level.dat 当作已有世界，仅 region/dimensions/generatorlab 或非空 datapacks 视为已有。
-    `:mod:compileJava` 通过；**未实际启动 integrated client 点击/进入该世界验证 timing**。
-  - [ ] M3 剩余：H1 创建世界界面 picker 的实际 integrated client 点击/进入世界验证、
+  - [x] H1 创建世界界面地形 picker：`FarLandsWorldTab` Noise CycleButton 枚举
+    TerrainLibrary packs；`WorldDraft.selectNoise` 写 terrain/noise；`WorldDraft.KEYS`
+    加 terrain。**Codex/GPT 审查发现并修复基线 timing bug**：26.3 正常 create-world
+    路径在写 draft 后不会再调用 WorldLoader.load，原 pendingWorldDir 方案会错过首次装载。
+    新路径：CreateWorldScreenMixin `createNewWorld` redirect 写入 draft 后
+    `H1TerrainRuntime.installForCreation(world)`；terrain 选择用
+    `H1TerrainCreation.load` 在新 managed datapack 下重新加载 registry/stem（支持
+    preset override/custom dimensions，要求 overworld 为 NoiseBasedChunkGenerator），
+    再 `Minecraft.doWorldLoad`；普通选择仍走原 `createLevelFromExistingSettings`。
+    reopen `H1TerrainReopenMixin` 恢复 managed pack，`ClientTerrainModeMixin` 在 disconnect
+    后 `activateForLoad`/deactivate 并在未选中 managed pack 时拒绝；新世界创建允许 vanilla
+    复制来的 packs。移除了全局 pendingWorldDir，dedicated locate 仅 server。
+  - [x] H1 picker headless 检查：新 `:mod:terrainPickerCheck`（独立 source set +
+    `:mod:check`）使用真实 draft writer / library / TerrainWorldStore / H1 block writer；
+    无 level.dat、dummy level.dat、显式 client 创建、带 copied pack 的四个 fresh case
+    均 install 并 0/98,304 mismatch、non_air 416；copied-pack case 经真实 registry load，
+    overworld 被 pack 改成 `minecraft:the_void` 且 seed/structures 保持。重复安装、
+    region/dimensions/generatorlab guards、terrain+density conflict、切换普通 noise、
+    snapshot 恢复、disabled managed pack、Nether 隔离、后续普通世界 reset 均通过。
+    lead 独立运行 `:mod:terrainPickerCheck` → `terrain-picker-check-v1 PASS`（20s），
+    `lead-h1-picker-check.log`。Fabric Loader Knot headless 客户端/服务器 probe 也
+    passed（Codex report）；`:mod:build` 成功。**未跑图形 integrated client 点击、FULL
+    保存或 live reopen**；报告 `codex-h1-picker-review-report.md`、`picker-review/`。
+  - [ ] M3 剩余：图形 integrated client 点击/进入世界与 live reopen 验收、
     实际非零/移动 frame 失败测试、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
 - [ ] **M4** 编辑器编写/重开源码、3 种 2D 方块预览、重采样、ZIP 导出/安装/重新编辑。
   - [x] M4 后端起步：`TerrainPackBuilder.build(document, datapackDir, versionDir)` 从可编辑

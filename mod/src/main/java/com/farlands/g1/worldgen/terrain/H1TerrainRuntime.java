@@ -37,7 +37,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelData;
 
 /**
- * M3 dedicated H1 terrain block writer. World binding/snapshot use the same
+ * M3 H1 terrain block writer. World binding/snapshot use the same
  * TerrainWorldStore format as the standalone runtime; H1 zero-frame only.
  */
 public final class H1TerrainRuntime {
@@ -49,22 +49,19 @@ public final class H1TerrainRuntime {
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
     private static volatile TerrainPack activePack;
-    private static volatile Path pendingWorldDir;
 
     private H1TerrainRuntime() {
     }
 
     public static Path locateWorldDir() {
+        // Client registry previews do not belong to a world. Use the actual storage
+        // access at integrated-server handoff, never an ambient "next world".
+        if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return null;
         String explicit = System.getenv(ENV_WORLD_DIR);
         if (explicit != null && !explicit.isBlank()) {
             return Path.of(explicit).toAbsolutePath().normalize();
         }
-        Path pending = pendingWorldDir;
-        if (pending != null && FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
-            return pending;
-        }
         try {
-            if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return null;
             Path cwd = Path.of(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
             Path props = cwd.resolve("server.properties");
             if (!Files.isRegularFile(props)) return null;
@@ -79,16 +76,10 @@ public final class H1TerrainRuntime {
         }
     }
 
-    public static void setPendingWorldDir(Path worldDir) {
-        pendingWorldDir = worldDir == null ? null : worldDir.toAbsolutePath().normalize();
-    }
-
-    public static void clearPendingWorldDir(Path worldDir) {
-        Path pending = pendingWorldDir;
-        if (pending != null && worldDir != null
-                && pending.equals(worldDir.toAbsolutePath().normalize())) {
-            pendingWorldDir = null;
-        }
+    public static synchronized void deactivate() {
+        loaded = null;
+        activePack = null;
+        boundWorld = null;
     }
 
     public static synchronized void activate(Path worldDir) {
@@ -112,16 +103,22 @@ public final class H1TerrainRuntime {
         }
     }
 
-    /**
-     * Dedicated H1 creation selection: a new world's farlands.properties may
-     * contain terrain=<id>@<hash>. Existing worlds and already-bound worlds
-     * are never changed here.
-     */
-    public static synchronized boolean installFromWorldProperties(Path worldDir) {
+    /** Dedicated selection accepts a level.dat stub but skips generated or bound worlds. */
+    public static boolean installFromWorldProperties(Path worldDir) {
+        return installFromWorldProperties(worldDir, false);
+    }
+
+    /** Only the new-world screen can vouch for packs copied from its temporary folder. */
+    public static boolean installForCreation(Path worldDir) {
+        return installFromWorldProperties(worldDir, true);
+    }
+
+    private static synchronized boolean installFromWorldProperties(Path worldDir, boolean creating) {
         try {
             Path world = worldDir.toAbsolutePath().normalize();
             if (Files.exists(world.resolve(TerrainWorldStore.BINDING), LinkOption.NOFOLLOW_LINKS)
-                    || hasWorldData(world)) {
+                    || hasWorldData(world) || (!creating && hasDataPacks(world))) {
+                if (creating) throw new IllegalStateException("Cannot create terrain over existing world data: " + world);
                 return false;
             }
             Path file = world.resolve("farlands.properties");
@@ -156,10 +153,12 @@ public final class H1TerrainRuntime {
     }
 
     private static boolean hasWorldData(Path world) {
-        boolean generated = Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
+        return Files.exists(world.resolve("region"), LinkOption.NOFOLLOW_LINKS)
                 || Files.exists(world.resolve("dimensions"), LinkOption.NOFOLLOW_LINKS)
                 || Files.exists(world.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS);
-        if (generated) return true;
+    }
+
+    private static boolean hasDataPacks(Path world) {
         Path datapacks = world.resolve("datapacks");
         if (!Files.isDirectory(datapacks, LinkOption.NOFOLLOW_LINKS)) return false;
         try (var entries = Files.list(datapacks)) {
@@ -220,6 +219,10 @@ public final class H1TerrainRuntime {
     }
 
     public static void fillChunk(ChunkAccess chunk, WorldGenRegion region) {
+        fillChunk(chunk, region.getSeed());
+    }
+
+    static void fillChunk(ChunkAccess chunk, long seed) {
         LoadedTerrainGenerator current = loaded;
         if (current == null) throw new IllegalStateException("H1 terrain runtime is not active");
         if (!FarRandom.frame().isIdentity()) {
@@ -229,7 +232,7 @@ public final class H1TerrainRuntime {
         int chunkZ = chunk.getPos().getMinBlockZ() / 16;
         int minY = chunk.getMinY();
         int maxY = minY + chunk.getHeight();
-        TerrainChunk input = new TerrainChunk(chunkX, chunkZ, minY, maxY, region.getSeed());
+        TerrainChunk input = new TerrainChunk(chunkX, chunkZ, minY, maxY, seed);
         TerrainBuffer buffer = TerrainBuffer.fill(input, current.compiled().generator());
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {

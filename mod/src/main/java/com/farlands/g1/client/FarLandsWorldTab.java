@@ -99,15 +99,7 @@ public class FarLandsWorldTab extends GridLayoutTab {
                 initialNoise)
             .withValues(noiseValues.toArray(String[]::new))
             .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
-                (btn, val) -> {
-                    if (val.startsWith("terrain:")) {
-                        WorldDraft.put("terrain", val.substring("terrain:".length()));
-                        WorldDraft.put(FarConfig.NOISE, "mc263");
-                    } else {
-                        WorldDraft.put(FarConfig.NOISE, val);
-                        WorldDraft.put("terrain", "");
-                    }
-                });
+                (btn, val) -> WorldDraft.selectNoise(val));
         inputs.add(noise);
         pair(h, font, "噪声", "Noise",
             "pre118 使用 1.12.2 的主世界基础地形与表层。post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "

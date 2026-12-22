@@ -2,6 +2,7 @@ package com.farlands.g1.client;
 
 import com.farlands.g1.util.FarConfig;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
@@ -42,6 +43,12 @@ public final class WorldDraft {
         return draft;
     }
 
+    public static void selectNoise(String value) {
+        boolean terrain = value.startsWith("terrain:");
+        put("terrain", terrain ? value.substring("terrain:".length()) : "");
+        put(FarConfig.NOISE, terrain ? "mc263" : value);
+    }
+
     public static void put(String key, String value) {
         get().setProperty(key, value);
         FarConfig.setDraft(draft);
@@ -53,7 +60,7 @@ public final class WorldDraft {
      * touched ({@code draft == null}), it falls back to the global template, so
      * every new world gets a config file by default.
      */
-    public static void writeTo(Path worldDir) {
+    public static void writeTo(Path worldDir) throws IOException {
         try {
             Properties p = draft;
             if (p == null) {
@@ -73,11 +80,8 @@ public final class WorldDraft {
             FarConfig.appendGenerationOptions(sb, p);
             Path file = worldDir.resolve("farlands.properties");
             Files.writeString(file, sb.toString());
-            com.farlands.g1.worldgen.terrain.H1TerrainRuntime.setPendingWorldDir(worldDir);
             System.out.println("[FarLands-G1] wrote world config: " + file
                 + (draft == null ? " (from global template)" : " (from create-world draft)"));
-        } catch (Exception e) {
-            System.out.println("[FarLands-G1] draft write FAILED: " + e);
         } finally {
             clear();
         }

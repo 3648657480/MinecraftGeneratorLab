@@ -117,6 +117,10 @@ tasks.register('translateSave', JavaExec) {
 }
 
 sourceSets {
+    terrainPickerCheck {
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
     frameCoordinateCheck {
         compileClasspath += sourceSets.main.runtimeClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath
@@ -128,3 +132,13 @@ tasks.register('frameCoordinateCheck', JavaExec) {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 tasks.named('check') { dependsOn frameCoordinateCheck }
+
+tasks.register('terrainPickerCheck', JavaExec) {
+    classpath = sourceSets.terrainPickerCheck.runtimeClasspath
+    mainClass = 'com.farlands.g1.worldgen.terrain.TerrainPickerCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    workingDir = layout.buildDirectory.dir('terrainPickerCheck').get().asFile
+    doFirst { workingDir.mkdirs() }
+    args file('src/terrainPickerCheck/resources/h1-picker').absolutePath
+}
+tasks.named('check') { dependsOn terrainPickerCheck }

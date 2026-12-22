@@ -812,24 +812,37 @@ M3 的 H1 创建界面选择、实际非零/移动 frame 失败、宽坐标/其�
 M6 的已有 binding 失败回滚、managed 部分损坏恢复、全矩阵回归与最终关闭评审。
 因此 goal 保持 active，不标 complete；这轮只提供下一轮/收尾的回归基线。
 
-### GL3.10 M3 H1 创建世界地形 picker（代码切片；integrated client 未实点）
+### GL3.10 M3 H1 创建世界地形 picker（Codex/GPT timing 修复 + headless 检查通过）
 
-本轮补了 H1 create-world UI 的代码路径，尚未启动真实 integrated client 点击验证：
+Codex/GPT 审查发现基线创建的 picker 有真实时序 bug：26.3 正常 create-world 在写出
+farlands.properties 后不会再次调用 `WorldLoader.load`，原 pendingWorldDir 方案既错过首次
+加载，也可能让后续加载误用旧目录。已修复为在 `CreateWorldScreenMixin.createNewWorld`
+的 storage handoff redirect 中直接处理：
 
-- `FarLandsWorldTab` 的 Noise CycleButton 读取
-  `TerrainLibrary.list(GeneratorLibrary.root())`，把每个 terrain pack 作为
-  `terrain:<id>@<hash>` 选项（label `Terrain <name> @ <hash8>`）。选中时
-  `WorldDraft.put("terrain", "<id>@<hash>")` 并把 noise 设为 `mc263`；选回普通
-  noise/provider 时清空 terrain。
-- `WorldDraft.KEYS` 加入 `"terrain"`，新建世界写 farlands.properties 时带入该键；
-  `WorldDraft.writeTo` 将 worldDir 设为 `H1TerrainRuntime.pendingWorldDir`。
-- `H1TerrainRuntime.locateWorldDir` 在 EnvType.CLIENT 使用 pending dir；
-  `H1TerrainBootstrapMixin` finally 清理 pending；`hasWorldData` 不再把单独
-  `level.dat` 当作已有世界（仅 region/dimensions/generatorlab 或非空 datapacks）。
-- `:mod:compileJava` 通过（`build/generatorlab/v3/terrain/M3/m3-h1-picker-compile2.log`）。
-  **边界**：没有实际启动 integrated client 点击 picker、没有验证 WorldDraft/WorldLoader
-  timing 在真实 create-world 流程中能成功安装 snapshot；如果该 timing 不符，仍会走回
-  dedicated farlands.properties 路径。M3 未关闭。
+- `WorldDraft.selectNoise`/`WorldDraft.KEYS` 加入 terrain；`FarLandsWorldTab` Noise
+  picker 枚举 `TerrainLibrary.list(GeneratorLibrary.root())` 的
+  `terrain:<id>@<hash>`，选中写 terrain 并设 noise=mc263，切回普通 noise 清空 terrain。
+- `H1TerrainRuntime.installForCreation(world)`（create-world 专用，允许 vanilla 复制的
+  packs，仍拒绝 region/dimensions/generatorlab/binding）安装 snapshot；terrain 选择经
+  `H1TerrainCreation.load` 在 managed datapack 下重新加载 registry/stem，支持 preset
+  override/custom dimensions，要求 overworld 为 NoiseBasedChunkGenerator；普通选择仍走
+  原 `createLevelFromExistingSettings`。
+- reopen：`H1TerrainReopenMixin` 恢复 managed pack；`ClientTerrainModeMixin` 在 disconnect
+  后 `activateForLoad`/deactivate；未选中 managed pack 拒绝；旧 pending dir 全局态已移除，
+  dedicated locate 仅 server。`H1TerrainRuntime` 增加 `deactivate` 与 package seed 入口。
+- **Headless 验收**：新 `:mod:terrainPickerCheck`（独立 source set，`check` 依赖）走真实
+  draft writer/library/TerrainWorldStore/H1 block writer。四类 fresh world：无 level.dat、
+  dummy level.dat、显式 client creation、new storage access + copied pack；全部安装成功，
+  与 fixture 98,304 格 0 mismatch、non_air=416。copied-pack case 经真实 registry load，
+  overworld 被 pack 压成 `minecraft:the_void`，seed/structures 保持。重复安装、
+  region/dimensions/generatorlab guards、terrain+density conflict、切换普通 noise、
+  snapshot 恢复、disabled managed pack、Nether 隔离、后续普通世界 reset 均通过。
+  lead 独立跑 `:mod:terrainPickerCheck` → `terrain-picker-check-v1 PASS`（20s）
+  （`lead-h1-picker-check.log`）；Codex `:mod:build` 成功，Fabric Knot headless
+  client/server probe passed（`codex-h1-picker-review-report.md`、`picker-review/`）。
+- **仍缺**：没有实际图形 `:mod:runClient` 点击/进入 integrated world、没有一次真实
+  integrated server FULL chunk save/live reopen；dummy level.dat 只是存在性检查；编辑/
+  自定义 preset 分支及 live UI 仍需客户端验收。M3 未关闭。
 
 ## GL3.03 WorldProfile 自定义维度产品层第一版（closed）
 

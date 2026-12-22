@@ -1,0 +1,14 @@
+{
+  "schema": "generatorlab.terrain.document/1",
+  "id": "m1_fixture",
+  "name": "M1 synthetic fixture",
+  "description": "Synthetic multi-block terrain fixture; not product content",
+  "terrainApi": 1,
+  "kind": "java",
+  "source": {
+    "entryClass": "generatorlab.testing.PatternTerrain",
+    "files": {
+      "generatorlab/testing/PatternTerrain.java": "package generatorlab.testing;\nimport com.generatorlab.api.terrain.*;\npublic final class PatternTerrain implements TerrainGenerator {\n    @Override\n    public void generate(TerrainChunk chunk, TerrainWriter out) {\n        int baseX = chunk.chunkX() * 16;\n        int baseZ = chunk.chunkZ() * 16;\n        long parity = Long.hashCode(chunk.seed()) & 1L;\n        for (int x = 0; x < 16; x++) {\n            for (int z = 0; z < 16; z++) {\n                int wx = baseX + x;\n                int wz = baseZ + z;\n                out.setBlock(x, 0, z, \"minecraft:gold_block\");\n                if (((wx + wz) & 1L) == parity) {\n                    out.setBlock(x, 1, z, \"minecraft:lapis_block\");\n                }\n                if (Math.floorMod(wx, 16) == 0 || Math.floorMod(wz, 16) == 0) {\n                    out.setBlock(x, 2, z, \"minecraft:diamond_block\");\n                }\n            }\n        }\n        if (((chunk.chunkX() + chunk.chunkZ()) & 1) == 0) {\n            out.setBlock(7, 5, 9, \"minecraft:oak_log[axis=x]\");\n        }\n    }\n}\n"
+    }
+  }
+}

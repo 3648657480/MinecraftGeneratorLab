@@ -25,6 +25,7 @@
         "ClientDemoMixin",
         "CameraDemoMixin",
         "CreateWorldScreenMixin",
+        "H1TerrainReopenMixin",
         "TitleScreenMixin",
         "ScreenAccessor",
         "ClientTeleportProbeMixin",
