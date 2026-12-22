@@ -869,6 +869,12 @@ binding 的新安装，若 snapshot/managed 发布后任一步失败，会删除
   junction 不再静默遍历/哈希。扩展前轮 junction 测试：合法 pack 生成后再放 junction，
   `TerrainPack.read` 抛 GeneratorLabException；core **58/0**
   （`m6-junction-read-test.log`）。仍未覆盖其他 reparse 类型/非 Windows。
+- **Round 47 最终矩阵**：Gradle api/core/standalone/mod build + installDist 成功（38s，
+  terrain-picker-check-v1 PASS，core 58/0）；Runtime 1.0.25 flat jar 210,341 bytes 重建，
+  world-m2-a 启动 bound-world/terrain-bound/Done (0.472s)；editor npm **27/27**、
+  Electron smoke `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-final-*`
+  （包括 `m6-final-runtime-125-server.log`）；rig 状态恢复。图形 client 实点仍受本机
+  0xC0000005 阻塞；性能/其他异常注入全矩阵仍未完成，不能据此关闭 M6。
 - **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
   `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
   `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。

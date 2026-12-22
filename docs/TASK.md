@@ -387,8 +387,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     TerrainCoreTest 14、全 core **58/0**（`m6-junction-test3.log`、`junction-probe.log`）。
   - [x] 读取路径 likewise：`TerrainPack.treeDigest` 的 walk 先以 BasicFileAttributes
     (NOFOLLOW) 检查 isSymbolicLink||isOther，防止库内已有 junction 被 digest 遍历；
-    测试在合法 pack 生成后再 datapack 内加 junction，`TerrainPack.read` 抛错
-    （`m6-junction-read-test.log`）。
+  测试在合法 pack 生成后再 datapack 内加 junction，`TerrainPack.read` 抛错
+  （`m6-junction-read-test.log`）。
+  - [x] 本轮最终矩阵：`:generatorlab-api:build :generatorlab-core:test
+    :generatorlab-standalone:build :mod:build :generatorlab-core:installDist` → BUILD
+    SUCCESSFUL 38s（terrain-picker-check-v1 PASS，core 58/0）；Runtime 1.0.25 重新构建
+    （210,341 bytes flat），在 world-m2-a 启动 `bound-world … fb532aa3…` / `terrain-bound`
+    / Done (0.472s)；editor npm 27/27、Electron smoke `TERRAIN SMOKE OK`；rig 已恢复。
+    证据 `m6-final-matrix-47-*.log`、`m6-final-runtime-125-server.log`。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。
