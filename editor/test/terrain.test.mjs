@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
-import { terrainStarter, terrainTemplates } from '../dist/terrain.js';
+import { terrainParameterizedFlat, terrainStarter, terrainTemplates } from '../dist/terrain.js';
 import {
   buildTerrainPack, terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
 } from '../dist/terrain-worker.js';
@@ -62,6 +62,17 @@ test('terrain source templates are distinct valid documents', () => {
     assert.equal(document.id, template.id);
     assert.equal(document.source.entryClass, template.entryClass);
   }
+});
+
+test('parameterized flat template substitutes block and Y safely', () => {
+  const custom = terrainParameterizedFlat('minecraft:emerald_block', '7');
+  assert.equal(custom.id, 'param_flat_terrain');
+  assert.match(custom.code, /SURFACE_BLOCK = "minecraft:emerald_block"/);
+  assert.match(custom.code, /LAYER_Y = 7/);
+  assert.equal(terrainDocument(custom).id, 'param_flat_terrain');
+  const fallback = terrainParameterizedFlat('not-a-block', '999');
+  assert.match(fallback.code, /SURFACE_BLOCK = "minecraft:stone"/);
+  assert.match(fallback.code, /LAYER_Y = 0/);
 });
 
 test('terrain pack document loads back into the editor draft', async () => {

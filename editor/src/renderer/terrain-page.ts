@@ -15,6 +15,8 @@ function wireTerrainEvents(): void {
   const starter = window.glab.terrainStarter();
   const templates = window.glab.terrainTemplates();
   const templateSelect = byId<HTMLSelectElement>('terrain-template');
+  const templateBlock = byId<HTMLInputElement>('terrain-template-block');
+  const templateY = byId<HTMLInputElement>('terrain-template-y');
   for (const template of templates) {
     const option = document.createElement('option');
     option.value = template.id;
@@ -248,8 +250,7 @@ function wireTerrainEvents(): void {
       status.textContent = `已打开源码：${result.filePath}（请重新勾选信任后预览）`;
     });
   });
-  templateSelect.addEventListener('change', () => {
-    const template = templates.find((candidate) => candidate.id === templateSelect.value);
+  const applyTemplate = (template: import('../terrain').TerrainDraft) => {
     if (!template) return;
     input('id').value = template.id;
     input('name').value = template.name;
@@ -262,5 +263,21 @@ function wireTerrainEvents(): void {
     refreshPath();
     refreshButtons();
     status.textContent = `已载入模板：${template.name}（请重新勾选信任后预览）`;
+  };
+  const selectedTemplate = () => {
+    const template = templates.find((candidate) => candidate.id === templateSelect.value);
+    return template?.id === 'param_flat_terrain'
+      ? window.glab.terrainParameterizedFlat(templateBlock.value, templateY.value) : template;
+  };
+  templateSelect.addEventListener('change', () => {
+    const template = selectedTemplate();
+    if (template) applyTemplate(template);
   });
+  for (const field of [templateBlock, templateY]) {
+    field.addEventListener('input', () => {
+      if (templateSelect.value !== 'param_flat_terrain') return;
+      const template = selectedTemplate();
+      if (template) applyTemplate(template);
+    });
+  }
 }

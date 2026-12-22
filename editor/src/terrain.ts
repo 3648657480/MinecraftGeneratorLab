@@ -78,5 +78,35 @@ public final class VoidTerrain implements TerrainGenerator {
 }
 `,
     },
+    terrainParameterizedFlat('minecraft:stone', '0'),
   ];
+}
+
+export function terrainParameterizedFlat(blockInput: string, yInput: string): TerrainDraft {
+  const block = /^[a-z0-9_.-]+:[a-z0-9_./-]+(?:\[[a-z0-9_=,.-]+\])?$/.test(blockInput.trim())
+    ? blockInput.trim() : 'minecraft:stone';
+  const parsedY = Number(yInput);
+  const y = Number.isInteger(parsedY) && parsedY >= -64 && parsedY <= 319 ? String(parsedY) : '0';
+  return {
+    id: 'param_flat_terrain',
+    name: 'Param Flat Terrain',
+    entryClass: 'generatorlab.testing.ParamFlatTerrain',
+    code: `package generatorlab.testing;
+import com.generatorlab.api.terrain.*;
+
+public final class ParamFlatTerrain implements TerrainGenerator {
+    private static final String SURFACE_BLOCK = "${block}";
+    private static final int LAYER_Y = ${y};
+
+    @Override
+    public void generate(TerrainChunk chunk, TerrainWriter out) {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                out.setBlock(x, LAYER_Y, z, SURFACE_BLOCK);
+            }
+        }
+    }
+}
+`,
+  };
 }

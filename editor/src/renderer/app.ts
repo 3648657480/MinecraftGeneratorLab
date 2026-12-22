@@ -75,6 +75,7 @@ interface GlabApi {
   defaultWorldProfile(): WorldProfile;
   terrainStarter(): import('../terrain').TerrainDraft;
   terrainTemplates(): import('../terrain').TerrainDraft[];
+  terrainParameterizedFlat(block: string, y: string): import('../terrain').TerrainDraft;
   terrainPreview(draft: import('../terrain').TerrainDraft, view: import('../terrain-preview').TerrainView):
     Promise<import('../terrain-preview').TerrainPreview>;
   terrainBuild(draft: import('../terrain').TerrainDraft, switches?: string[]):
