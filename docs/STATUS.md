@@ -873,6 +873,16 @@ farlands.properties 后不会再次调用 `WorldLoader.load`，原 pendingWorldD
 - **仍缺**：没有实际图形 `:mod:runClient` 点击/进入 integrated world、没有一次真实
   integrated server FULL chunk save/live reopen；dummy level.dat 只是存在性检查；编辑/
   自定义 preset 分支及 live UI 仍需客户端验收。M3 未关闭。
+- **非零 frame 实际拒绝（本轮）**：fresh `mod/run/world-m3-h1-nonzero` 只放
+  farlands.properties（terrain=m1_fixture@fb532aa3… + noise=mc263），用 H1 testgen
+  `-Dfarlands.testgen=17,0 -Dfarlands.testgen.grid=1 -Dfarlands.testgen.origin=1,0,0`
+  启动 server（临时复制 version-mock/generatorlab）。日志出现
+  `[Worker-Main-1/ERROR] ReportedException: Exception generating new chunk`，Caused by
+  `IllegalStateException: H1 terrain packs require the zero world frame; wide/moving frame
+  is not supported`，栈含 `NoiseBasedChunkGenerator.buildTerrain`；未成功生成 FULL。
+  server 已终止、临时 library 已移除、H1 server.properties 已恢复。证据
+  `build/generatorlab/v3/terrain/M3/m3-h1-nonzero-server.log`。这一项从 M3 remaining
+  移到已做；宽坐标/其他冲突 provider/图形 UI 仍未验收。
 - **图形客户端尝试（2026-12-22 10:57，未成功）**：临时复制 version-mock/generatorlab 到
   `mod/run/generatorlab` 后执行 `:mod:runClient`。日志显示 SDL windows 窗口创建、OpenGL
   3.3.0 驱动和 LWJGL 3.4.3-snapshot 初始化，开始 ResourceManager 字体重载后 Gradle 以

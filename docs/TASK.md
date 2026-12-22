@@ -173,8 +173,16 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `lead-h1-picker-check.log`。Fabric Loader Knot headless 客户端/服务器 probe 也
     passed（Codex report）；`:mod:build` 成功。**未跑图形 integrated client 点击、FULL
     保存或 live reopen**；报告 `codex-h1-picker-review-report.md`、`picker-review/`。
-  - [ ] M3 剩余：图形 integrated client 点击/进入世界与 live reopen 验收、
-    实际非零/移动 frame 失败测试、宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
+- [x] M3 非零 frame 失败实测：fresh `world-m3-h1-nonzero`（仅 farlands.properties
+  terrain=A + noise=mc263）用 H1 testgen `-Dfarlands.testgen=17,0
+  -Dfarlands.testgen.grid=1 -Dfarlands.testgen.origin=1,0,0`，server 日志出现
+  `ReportedException: Exception generating new chunk` /
+  `IllegalStateException: H1 terrain packs require the zero world frame; wide/moving
+  frame is not supported`，调用栈含 `NoiseBasedChunkGenerator.buildTerrain`。没有成功
+  FULL 生成；测试进程已终止，临时 generatorlab library 已移除，H1 server.properties
+  已恢复。证据 `m3-h1-nonzero-server.log`。
+- [ ] M3 剩余：图形 integrated client 点击/进入世界与 live reopen 验收、
+  宽坐标、其他冲突 provider；集成客户端 timing；M3 未关闭。
     BLOCKED（仅图形客户端实点）：2026-12-22 尝试 `:mod:runClient`，客户端窗口已创建、
     OpenGL 驱动打印后开始资源重载时进程以 `-1073741819` / `0xC0000005` 退出，无
     crash-report/hs_err；测试用 `mod/run/generatorlab` 已移除，没有 UI 成功证据。headless
