@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0/M1 closed，M2剩余 paused，M3/M4/M5 进行中）
+## GL3.10 Terrain Pack v1 长计划（in progress；M0/M1 closed；M2–M6 有实现与 headless 证据，未最终关闭）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -295,12 +295,17 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 门（每门含文件范围/判据/暂停重启边界）、测试/性能矩阵、风险。
 
 **M0 技术门关闭**（主世界数据包 pre-registry 装载 + 方块写入钩子在 Runtime/H1 零 frame 均通过；
-剩余观测边界移 M2/M3/M5a/M6）。M0 探针、构建、世界、日志在
+剩余观测边界移后续门）。M0 探针、构建、世界、日志在
 `build/generatorlab/v3/terrain/M0/`（未提交）。**M1 已关闭**（API/compiler/bundle/CLI/Runtime
-最小竖切 + 逆序/并发 gate），**M2** 的 dedicated CLI/config 选择、auto-binding、snapshot/managed
-datapack、两 hash、hash/retry、旧世界/density-vanilla 回归均通过；剩余 GUI picker/集成客户端 timing
-**paused**（重启条件：后续 UI picker/集成客户端 hook）。当前 **M4 编辑器第一切片已做**：
-Terrain tab + 真实 2D 预览 + 构建到版本库；ZIP/源文件重新打开待做。
+最小竖切 + 逆序/并发 gate）。**M2–M6 已有大量实现与验收证据，但未最终关闭**：Runtime
+dedicated config/CLI 选择、binding/snapshot/managed datapack、H1 dedicated selection 与
+headless create-world picker、编辑器三视图/构建/ZIP/源码重编辑与 Param Flat 源码模板、
+独立 features/structures 开关、mobs 默认关、Runtime/H1 可选安全 spawn、install 锁/回滚/
+恢复、junction 拒绝等均已落地。最近矩阵（Round 47）：core **58/0**、editor **27/27**、
+H1 `terrainPickerCheck` PASS、Runtime 1.0.25 smoke、Electron `TERRAIN SMOKE OK`。
+仍未关闭的边界：图形 integrated client 在本机以 `0xC0000005` 崩溃无法实点、carvers 未提供、
+mobs 实体证据未决、完整 M6 异常注入/性能/旧路径矩阵与最终评审、原生 Electron 对话框实点；
+详见各里程碑后续条目与 TASK。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
