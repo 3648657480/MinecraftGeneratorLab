@@ -121,6 +121,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     未完成不关闭 M2。**暂停边界**：M2 的剩余项是 GUI picker/integrated timing；重启条件为
     M4 编辑器地形页/安装入口接上 `TerrainWorldStore` 与 `TerrainPackBuilder`。dedicated
     CLI/config 选择、自动绑定、快照/受管包与回归都已通过。
+  - [x] Runtime config 冲突拒绝（本轮）：新 world `world-m5-config-conflict` 的
+    `config/generatorlab.properties` 同时写 `generator=rolling_hills` 与 terrain=A；
+    Runtime 1.0.24 在 entrypoint 失败：
+    `IllegalStateException: config/generatorlab.properties cannot set both generator and terrain`，
+    未创建 binding；server/config 备份恢复。证据 `m5-runtime-config-conflict.log`、
+    `server.properties.runtime-conflict-before`、`generatorlab.properties.runtime-conflict-before`。
   - 边界：`TerrainWorldStore.install` 事务/回滚/锁将在 M6 硬化；目前 snapshot 和 managed pack
     先复制后写 binding，失败恢复未完整证明；无每维度/多 pack。
 - [ ] **M3** H1 创建选择/适配/与 Runtime 体积 parity、拒绝宽坐标和冲突 provider。

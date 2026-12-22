@@ -529,6 +529,11 @@ Terrain tab + 真实 2D 预览 + 构建到版本库；ZIP/源文件重新打开�
   （snapshot、managed 先复制后写 binding，失败恢复与锁未证明，M6 硬化）；只支持一个 overworld
   terrain pack，WorldProfile 自定义维度路径继续独立保留。**暂停项**：GUI picker / 集成客户端
   creation timing；重启条件：M4 编辑器地形页/安装入口接上 TerrainWorldStore + TerrainPackBuilder。
+- **Runtime config 冲突拒绝（本轮）**：新 world `world-m5-config-conflict` 同时写
+  `generator=rolling_hills` 与 `terrain=m1_fixture@fb532aa3…`，Runtime 1.0.24 启动失败：
+  `IllegalStateException: config/generatorlab.properties cannot set both generator and terrain`，
+  且 world 未写 binding（`m5-runtime-config-conflict.log`）。测试后 server.properties/config
+  已从 M5 备份恢复。M2 的 GUI picker / integrated timing 与 invalid preset 边界仍在。
 
 ### GL3.10 M4 后端起步：TerrainPackBuilder + CLI terrain-pack-build
 
