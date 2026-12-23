@@ -111,7 +111,13 @@
               <label>Java 入口类 <input type="text" name="entryClass" spellcheck="false"></label>
               <output id="terrain-source-path" class="hint"></output>
               <label for="terrain-source">TerrainGenerator 源码</label>
-              <textarea id="terrain-source" name="code" spellcheck="false" wrap="off"></textarea>
+              <div class="code-editor terrain-code-editor">
+                <pre id="terrain-gutter" class="code-gutter" aria-hidden="true">1</pre>
+                <div class="code-layer">
+                  <pre id="terrain-highlight" class="code-highlight" aria-hidden="true"></pre>
+                  <textarea id="terrain-source" name="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+                </div>
+              </div>
             </div>
             <div class="panel terrain-sampling">
               <div class="terrain-fields">

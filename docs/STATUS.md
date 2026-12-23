@@ -656,6 +656,12 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   其他视图不显示该 marker。npm **29/29**、Electron smoke `TERRAIN SMOKE OK`
   （`m4-spawn-marker-test.log`、`m4-spawn-marker-smoke.log`）。这是建议点可视化，不是
   solid/air 安全验证；真实校验仍在 Runtime/H1。
+- **Terrain 源码编辑器升级（本轮）**：Terrain 源码改为与 Author Java 编辑器同款
+  `.code-editor`：`terrain-gutter` 行号、`terrain-highlight` Java 语法 overlay、透明
+  `#terrain-source`、共享 `updateCodeEditorView/syncCodeEditorScroll`、Tab 插 4 空格；
+  源码模板/打开/导入/版库回填均刷新高亮。editor npm 29/29、Electron smoke
+  `TERRAIN SMOKE OK`，smoke screenshot 已查看见行号与语法着色
+  （`m4-terrain-code-editor-test.log`、`m4-terrain-code-editor-smoke.log`）。
 - **Round 55 v1 验收矩阵**：Gradle api/core/standalone/mod build + installDist 成功
   （31s，`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron smoke
   `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-gradle.log`、

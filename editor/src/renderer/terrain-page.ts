@@ -1,7 +1,11 @@
+declare function updateCodeEditorView(editorPrefix: string): void;
+declare function syncCodeEditorScroll(editorPrefix: string): void;
+
 function wireTerrainEvents(): void {
   const form = byId<HTMLFormElement>('terrain-form');
   const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
   const source = byId<HTMLTextAreaElement>('terrain-source');
+  const refreshSourceView = () => updateCodeEditorView('terrain');
   const status = byId('terrain-status');
   const installed = byId('terrain-install-result');
   const pathLabel = byId('terrain-source-path');
@@ -29,6 +33,16 @@ function wireTerrainEvents(): void {
   templateSelect.value = starter.id;
   for (const key of ['id', 'name', 'entryClass'] as const) input(key).value = starter[key];
   source.value = starter.code;
+  queueMicrotask(refreshSourceView);
+  source.addEventListener('input', refreshSourceView);
+  source.addEventListener('scroll', () => syncCodeEditorScroll('terrain'));
+  source.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    const textarea = event.currentTarget as HTMLTextAreaElement;
+    textarea.setRangeText('    ', textarea.selectionStart, textarea.selectionEnd, 'end');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   const draft = () => ({
     id: input('id').value.trim(), name: input('name').value.trim(),
@@ -234,6 +248,7 @@ function wireTerrainEvents(): void {
       input('name').value = loaded.name;
       input('entryClass').value = loaded.entryClass;
       source.value = loaded.code;
+      refreshSourceView();
       loadSwitches(result.switches);
       trust.checked = false;
       revision++;
@@ -268,6 +283,7 @@ function wireTerrainEvents(): void {
       input('name').value = opened.name;
       input('entryClass').value = opened.entryClass;
       source.value = opened.code;
+      refreshSourceView();
       loadSwitches([]);
       trust.checked = false;
       revision++;
@@ -284,6 +300,7 @@ function wireTerrainEvents(): void {
     input('name').value = template.name;
     input('entryClass').value = template.entryClass;
     source.value = template.code;
+    refreshSourceView();
     trust.checked = false;
     revision++;
     lastPack = undefined;
@@ -316,6 +333,7 @@ function wireTerrainEvents(): void {
     input('name').value = opened.name;
     input('entryClass').value = opened.entryClass;
     source.value = opened.code;
+    refreshSourceView();
     trust.checked = false;
     revision++;
     preview = undefined;

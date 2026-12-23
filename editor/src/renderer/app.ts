@@ -1080,21 +1080,29 @@ function highlightJava(source: string): string {
   return out + escapeHtmlText(source.slice(last));
 }
 
-function syncJavaEditorScroll(): void {
-  const textarea = byId<HTMLTextAreaElement>('java-source');
-  const highlight = byId<HTMLElement>('java-highlight');
+function syncCodeEditorScroll(prefix: string): void {
+  const textarea = byId<HTMLTextAreaElement>(prefix + '-source');
+  const highlight = byId<HTMLElement>(prefix + '-highlight');
   highlight.scrollTop = textarea.scrollTop;
   highlight.scrollLeft = textarea.scrollLeft;
-  byId<HTMLElement>('java-gutter').scrollTop = textarea.scrollTop;
+  byId<HTMLElement>(prefix + '-gutter').scrollTop = textarea.scrollTop;
+}
+
+function updateCodeEditorView(prefix: string): void {
+  const textarea = byId<HTMLTextAreaElement>(prefix + '-source');
+  const text = textarea.value;
+  byId<HTMLElement>(prefix + '-highlight').innerHTML = highlightJava(text);
+  const lineCount = text.split('\n').length;
+  byId<HTMLElement>(prefix + '-gutter').textContent = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join('\n');
+  syncCodeEditorScroll(prefix);
+}
+
+function syncJavaEditorScroll(): void {
+  syncCodeEditorScroll('java');
 }
 
 function updateJavaEditorView(): void {
-  const textarea = byId<HTMLTextAreaElement>('java-source');
-  const text = textarea.value;
-  byId<HTMLElement>('java-highlight').innerHTML = highlightJava(text);
-  const lineCount = text.split('\n').length;
-  byId<HTMLElement>('java-gutter').textContent = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join('\n');
-  syncJavaEditorScroll();
+  updateCodeEditorView('java');
 }
 
 async function ensureAuthorLoaded(): Promise<void> {

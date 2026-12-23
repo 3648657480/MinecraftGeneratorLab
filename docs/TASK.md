@@ -263,6 +263,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     XY 仅在 spawn.z=切片 Z 且 Y 在窗口内、XZ 仅在 spawn.y=固定 Y、top 仅 spawn 列在
     chunk 内；对应格用 `strokeRect` 描边。npm 29/29、Electron smoke OK
     （`m4-spawn-marker-*.log`）。marker 只是建议点可视化，不是安全校验结果。
+  - [x] Terrain 源码编辑器升级（本轮）：Terrain 源码不再用原生 textarea 记事本样式，
+    改为与 Author Java 编辑器同款的 `.code-editor`：行号 gutter、Java 语法高亮 overlay、
+    透明 textarea、滚动同步、Tab 插入 4 空格、模板/打开/导入回填后刷新高亮。
+    editor npm 29/29、Electron smoke `TERRAIN SMOKE OK`，截图
+    `build/generatorlab/v3/terrain/M4/editor-terrain-smoke.png` 已看（有行号/着色）；
+    证据 `m4-terrain-code-editor-test.log`、`m4-terrain-code-editor-smoke.log`。
   - [x] Round 55 v1 验收矩阵：`:generatorlab-api:build :generatorlab-core:test
     :generatorlab-standalone:build :mod:build :generatorlab-core:installDist` → BUILD
     SUCCESSFUL 31s（`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron
