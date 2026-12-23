@@ -435,6 +435,27 @@ class TerrainCoreTest {
     }
 
     @Test
+    void terrainInstallRollsBackWhenBindingTargetBlocks(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        Path binding = world.resolve(TerrainWorldStore.BINDING);
+        Files.createDirectories(binding);
+        Files.writeString(binding.resolve("blocker"), "x", StandardCharsets.UTF_8);
+        assertThrows(java.io.IOException.class, () -> TerrainWorldStore.install(world, pack.directory()));
+        org.junit.jupiter.api.Assertions.assertFalse(Files.exists(world.resolve(TerrainWorldStore.SNAPSHOT)));
+        org.junit.jupiter.api.Assertions.assertFalse(Files.exists(
+                world.resolve("datapacks").resolve("generatorlab-terrain-" + pack.hash())));
+        try (var walk = Files.walk(binding)) {
+            for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+        }
+        TerrainWorldStore.install(world, pack.directory());
+        assertEquals(pack.hash(), TerrainWorldStore.readBinding(world).terrainHash());
+    }
+
+    @Test
     void terrainPackZipRoundTripPreservesIdentity(@TempDir Path dir) throws Exception {
         Path datapack = dir.resolve("datapack");
         Files.createDirectories(datapack);

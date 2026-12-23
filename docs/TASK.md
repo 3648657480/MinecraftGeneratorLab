@@ -409,6 +409,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     （210,341 bytes flat），在 world-m2-a 启动 `bound-world … fb532aa3…` / `terrain-bound`
     / Done (0.472s)；editor npm 27/27、Electron smoke `TERRAIN SMOKE OK`；rig 已恢复。
     证据 `m6-final-matrix-47-*.log`、`m6-final-runtime-125-server.log`。
+  - [x] 最终发布点失败回滚：把 `generatorlab-export/terrain/binding.json` 目录占位再
+    install，写入最终 binding 的 move 失败；新安装清理新建 snapshot/managed，不留下
+    半成品；删除占位后重试成功。新测试 `terrainInstallRollsBackWhenBindingTargetBlocks`，
+    core **59/0**（`m6-binding-target-test.log`）。
   - [x] 本轮回归快照：core 51/0、editor npm 24/24、Electron smoke `TERRAIN SMOKE OK`
     （installDist 刷新后）、Runtime 1.0.23 在 `world-m2-a` 启动 Done (0.622s)、H1
     `world-m3-h1-select` 启动 Done (0.927s)（bound-world id=m1_fixture hash fb532aa3…）。

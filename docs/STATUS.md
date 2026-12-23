@@ -895,6 +895,11 @@ binding/snapshot/repair 和未完成边界（含 carvers 不可启用、mobs 已
   Electron smoke `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-final-*`
   （包括 `m6-final-runtime-125-server.log`）；rig 状态恢复。图形 client 实点仍受本机
   0xC0000005 阻塞；性能/其他异常注入全矩阵仍未完成，不能据此关闭 M6。
+- **最终发布点失败回滚（本轮）**：world 的 `generatorlab-export/terrain/binding.json`
+  用目录占位，install 在最终 binding move 处失败；新建 snapshot 与 managed 被回滚清理，
+  不留半成品；删除占位后同 pack 重试成功并 readBinding 正确。新测试
+  `terrainInstallRollsBackWhenBindingTargetBlocks`，全 core **59 / 0 failures**
+  （`m6-binding-target-test.log`）。
 - **图形客户端重试**：full rebuild 后再次 `:mod:runClient`，同样在 OpenGL/LWJGL 初始化、
   `Reloading ResourceManager: vanilla` 后以 `-1073741819 (0xC0000005)` 退出；证据
   `m3-h1-client-ui-retry.log`，临时 `mod/run/generatorlab` 已移除。仍没有图形 UI 证据。
