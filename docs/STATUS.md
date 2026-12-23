@@ -645,6 +645,13 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `m6-v1-acceptance-editor.log`、`m6-v1-acceptance-smoke.log`。核心用户标准已实现并有
   回归证据；正式关闭仍受图形 client 实点、carvers 未暴露、M6 全矩阵/最终评审约束，
   不把本矩阵当作全部里程碑关闭。
+- **旧路径回归（本轮）**：H1 原有 baseline `world-v2-perf-island-after` 启动正常：
+  `world-noise-v1 noise=lab:exact_island_fast@bd32c2ec…`、`exact-terrain-v1 enabled=true`、
+  `[Frame] … zero-frame-v1`、Done (0.832s)（`m6-legacy-h1-server.log`）。Runtime 原有
+  density 世界 `world-m2-density` + `generator=rolling_hills` + customdim library 启动：
+  `loaded-external/active=marker id=rolling_hills bundleHash=6741cc05…`、router seed=1729、
+  Done (0.449s)，没有 terrain-bound skip（`m6-legacy-runtime-density-server.log`）。
+  两 rig server.properties 已恢复；说明新增 terrain 路径未覆盖旧密度/自定义维度入口。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

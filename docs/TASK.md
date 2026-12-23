@@ -253,6 +253,13 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     SUCCESSFUL 31s（`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron
     smoke `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-*.log`。
     仍未关闭的边界照旧：图形 client 实点/原生对话框、carvers、M6 更完整矩阵/最终评审。
+  - [x] 旧路径回归（本轮）：H1 baseline world `world-v2-perf-island-after` 启动，日志
+    `world-noise-v1 noise=lab:exact_island_fast@bd32c2ec…`、`exact-terrain-v1 enabled=true`、
+    `[Frame] … zero-frame-v1`、Done (0.832s)；Runtime 旧 density world
+    `world-m2-density` + config `generator=rolling_hills` + `runtime-library-customdim`
+    启动，日志 `loaded-external/active=marker id=rolling_hills … bundleHash=6741cc05…`、
+    router seed=1729、Done (0.449s)，无 terrain-bound skip。两 rig 的 server.properties
+    已恢复。证据 `m6-legacy-h1-server.log`、`m6-legacy-runtime-density-server.log`。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。
