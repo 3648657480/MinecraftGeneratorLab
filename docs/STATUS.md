@@ -617,6 +617,14 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   Electron smoke `TERRAIN SMOKE OK`（`m4-param-template-test.log`、
   `m4-param-template-smoke.log`）。参数不单独持久化到 TerrainDocument；不是通用参数
   schema/实例系统。
+- **M4 ZIP round-trip 端到端（本轮）**：扩展 Electron smoke（内部调用真实
+  export/import worker，绕过原生对话框）验证 build → ZIP 5 entries → import 到独立
+  valid 263 版本目录（hash 不变）→ load draft 与原始相等 → 改名校验生成新 hash
+  `89ee3023…` → 旧 packDir 仍在且新旧 pack 均 validate。`TERRAIN SMOKE OK`，JSON 有
+  exported/imported/reopened/roundTripEdited（`m4-roundtrip-smoke.log`、
+  `editor-terrain-smoke.json`）。npm test 第一次在既有 install rollback 测试遇到
+  Windows `ENOTEMPTY` 临时目录清理 flake，第二次 27/27；flake 记录在 TASK。
+  原生对话框仍未自动化实点。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

@@ -227,6 +227,14 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   reload 测试）。证据 `m4-import-draft-test.log`。
 - [ ] M4 剩余：ZIP/保存/打开按钮的原生对话框未实点、ZIP/源文件 UI smoke 未做；构建源码可
   编辑/保存/打开，旧 hash 保留；无 H1 选择。
+  - [x] M4 ZIP round-trip 端到端（Electron smoke 内部跳过原生对话框）：build default
+    pack hash `02c3d355…` → `exportTerrainZip` 5 entries → `importTerrainZip` 到独立
+    valid Fabric 263 版本目录，hash 不变 → `loadTerrainPackDraft` 回读 draft 与原始相等
+    → 改名后 `buildTerrainPack` 新 hash `89ee3023…`，旧 `built.packDir` 仍存在且两个 pack
+    均 `terrain-pack-validate` 通过。`TERRAIN SMOKE OK`，JSON 记录 exported/imported/
+    reopened/roundTripEdited。npm test 首次出现既有 install rollback 测试的 Windows
+    ENOTEMPTY 临时目录清理 flake，第二次 27/27 通过；记录该 flake。证据
+    `m4-roundtrip-smoke.log`、`m4-roundtrip-test2.log`、`editor-terrain-smoke.json`。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。

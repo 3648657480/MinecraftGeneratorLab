@@ -706,8 +706,25 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     const packMeta = JSON.parse(await fs.readFile(path.join(built.packDir, 'datapack', 'pack.mcmeta'), 'utf8'));
     assert.equal(packMeta.pack.min_format, 121);
     assert.equal(packMeta.pack.max_format, 121);
+    const roundTripVersion = await fs.mkdtemp(path.join(terrainDir, 'smoke-fabric263-roundtrip-'));
+    await fs.copyFile(path.join(versionDir, 'm4-fixture.json'), path.join(roundTripVersion, 'm4-fixture.json'));
+    await fs.copyFile(path.join(versionDir, 'm4-fixture.jar'), path.join(roundTripVersion, 'm4-fixture.jar'));
+    const roundTripZip = path.join(terrainDir, 'editor-terrain-roundtrip.zip');
+    await fs.rm(roundTripZip, { force: true });
+    const exported = await exportTerrainZip(bridge, built.packDir, roundTripZip);
+    assert.equal(exported.hash, built.hash);
+    const imported = await importTerrainZip(bridge, roundTripZip, roundTripVersion);
+    assert.equal(imported.hash, built.hash);
+    const reopened = await loadTerrainPackDraft(imported.packDir);
+    assert.deepEqual(reopened, draft);
+    const roundTripEdited = await buildTerrainPack(bridge, { ...reopened, name: 'Round Trip Edited' }, roundTripVersion);
+    assert.notEqual(roundTripEdited.hash, built.hash);
+    await bridge.run(['terrain-pack-validate', roundTripEdited.packDir]);
+    await bridge.run(['terrain-pack-validate', built.packDir]);
+    assert.ok((await fs.stat(built.packDir)).isDirectory());
     await fs.writeFile(path.join(terrainDir, 'editor-terrain-smoke.json'), JSON.stringify({
-      terrainForm, first, reseeded, moved, diagnostic, built, edited, enabled, verification: verification.trim(), packMeta,
+      terrainForm, first, reseeded, moved, diagnostic, built, edited, enabled, exported, imported,
+      reopened, roundTripEdited, verification: verification.trim(), packMeta,
     }, null, 2) + '\n');
     console.log('TERRAIN SMOKE OK');
     console.log('SMOKE', JSON.stringify(summary));
