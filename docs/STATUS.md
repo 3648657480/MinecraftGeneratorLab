@@ -635,6 +635,10 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   清 trust/preview。npm 27/27、Electron smoke `TERRAIN SMOKE OK`
   （`m4-library-browser-test.log`、`m4-library-browser-smoke.log`）。原生版本目录选择
   对话框未自动化实点。
+- **源码文档 I/O helper（本轮）**：main 的 save/open document handlers 改为调用
+  `saveTerrainDocumentDraft`/`readTerrainDocumentDraft`，并新增磁盘 round-trip 单测；
+  npm **28/28**、Electron smoke `TERRAIN SMOKE OK`（`m4-document-io-test.log`、
+  `m4-document-io-smoke.log`）。原生保存/打开对话框仍未自动化实点。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

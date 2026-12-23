@@ -171,3 +171,14 @@ export async function loadTerrainPackDraft(packDir: string): Promise<TerrainDraf
   const raw: unknown = JSON.parse(await fs.readFile(file, 'utf8'));
   return terrainDraftFromDocument(raw);
 }
+
+export async function saveTerrainDocumentDraft(filePath: string, draft: TerrainDraft): Promise<string> {
+  const document = terrainDocument(draft);
+  await fs.writeFile(filePath, JSON.stringify(document, null, 2) + '\n', 'utf8');
+  return filePath;
+}
+
+export async function readTerrainDocumentDraft(filePath: string): Promise<TerrainDraft> {
+  const raw: unknown = JSON.parse(await fs.readFile(filePath, 'utf8'));
+  return terrainDraftFromDocument(raw);
+}

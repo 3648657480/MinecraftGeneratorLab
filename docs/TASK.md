@@ -244,6 +244,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     loadTerrainPackDraft；renderer 自动载入首个/切换下拉回填源码并清 trust/preview。
     npm 27/27、Electron smoke `TERRAIN SMOKE OK`（`m4-library-browser-*.log`）。原生
     目录选择对话框未自动化实点。
+  - [x] 源码文档 I/O helper：main 的 save/open document handler 改用
+    `saveTerrainDocumentDraft`/`readTerrainDocumentDraft`；新增磁盘 round-trip 测试
+    （JSON 写出→读回 draft 相等）；npm **28/28**、Electron smoke OK
+    （`m4-document-io-test.log`、`m4-document-io-smoke.log`）。原生对话框仍未自动化。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。

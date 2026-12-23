@@ -10,7 +10,7 @@ import type { TerrainDraft } from './terrain';
 import type { TerrainView } from './terrain-preview';
 import {
   buildTerrainPack, exportTerrainZip, importTerrainZip, loadTerrainPackDraft, previewTerrain, terrainDocument,
-  terrainDraftFromDocument, validateTerrainSwitches,
+  readTerrainDocumentDraft, saveTerrainDocumentDraft, validateTerrainSwitches,
 } from './terrain-worker';
 import { terrainStarter } from './terrain';
 import assert from 'node:assert/strict';
@@ -207,9 +207,8 @@ function registerIpc(): void {
       defaultPath: document.id + '.terrain.json',
       filters: [{ name: 'GeneratorLab terrain document', extensions: ['json'] }],
     });
-    if (save.canceled || !save.filePath) return null;
-    await fs.writeFile(save.filePath, JSON.stringify(document, null, 2) + '\n', 'utf8');
-    return save.filePath;
+  if (save.canceled || !save.filePath) return null;
+  return saveTerrainDocumentDraft(save.filePath, draft);
   }));
   ipcMain.handle('glab:terrain-open-document', (event) => runTerrain(event, async () => {
     const picked = await dialog.showOpenDialog(mainWindow!, {
@@ -217,9 +216,8 @@ function registerIpc(): void {
       properties: ['openFile'],
       filters: [{ name: 'GeneratorLab terrain document', extensions: ['json'] }],
     });
-    if (picked.canceled || !picked.filePaths[0]) return null;
-    const raw: unknown = JSON.parse(await fs.readFile(picked.filePaths[0], 'utf8'));
-    return { draft: terrainDraftFromDocument(raw), filePath: picked.filePaths[0] };
+  if (picked.canceled || !picked.filePaths[0]) return null;
+  return { draft: await readTerrainDocumentDraft(picked.filePaths[0]), filePath: picked.filePaths[0] };
   }));
   ipcMain.handle('glab:world-export', async (event, profile: unknown) => {
     if (event.sender !== mainWindow?.webContents) throw new Error('Invalid WorldProfile window');

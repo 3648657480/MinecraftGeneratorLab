@@ -7,6 +7,7 @@ import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-p
 import { terrainParameterizedFlat, terrainStarter, terrainTemplates } from '../dist/terrain.js';
 import {
   buildTerrainPack, terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
+  saveTerrainDocumentDraft, readTerrainDocumentDraft,
 } from '../dist/terrain-worker.js';
 
 const view = {
@@ -83,6 +84,18 @@ test('terrain pack document loads back into the editor draft', async () => {
     assert.deepEqual(await loadTerrainPackDraft(dir), starter);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('terrain document save/read on disk round-trips', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'glab-terrain-doc-'));
+  try {
+    const starter = terrainStarter();
+    const file = path.join(dir, 'saved.terrain.json');
+    assert.equal(await saveTerrainDocumentDraft(file, starter), file);
+    assert.deepEqual(await readTerrainDocumentDraft(file), starter);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
