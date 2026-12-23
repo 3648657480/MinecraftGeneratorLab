@@ -16,7 +16,16 @@
 - Minecraft Java **26.3**
 - Fabric Loader **0.19.5**
 - 按下载页说明安装对应版本的 GeneratorLab 编辑器 / H1 或 Runtime 模组
-- 下载地址、安装包和启动方式以发布页 / 置顶评论为准
+
+### 下载
+
+- **NAS 主镜像（推荐）**：
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.1/GeneratorLab-Terrain-Beta-1-Windows-x64.zip
+- GitHub 预发布页（备用）：
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.1
+- 文件：`GeneratorLab-Terrain-Beta-1-Windows-x64.zip`（约 185 MB）
+- SHA-256：`2a0965654619396ba920a53768260ce4c7527fcd7bb108383e151196dc9b0b8e`
+- 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 

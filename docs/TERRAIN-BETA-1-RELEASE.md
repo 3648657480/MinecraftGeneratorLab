@@ -4,6 +4,10 @@
 
 ## 下载
 
+- **NAS 主镜像**：
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.1/GeneratorLab-Terrain-Beta-1-Windows-x64.zip
+- GitHub 预发布页：
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.1
 - **推荐：Windows x64 便携编辑器**
   `GeneratorLab-Terrain-Beta-1-Windows-x64.zip`
   约 185 MB。解压后双击 `GeneratorLab.exe`。
