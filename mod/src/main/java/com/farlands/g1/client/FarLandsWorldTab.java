@@ -82,24 +82,30 @@ public class FarLandsWorldTab extends GridLayoutTab {
             terrainValues.add(value);
         }
         String terrainDraft = d.getProperty("terrain", "").trim();
-        String initialNoise = terrainDraft.isEmpty()
-                ? d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE) : "terrain:" + terrainDraft;
+        String terrainInitial = terrainDraft.isEmpty() ? "off" : "terrain:" + terrainDraft;
         java.util.List<String> noiseValues = new java.util.ArrayList<>(
                 java.util.List.of("pre118", "post118", "mc263", "mc263_debug", "cwg"));
         noiseValues.addAll(providers.stream()
                 .map(com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption::value).toList());
-        noiseValues.addAll(terrainValues);
-        if (initialNoise.startsWith("terrain:") && !terrainLabels.containsKey(initialNoise)) {
-            terrainLabels.put(initialNoise, initialNoise + " (missing)");
-            noiseValues.add(initialNoise);
+        if (!terrainDraft.isEmpty() && !terrainLabels.containsKey(terrainInitial)) {
+            terrainLabels.put(terrainInitial, terrainInitial + " (missing)");
+            terrainValues.add(terrainInitial);
         }
+        java.util.List<String> terrainOptions = new java.util.ArrayList<>();
+        terrainOptions.add("off");
+        terrainOptions.addAll(terrainValues);
+        CycleButton<String>[] noiseRef = new CycleButton[1];
+        CycleButton<String>[] terrainRef = new CycleButton[1];
         CycleButton<String> noise = CycleButton.builder(
-                value -> Component.literal(noiseLabels.containsKey(value)
-                        ? noiseLabels.get(value) : terrainLabels.getOrDefault(value, value)),
-                initialNoise)
+                value -> Component.literal(noiseLabels.getOrDefault(value, value)),
+                d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
             .withValues(noiseValues.toArray(String[]::new))
             .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
-                (btn, val) -> WorldDraft.selectNoise(val));
+                (btn, val) -> {
+                    WorldDraft.selectNoise(val);
+                    if (!val.equals("mc263") && terrainRef[0] != null) terrainRef[0].setValue("off");
+                });
+        noiseRef[0] = noise;
         inputs.add(noise);
         pair(h, font, "噪声", "Noise",
             "pre118 使用 1.12.2 的主世界基础地形与表层。post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "
@@ -107,6 +113,24 @@ public class FarLandsWorldTab extends GridLayoutTab {
             "pre118 uses 1.12.2 overworld terrain and surfaces. post118 uses 26.2 folding and sampling. cwg uses CubicWorldGen overworld density. mc263_debug requires JVM arguments "
                 + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true.",
             noise);
+
+        CycleButton<String> terrain = CycleButton.builder(
+                value -> value.equals("off")
+                        ? FarLandsI18n.t("原版地形（关）", "Vanilla terrain (off)")
+                        : Component.literal(terrainLabels.getOrDefault(value, value)),
+                terrainInitial)
+            .withValues(terrainOptions.toArray(String[]::new))
+            .create(0, 0, 116, 20, FarLandsI18n.t("自定义地形", "Terrain"),
+                (btn, val) -> {
+                    WorldDraft.selectTerrain(val);
+                    if (val.startsWith("terrain:") && noiseRef[0] != null) noiseRef[0].setValue("mc263");
+                });
+        terrainRef[0] = terrain;
+        inputs.add(terrain);
+        pair(h, font, "自定义地形", "Terrain",
+            "选择 GeneratorLab Terrain pack 替换主世界；off 为原版地形。",
+            "Select a GeneratorLab Terrain pack to replace the overworld; off returns to vanilla terrain.",
+            terrain);
 
         pair(h, font, "\u6d41\u4f53 tick \u9650\u5236", "Fluid ticks",
             "fluid_tick_limit\uff1a\u6bcf tick \u6d41\u4f53 tick \u4e0a\u9650\uff080 = \u4e0d\u9650\uff09\u3002",

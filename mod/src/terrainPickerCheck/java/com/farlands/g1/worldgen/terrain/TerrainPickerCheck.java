@@ -116,6 +116,17 @@ public final class TerrainPickerCheck {
         check(!H1TerrainRuntime.installForCreation(ordinary), "deselected terrain");
         H1TerrainCreation.activateForLoad(ordinary, List.of("vanilla"));
         check(!H1TerrainRuntime.isActiveFor(Level.OVERWORLD), "stale terrain in ordinary world");
+        Path dedicated = Files.createDirectory(root.resolve("dedicated-terrain-selector"));
+        WorldDraft.selectTerrain(choice);
+        WorldDraft.writeTo(dedicated);
+        String dedicatedConfig = Files.readString(dedicated.resolve("farlands.properties"));
+        check(dedicatedConfig.contains("terrain=" + choice.substring(8) + "\n")
+                && dedicatedConfig.contains("noise=mc263\n"), "dedicated terrain selector");
+        Path dedicatedOff = Files.createDirectory(root.resolve("dedicated-terrain-off"));
+        WorldDraft.selectTerrain("off");
+        WorldDraft.writeTo(dedicatedOff);
+        check(Files.readString(dedicatedOff.resolve("farlands.properties")).contains("terrain=\n"),
+                "dedicated terrain off");
         for (String marker : List.of("region", "dimensions", "generatorlab")) {
             Path guarded = draft(root, "guard-" + marker, choice);
             Files.createDirectory(guarded.resolve(marker));

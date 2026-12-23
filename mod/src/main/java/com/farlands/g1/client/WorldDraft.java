@@ -49,6 +49,13 @@ public final class WorldDraft {
         put(FarConfig.NOISE, terrain ? "mc263" : value);
     }
 
+    /** Dedicated Terrain selector; "off" returns the world draft to vanilla terrain. */
+    public static void selectTerrain(String value) {
+        boolean terrain = value.startsWith("terrain:");
+        put("terrain", terrain ? value.substring("terrain:".length()) : "");
+        if (terrain) put(FarConfig.NOISE, "mc263");
+    }
+
     public static void put(String key, String value) {
         get().setProperty(key, value);
         FarConfig.setDraft(draft);

@@ -20,12 +20,15 @@
 ### 下载
 
 - **NAS 主镜像（推荐）**：
-  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.1/GeneratorLab-Terrain-Beta-1-Windows-x64.zip
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.2/GeneratorLab-Terrain-Beta-2-Windows-x64.zip
 - GitHub 预发布页（备用）：
-  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.1
-- 文件：`GeneratorLab-Terrain-Beta-1-Windows-x64.zip`（约 185 MB）
-- SHA-256：`2a0965654619396ba920a53768260ce4c7527fcd7bb108383e151196dc9b0b8e`
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.2
+- 文件：`GeneratorLab-Terrain-Beta-2-Windows-x64.zip`（约 185 MB）
+- SHA-256：`d77734f830f8fae80b7b523807b00e8052a1fe91c4902e2ba44a365e49557136`
 - 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
+- **Beta 2** 更新：H1 创建世界页面新增独立的 **Terrain / 自定义地形** 选择器，
+  不再只藏在 Noise 下拉里；选中地形包时自动写 terrain 和 noise=mc263，
+  选择 Vanilla terrain (off) 清空 terrain。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 
