@@ -628,6 +628,13 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
 - **install 测试清理 flake（本轮）**：`editor/test/install.test.mjs` 的 temp `fs.rm`
   统一加 `maxRetries: 10, retryDelay: 100`；npm test 27/27
   （`m4-install-flake-fix.log`）。属于测试清理稳定性，不改变产品逻辑。
+- **编辑器地形库浏览（本轮）**：Terrain 页新增「从版本库打开…」与 pack 下拉。main IPC
+  `glab:terrain-library-list` 弹版本目录选择、validate 263、调用 core
+  `terrain-library-list` JSON，返回带 packDir 的列表；`glab:terrain-library-open` 使用
+  loadTerrainPackDraft；renderer 自动载入首包/切换下拉回填 id/name/entryClass/source，
+  清 trust/preview。npm 27/27、Electron smoke `TERRAIN SMOKE OK`
+  （`m4-library-browser-test.log`、`m4-library-browser-smoke.log`）。原生版本目录选择
+  对话框未自动化实点。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

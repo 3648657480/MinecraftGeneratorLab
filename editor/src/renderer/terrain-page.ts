@@ -11,6 +11,9 @@ function wireTerrainEvents(): void {
   const importButton = byId<HTMLButtonElement>('terrain-import-zip');
   const saveButton = byId<HTMLButtonElement>('terrain-save-document');
   const openButton = byId<HTMLButtonElement>('terrain-open-document');
+  const libraryButton = byId<HTMLButtonElement>('terrain-library-button');
+  const librarySelect = byId<HTMLSelectElement>('terrain-library-select');
+  let libraryPacks: Array<{ id: string; name: string; hash: string; packDir: string }> = [];
   const trust = input('trusted');
   const starter = window.glab.terrainStarter();
   const templates = window.glab.terrainTemplates();
@@ -280,4 +283,51 @@ function wireTerrainEvents(): void {
       if (template) applyTemplate(template);
     });
   }
+  const showLibraryPack = async (index: number) => {
+    const pack = libraryPacks[index];
+    if (!pack) return;
+    const opened = await window.glab.terrainLibraryOpen(pack.packDir);
+    input('id').value = opened.id;
+    input('name').value = opened.name;
+    input('entryClass').value = opened.entryClass;
+    source.value = opened.code;
+    trust.checked = false;
+    revision++;
+    preview = undefined;
+    lastPack = undefined;
+    refreshPath();
+    refreshButtons();
+    status.textContent = `已从版本库打开：${pack.name} @ ${pack.hash.slice(0, 8)}（请重新勾选信任后预览）`;
+  };
+  libraryButton.addEventListener('click', () => {
+    void run('正在选择版本目录并列出地形库…', async () => {
+      const listed = await window.glab.terrainLibraryList();
+      if (!listed) {
+        status.textContent = '已取消打开版本库';
+        return;
+      }
+      libraryPacks = listed.packs;
+      librarySelect.innerHTML = '';
+      libraryPacks.forEach((pack, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${pack.name} · ${pack.id}@${pack.hash.slice(0, 8)}`;
+        librarySelect.appendChild(option);
+      });
+      if (!libraryPacks.length) {
+        librarySelect.classList.add('hidden');
+        status.textContent = '该版本库中没有地形包';
+        return;
+      }
+      librarySelect.classList.remove('hidden');
+      librarySelect.value = '0';
+      await showLibraryPack(0);
+    });
+  });
+  librarySelect.addEventListener('change', () => {
+    const index = Number(librarySelect.value);
+    void run('正在打开版本库地形包…', async () => {
+      await showLibraryPack(index);
+    });
+  });
 }

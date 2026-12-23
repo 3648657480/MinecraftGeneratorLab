@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('glab', {
   terrainExportZip: (packDir: string) => ipcRenderer.invoke('glab:terrain-export-zip', packDir),
   terrainImportZip: () => ipcRenderer.invoke('glab:terrain-import-zip'),
   terrainLoadPackDocument: (packDir: string) => ipcRenderer.invoke('glab:terrain-load-pack-document', packDir),
+  terrainLibraryList: () => ipcRenderer.invoke('glab:terrain-library-list'),
+  terrainLibraryOpen: (packDir: string) => ipcRenderer.invoke('glab:terrain-library-open', packDir),
   terrainSaveDocument: (draft: unknown) => ipcRenderer.invoke('glab:terrain-save-document', draft),
   terrainOpenDocument: () => ipcRenderer.invoke('glab:terrain-open-document'),
   worldExport: (profile: unknown) => ipcRenderer.invoke('glab:world-export', profile),

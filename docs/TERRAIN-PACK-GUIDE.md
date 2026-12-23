@@ -53,7 +53,8 @@ public final class PatternTerrain implements TerrainGenerator {
    ```
 
 4. 构建结果可「导出地形包 ZIP…」，其他安装可用「导入地形包 ZIP…」；
-   导入成功会回填可编辑源码。也可「保存源码…」「打开源码…」交换 terrain-document JSON。
+   导入成功会回填可编辑源码。也可「保存源码…」「打开源码…」交换 terrain-document JSON；
+   「从版本库打开…」选择 26.3 版本目录后会列出已安装地形包，切换下拉即可回填源码。
 
 ## 3. worldgen 开关
 

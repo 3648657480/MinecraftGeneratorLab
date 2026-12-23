@@ -238,6 +238,12 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
   - [x] 清理 flake：`editor/test/install.test.mjs` 所有 temp `fs.rm` 加
     `maxRetries: 10, retryDelay: 100`（Windows 临时目录清理）；npm test 27/27
     （`m4-install-flake-fix.log`）。
+  - [x] 编辑器地形库浏览（本轮）：Terrain 页新增「从版本库打开…」按钮与 pack 下拉；
+    main IPC `glab:terrain-library-list` 选版本目录 → validateFabric263 → CLI
+    `terrain-library-list` JSON → 每 pack 的 packDir；`glab:terrain-library-open` 调用
+    loadTerrainPackDraft；renderer 自动载入首个/切换下拉回填源码并清 trust/preview。
+    npm 27/27、Electron smoke `TERRAIN SMOKE OK`（`m4-library-browser-*.log`）。原生
+    目录选择对话框未自动化实点。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。

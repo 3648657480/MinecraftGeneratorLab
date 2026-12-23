@@ -174,6 +174,32 @@ function registerIpc(): void {
     if (typeof packDir !== 'string' || !packDir) throw new Error('缺少地形包目录');
     return loadTerrainPackDraft(packDir);
   }));
+  ipcMain.handle('glab:terrain-library-list', (event) => runTerrain(event, async () => {
+    const picked = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择 Minecraft 26.3 + Fabric Loader 版本目录以查看地形库',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    const versionDir = picked.filePaths[0];
+    await validateFabric263VersionDirectory(versionDir);
+    const { stdout } = await bridge.run(['terrain-library-list', versionDir]);
+    const listed: unknown = JSON.parse(stdout);
+    if (!Array.isArray(listed)) throw new Error('terrain-library-list 没有返回数组');
+    const packs = listed.map((entry) => {
+      if (!entry || typeof entry !== 'object') throw new Error('terrain-library-list 条目无效');
+      const pack = entry as { id?: unknown; name?: unknown; hash?: unknown };
+      if (typeof pack.id !== 'string' || typeof pack.name !== 'string' || typeof pack.hash !== 'string') {
+        throw new Error('terrain-library-list 条目缺少 id/name/hash');
+      }
+      return { id: pack.id, name: pack.name, hash: pack.hash,
+        packDir: path.join(versionDir, 'generatorlab', 'terrains', pack.id, pack.hash) };
+    });
+    return { versionDir, packs };
+  }));
+  ipcMain.handle('glab:terrain-library-open', (event, packDir: string) => runTerrain(event, async () => {
+    if (typeof packDir !== 'string' || !packDir) throw new Error('缺少地形包目录');
+    return loadTerrainPackDraft(packDir);
+  }));
   ipcMain.handle('glab:terrain-save-document', (event, draft: TerrainDraft) => runTerrain(event, async () => {
     const document = terrainDocument(draft);
     const save = await dialog.showSaveDialog(mainWindow!, {
