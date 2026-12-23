@@ -115,6 +115,30 @@ function wireTerrainEvents(): void {
           ctx.fillRect(offset % matrix.width, Math.floor(offset / matrix.width), 1, 1);
         }
       });
+      if (data.spawn) {
+        const spawn = data.spawn;
+        let column: number | undefined;
+        let row: number | undefined;
+        if (kind === 'xy' && spawn.z === z0 + localZ
+          && spawn.y >= bottomY && spawn.y <= topY) {
+          column = spawn.x - x0;
+          row = topY - spawn.y;
+        } else if (kind === 'xz' && spawn.y === sliceY
+          && spawn.z >= z0 && spawn.z < z0 + 16) {
+          column = spawn.x - x0;
+          row = spawn.z - z0;
+        } else if (kind === 'top' && spawn.x >= x0 && spawn.x < x0 + 16
+          && spawn.z >= z0 && spawn.z < z0 + 16) {
+          column = spawn.x - x0;
+          row = spawn.z - z0;
+        }
+        if (column !== undefined && row !== undefined
+          && column >= 0 && column < 16 && row >= 0 && row < matrix.height) {
+          ctx.strokeStyle = '#ff4b3e';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(column + 0.5, row + 0.5, 1, 1);
+        }
+      }
       byId('terrain-hover-' + kind).textContent = '悬停查看方块与坐标';
     }
   };

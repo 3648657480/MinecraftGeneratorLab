@@ -643,7 +643,12 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   在 Terrain meta 显示 `Spawn (x,y,z)` 或 `Spawn none`；parseTerrainSpawn 单测通过，
   CLI 实测 spawn_terrain 7,6,9 / m1_fixture NONE。editor npm **29/29**、Electron smoke
   `TERRAIN SMOKE OK`（`m4-spawn-preview-*.log`）。只是预览元数据，不做画布标记，也不
-  替代 Runtime/H1 的真实单点安全校验。
+ 替代 Runtime/H1 的真实单点安全校验。
+- **预览 spawn 画布 marker（本轮）**：renderer 在 XY（要求 spawn.z=切片 Z 且 y 在窗口）、
+  XZ（要求 spawn.y=sliceY）、top（要求 spawn 列在 chunk）上用红色描边标出建议出生点；
+  其他视图不显示该 marker。npm **29/29**、Electron smoke `TERRAIN SMOKE OK`
+  （`m4-spawn-marker-test.log`、`m4-spawn-marker-smoke.log`）。这是建议点可视化，不是
+  solid/air 安全验证；真实校验仍在 Runtime/H1。
 - **Round 55 v1 验收矩阵**：Gradle api/core/standalone/mod build + installDist 成功
   （31s，`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron smoke
   `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-gradle.log`、

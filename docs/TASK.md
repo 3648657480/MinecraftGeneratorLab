@@ -255,6 +255,10 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     CLI 实测 spawn_terrain→7,6,9、m1_fixture→NONE；npm **29/29**、Electron smoke
     `TERRAIN SMOKE OK`（`m4-spawn-preview-*.log`）。仅文本提示，不做画布标记/安全校验
     复制（真正校验仍在 Runtime/H1）。
+  - [x] 预览 spawn 画布 marker（本轮）：renderer 在三画布上以红色描边标出建议出生点：
+    XY 仅在 spawn.z=切片 Z 且 Y 在窗口内、XZ 仅在 spawn.y=固定 Y、top 仅 spawn 列在
+    chunk 内；对应格用 `strokeRect` 描边。npm 29/29、Electron smoke OK
+    （`m4-spawn-marker-*.log`）。marker 只是建议点可视化，不是安全校验结果。
   - [x] Round 55 v1 验收矩阵：`:generatorlab-api:build :generatorlab-core:test
     :generatorlab-standalone:build :mod:build :generatorlab-core:installDist` → BUILD
     SUCCESSFUL 31s（`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron
