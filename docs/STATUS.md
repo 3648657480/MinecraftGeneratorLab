@@ -639,6 +639,11 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `saveTerrainDocumentDraft`/`readTerrainDocumentDraft`，并新增磁盘 round-trip 单测；
   npm **28/28**、Electron smoke `TERRAIN SMOKE OK`（`m4-document-io-test.log`、
   `m4-document-io-smoke.log`）。原生保存/打开对话框仍未自动化实点。
+- **预览 spawn 元数据（本轮）**：core CLI 新增 `terrain-spawn`；预览 worker 额外调用它并
+  在 Terrain meta 显示 `Spawn (x,y,z)` 或 `Spawn none`；parseTerrainSpawn 单测通过，
+  CLI 实测 spawn_terrain 7,6,9 / m1_fixture NONE。editor npm **29/29**、Electron smoke
+  `TERRAIN SMOKE OK`（`m4-spawn-preview-*.log`）。只是预览元数据，不做画布标记，也不
+  替代 Runtime/H1 的真实单点安全校验。
 - **Round 55 v1 验收矩阵**：Gradle api/core/standalone/mod build + installDist 成功
   （31s，`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron smoke
   `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-gradle.log`、

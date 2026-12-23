@@ -3,6 +3,8 @@ package com.generatorlab.core.cli;
 import com.generatorlab.api.GeneratorLabApi;
 import com.generatorlab.api.terrain.TerrainApi;
 import com.generatorlab.api.terrain.TerrainChunk;
+import com.generatorlab.api.terrain.SpawnPoint;
+import com.generatorlab.api.terrain.TerrainWorld;
 import com.generatorlab.core.GeneratorLabException;
 import com.generatorlab.core.Precision;
 import com.generatorlab.core.bundle.GeneratorBundle;
@@ -91,6 +93,7 @@ public final class Main {
                 case "terrain-validate" -> terrainValidate(args, out);
                 case "terrain-compile" -> terrainCompile(args, out);
                 case "terrain-fill" -> terrainFill(args, out);
+                case "terrain-spawn" -> terrainSpawn(args, out);
                 case "terrain-pack-validate" -> terrainPackValidate(args, out);
                 case "terrain-install-world" -> terrainInstallWorld(args, out);
                 case "terrain-library-list" -> terrainLibraryList(args, out);
@@ -131,6 +134,7 @@ public final class Main {
         out.println("  terrain-compile <terrain-document.json> --out <terrainBundleDir>");
         out.println("  terrain-fill <terrain-document.json|terrainBundleDir> --chunk-x <int> --chunk-z <int>");
         out.println("          [--seed <long>] [--min-y <int>] [--max-y <int>] --out <chunk.tsv>");
+        out.println("  terrain-spawn <terrain-document.json|terrainBundleDir> [--seed <long>] [--min-y <int>] [--max-y <int>]");
         out.println("  terrain-pack-validate <terrainPackDir>");
         out.println("  terrain-install-world <terrainPackDir> --world <worldDir>");
         out.println("  terrain-library-list <versionDir>");
@@ -197,6 +201,29 @@ public final class Main {
                 + " blocks=" + buffer.blockCount() + " nonAir=" + buffer.nonAirCount()
                 + " writes=" + buffer.writes() + " minY=" + minY + " maxY=" + maxY
                 + " sha256=" + sha + " out=" + target.toAbsolutePath());
+        return 0;
+    }
+
+    private static int terrainSpawn(String[] args, PrintStream out) throws IOException {
+        Path input = Path.of(args[1]);
+        CompiledTerrainGenerator compiled;
+        if (Files.isDirectory(input)) {
+            compiled = TerrainBundle.read(input).compiled();
+        } else {
+            compiled = JavaTerrainCompiler.compile(terrainDocument(args[1]));
+        }
+        Map<String, String> options = options(args, 2);
+        long seed = Long.parseLong(options.getOrDefault("--seed", "0"));
+        int minY = Integer.parseInt(options.getOrDefault("--min-y", "-64"));
+        int maxY = Integer.parseInt(options.getOrDefault("--max-y", "320"));
+        var spawn = compiled.generator().spawn(new TerrainWorld(seed, minY, maxY));
+        if (spawn.isEmpty()) {
+            out.println("NONE terrain-spawn id=" + compiled.document().id() + " seed=" + seed);
+        } else {
+            SpawnPoint point = spawn.get();
+            out.println("OK terrain-spawn id=" + compiled.document().id() + " x=" + point.x()
+                    + " y=" + point.y() + " z=" + point.z());
+        }
         return 0;
     }
 

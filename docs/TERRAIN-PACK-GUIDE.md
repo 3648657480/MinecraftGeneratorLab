@@ -40,6 +40,7 @@ public final class PatternTerrain implements TerrainGenerator {
    「模板方块」「模板 Y」生成带 `SURFACE_BLOCK` / `LAYER_Y` 常量的源码，之后可直接编辑；
 2. 勾选信任源码，设置 seed / chunk / XY 的 Z / XZ 的 Y 等，点「预览 / 重采样」：
    编辑器实际调用 core `terrain-fill`，显示 X-Y、X-Z、top-down 三张 2D 方块预览；
+   同时调用 `terrain-spawn`，在预览 meta 中显示生成器建议的 `Spawn (x,y,z)` 或 `Spawn none`；
 3. 点「构建到版本库…」选择 Minecraft 26.3 + Fabric Loader 版本目录；
    构建结果为：
 

@@ -43,7 +43,21 @@ export function blockColor(state: string): string | null {
   return `hsl(${hash % 360}, 55%, 56%)`;
 }
 
-export type TerrainPreview = ReturnType<typeof parseTerrainPreview>;
+export interface TerrainSpawn {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type TerrainPreview = ReturnType<typeof parseTerrainPreview> & { spawn?: TerrainSpawn | null };
+
+export function parseTerrainSpawn(stdout: string): TerrainSpawn | null {
+  const text = stdout.trim();
+  const ok = /^OK terrain-spawn id=\S+ x=(-?\d+) y=(-?\d+) z=(-?\d+)$/m.exec(text);
+  if (ok) return { x: Number(ok[1]), y: Number(ok[2]), z: Number(ok[3]) };
+  if (/^NONE terrain-spawn\b/m.test(text)) return null;
+  throw new Error('无法读取 terrain-spawn 的输出');
+}
 
 /** Slice the full CLI volume. XY rows run down from the highest Y. */
 export function parseTerrainPreview(tsv: string, view: TerrainView) {

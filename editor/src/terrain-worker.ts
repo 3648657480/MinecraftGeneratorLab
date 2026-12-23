@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { CoreBridge } from './core';
 import type { TerrainDraft } from './terrain';
-import { MAX_Y, MIN_Y, parseTerrainPreview, type TerrainView } from './terrain-preview';
+import { MAX_Y, MIN_Y, parseTerrainPreview, parseTerrainSpawn, type TerrainView } from './terrain-preview';
 import { validateFabric263VersionDirectory } from './publish';
 import { checkedPath, safeSegment, withVersionLock } from './version-path';
 
@@ -70,7 +70,11 @@ export async function previewTerrain(core: CoreBridge, draft: TerrainDraft, inpu
     ], TIMEOUT_MS, 65536);
     // Core emits at most 300 characters of block state per row, plus coordinates.
     if ((await fs.stat(output)).size > 34 * 1024 * 1024) throw new Error('terrain-fill TSV exceeds size limit');
-    return parseTerrainPreview(await fs.readFile(output, 'utf8'), view);
+    const preview = parseTerrainPreview(await fs.readFile(output, 'utf8'), view);
+    const spawnOutput = await core.run([
+      'terrain-spawn', file, '--seed', view.seed, '--min-y', String(MIN_Y), '--max-y', String(MAX_Y),
+    ], TIMEOUT_MS, 65536);
+    return { ...preview, spawn: parseTerrainSpawn(spawnOutput.stdout) };
   });
 }
 

@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview } from '../dist/terrain-preview.js';
+import { blockColor, MAX_Y, MIN_Y, parseTerrainPreview, parseTerrainSpawn } from '../dist/terrain-preview.js';
 import { terrainParameterizedFlat, terrainStarter, terrainTemplates } from '../dist/terrain.js';
 import {
   buildTerrainPack, terrainDocument, terrainDraftFromDocument, validateTerrainView, loadTerrainPackDraft,
@@ -74,6 +74,13 @@ test('parameterized flat template substitutes block and Y safely', () => {
   const fallback = terrainParameterizedFlat('not-a-block', '999');
   assert.match(fallback.code, /SURFACE_BLOCK = "minecraft:stone"/);
   assert.match(fallback.code, /LAYER_Y = 0/);
+});
+
+test('terrain spawn preview parses OK and NONE output', () => {
+  assert.deepEqual(parseTerrainSpawn('OK terrain-spawn id=spawn_terrain x=7 y=6 z=9\n'),
+    { x: 7, y: 6, z: 9 });
+  assert.equal(parseTerrainSpawn('NONE terrain-spawn id=pattern_terrain seed=1729\n'), null);
+  assert.throws(() => parseTerrainSpawn('unexpected'), /terrain-spawn/);
 });
 
 test('terrain pack document loads back into the editor draft', async () => {

@@ -93,7 +93,8 @@ function wireTerrainEvents(): void {
     const { x0, z0, view: sample } = data;
     const { bottomY, topY, localZ, sliceY } = sample;
     byId('terrain-meta').textContent = `Seed ${sample.seed} · Chunk (${sample.chunkX}, ${sample.chunkZ}) · `
-      + `Y ${data.minY}…${data.maxYExclusive - 1} · ${data.nonAir.toLocaleString()} / ${data.blocks.toLocaleString()} 非空气`;
+      + `Y ${data.minY}…${data.maxYExclusive - 1} · ${data.nonAir.toLocaleString()} / ${data.blocks.toLocaleString()} 非空气`
+      + (data.spawn ? ` · Spawn (${data.spawn.x}, ${data.spawn.y}, ${data.spawn.z})` : ' · Spawn none');
     const xRange = `X ${x0}…${x0 + 15}`;
     const zRange = `Z ${z0}…${z0 + 15}`;
     byId('terrain-axis-xy').textContent = `${xRange} · Y ${topY}↓${bottomY} · Z=${z0 + localZ}`;
