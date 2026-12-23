@@ -639,6 +639,12 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `saveTerrainDocumentDraft`/`readTerrainDocumentDraft`，并新增磁盘 round-trip 单测；
   npm **28/28**、Electron smoke `TERRAIN SMOKE OK`（`m4-document-io-test.log`、
   `m4-document-io-smoke.log`）。原生保存/打开对话框仍未自动化实点。
+- **Round 55 v1 验收矩阵**：Gradle api/core/standalone/mod build + installDist 成功
+  （31s，`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron smoke
+  `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-gradle.log`、
+  `m6-v1-acceptance-editor.log`、`m6-v1-acceptance-smoke.log`。核心用户标准已实现并有
+  回归证据；正式关闭仍受图形 client 实点、carvers 未暴露、M6 全矩阵/最终评审约束，
+  不把本矩阵当作全部里程碑关闭。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 

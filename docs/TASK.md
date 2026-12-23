@@ -248,6 +248,11 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     `saveTerrainDocumentDraft`/`readTerrainDocumentDraft`；新增磁盘 round-trip 测试
     （JSON 写出→读回 draft 相等）；npm **28/28**、Electron smoke OK
     （`m4-document-io-test.log`、`m4-document-io-smoke.log`）。原生对话框仍未自动化。
+  - [x] Round 55 v1 验收矩阵：`:generatorlab-api:build :generatorlab-core:test
+    :generatorlab-standalone:build :mod:build :generatorlab-core:installDist` → BUILD
+    SUCCESSFUL 31s（`terrain-picker-check-v1 PASS`）；editor npm **28/28**、Electron
+    smoke `TERRAIN SMOKE OK`。证据 `build/generatorlab/v3/terrain/M6/m6-v1-acceptance-*.log`。
+    仍未关闭的边界照旧：图形 client 实点/原生对话框、carvers、M6 更完整矩阵/最终评审。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。
