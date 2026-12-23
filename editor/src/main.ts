@@ -1,5 +1,6 @@
 import { VersionManagerSession, checkedPath } from './version-path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { existsSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CoreBridge, type Instance, type PreviewView } from './core';
@@ -27,6 +28,11 @@ import {
 const rootDir = app.isPackaged
   ? process.resourcesPath
   : path.resolve(__dirname, '..', '..');
+if (app.isPackaged && !process.env.GENERATORLAB_JAVA) {
+  const bundledJava = path.join(process.resourcesPath, 'jre', 'bin',
+    process.platform === 'win32' ? 'java.exe' : 'java');
+  if (existsSync(bundledJava)) process.env.GENERATORLAB_JAVA = bundledJava;
+}
 const bridge = new CoreBridge(rootDir);
 let mainWindow: BrowserWindow | null = null;
 
