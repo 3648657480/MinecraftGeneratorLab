@@ -158,7 +158,7 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     assert.deepEqual(await fs.readFile(first.jar), clientJar(2));
     assert.equal(calls, 1);
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -209,7 +209,7 @@ test('standalone install writes the runtime mod, package and README; rejects an 
     await fs.writeFile(path.join(versionDir, 'GENERATORLAB-H1-INSTALL.json'), '{}');
     await assert.rejects(installStandaloneVersion({ versionDir, outDir: out, manifest, runtimeJar }), /已打 H1 补丁/);
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -257,7 +257,7 @@ test('export writes a ZIP with all bundle entries and rejects invalid paths', as
       await assert.rejects(validateExportPath(path.join(temp, 'CON.zip')), /文件名非法/);
     }
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -286,7 +286,7 @@ test('manager quarantines custom packages even when the id matches a built-in', 
     assert.equal(JSON.parse(await fs.readFile(path.join(removed.removed, 'manifest.json'), 'utf8')).id, 'pre118');
     await assert.rejects(deleteVersionGenerator(versionDir, '../evil', HASH), /非法/);
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -326,7 +326,7 @@ test('junction ancestors, linked version output directories, and forged sessions
     assert.equal(await fs.readFile(sentinel, 'utf8'), 'untouched');
   } finally {
     for (const link of links) await fs.unlink(link);
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -375,7 +375,7 @@ test('install rolls back the client, mod and package when Fabric API might be re
     assert.equal(runs, 1);
     assert.deepEqual(results.map(result => result.patchedNow).sort(), [false, true]);
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -392,6 +392,6 @@ test('installer refuses shared official launcher gameDir and accepts a version-l
     await fs.writeFile(config, JSON.stringify({ profiles: { selected: { ...profile, gameDir: versionDir } } }));
     assert.equal((await validateFabric263VersionDirectory(versionDir)).versionId, profile.lastVersionId);
   } finally {
-    await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

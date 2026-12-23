@@ -235,6 +235,9 @@ GPT/Codex 完整英文计划）与 STATUS GL3.10。
     reopened/roundTripEdited。npm test 首次出现既有 install rollback 测试的 Windows
     ENOTEMPTY 临时目录清理 flake，第二次 27/27 通过；记录该 flake。证据
     `m4-roundtrip-smoke.log`、`m4-roundtrip-test2.log`、`editor-terrain-smoke.json`。
+  - [x] 清理 flake：`editor/test/install.test.mjs` 所有 temp `fs.rm` 加
+    `maxRetries: 10, retryDelay: 100`（Windows 临时目录清理）；npm test 27/27
+    （`m4-install-flake-fix.log`）。
   - [x] 源码模板选择：Terrain 页新增「源码模板」下拉，`terrainTemplates()` 提供
     Pattern（gold/lapis/diamond/oak_log）、Flat（stone 层）、Void（空）三个可编辑源码
     模板；选择模板回填 id/name/entryClass/source、清 trust/preview/lastPack。

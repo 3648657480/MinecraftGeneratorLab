@@ -625,6 +625,9 @@ core `TerrainPackBuilder` 改为非替换 move（不覆盖不同 pack）。证�
   `editor-terrain-smoke.json`）。npm test 第一次在既有 install rollback 测试遇到
   Windows `ENOTEMPTY` 临时目录清理 flake，第二次 27/27；flake 记录在 TASK。
   原生对话框仍未自动化实点。
+- **install 测试清理 flake（本轮）**：`editor/test/install.test.mjs` 的 temp `fs.rm`
+  统一加 `maxRetries: 10, retryDelay: 100`；npm test 27/27
+  （`m4-install-flake-fix.log`）。属于测试清理稳定性，不改变产品逻辑。
 
 ### GL3.10 M3 dedicated H1 地形适配（in progress；H1 创建界面/宽 frame 门未做）
 
