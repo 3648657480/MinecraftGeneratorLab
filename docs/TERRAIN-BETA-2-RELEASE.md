@@ -10,6 +10,7 @@
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.2
 - **Windows x64 便携编辑器**：`GeneratorLab-Terrain-Beta-2-Windows-x64.zip`（约 185 MB）
   解压后双击 `GeneratorLab.exe`；内置 Java、core、patcher、H1 mod、standalone runtime。
+  SHA-256：`b5f1408dd18463bca28a6b8a9ae239c3ea9bcdaa98f7a0c3ceac7cd01a24abf1`
 - 指南：`docs/BILIBILI-PUBLIC-BETA-GUIDE.md`、`docs/TERRAIN-PACK-GUIDE.md`
 
 ## Beta 2 修复

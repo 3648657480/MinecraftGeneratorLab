@@ -24,7 +24,7 @@
 - GitHub 预发布页（备用）：
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.2
 - 文件：`GeneratorLab-Terrain-Beta-2-Windows-x64.zip`（约 185 MB）
-- SHA-256：`d77734f830f8fae80b7b523807b00e8052a1fe91c4902e2ba44a365e49557136`
+- SHA-256 以发布页 / 包内 `SHA256SUMS.txt` 为准
 - 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
 - **Beta 2** 更新：H1 创建世界页面新增独立的 **Terrain / 自定义地形** 选择器，
   不再只藏在 Noise 下拉里；选中地形包时自动写 terrain 和 noise=mc263，
