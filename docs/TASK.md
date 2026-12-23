@@ -1,10 +1,14 @@
 # H1 / GeneratorLab v2 本轮清单
 
 > 历史 v2 定稿见 [GENERATORLAB-V2.md](GENERATORLAB-V2.md)；GL2 工作流状态以 [STATUS.md](STATUS.md) 为准。
-> 当前进行中的工作流是 **GL3.10 Terrain Pack v1**，详细计划/验收边界见
+> **GL3.10 Terrain Pack v1** 已按用户确认标准交付，剩余的硬化/验证项作为 post-v1 backlog；详细计划/验收边界见
 > [TERRAIN-PACK-V1.md](TERRAIN-PACK-V1.md)。每项判据通过后才勾选；探针/世界/日志只留 `build/`。
 
-## GL3.10 Terrain Pack v1（in progress；M0、M1 已关闭；M2–M6 有实现与验收证据，未全部关闭）
+## GL3.10 Terrain Pack v1（v1 标准已交付；post-v1 硬化/验证 backlog 见下）
+
+> 交付结论见 STATUS GL3.10 顶部。以下未勾选的 `[ ]` 项是 post-v1 硬化/验证 backlog，
+> 不是 v1 用户功能未实现；仍未验证的边界（图形 client、原生对话框、carvers、完整 M6 矩阵）
+> 继续诚实保留，不伪装为全部计划门已通过。
 
 用户确认基线：Java 方块级 `TerrainGenerator` + 可编辑源码；版本目录
 `<versionDir>/generatorlab/terrains/<id>/<hash>/`，内嵌数据包；直接替换主世界（不新增维度）；

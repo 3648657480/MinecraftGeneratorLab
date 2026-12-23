@@ -268,7 +268,7 @@ v2 保持 in progress，不把上述边界写成已通过。
 
 
 
-## GL3.10 Terrain Pack v1 长计划（in progress；M0/M1 closed；M2–M6 有实现与 headless 证据，未最终关闭）
+## GL3.10 Terrain Pack v1（v1 标准已交付；post-v1 硬化/验证 backlog 见下）
 
 用户否决把 Backrooms 当产品功能/内置模板：它只是“任意方块结构地形”的能力例子；也不做新增
 维度/`execute in`。新标准是用户用编辑器写出任意方块级地形，导出为版本目录内嵌数据包的地形包，
@@ -301,11 +301,18 @@ GPT/Codex 已产出执行长计划并已把中文决策基线 + 英文计划落�
 dedicated config/CLI 选择、binding/snapshot/managed datapack、H1 dedicated selection 与
 headless create-world picker、编辑器三视图/构建/ZIP/源码重编辑与 Param Flat 源码模板、
 独立 features/structures 开关、mobs 默认关、Runtime/H1 可选安全 spawn、install 锁/回滚/
-恢复、junction 拒绝等均已落地。最近矩阵（Round 47）：core **58/0**、editor **27/27**、
-H1 `terrainPickerCheck` PASS、Runtime 1.0.25 smoke、Electron `TERRAIN SMOKE OK`。
-仍未关闭的边界：图形 integrated client 在本机以 `0xC0000005` 崩溃无法实点、carvers 未提供、
-完整 M6 异常注入/性能/旧路径矩阵与最终评审、原生 Electron 对话框实点；
-详见各里程碑后续条目与 TASK。
+恢复、junction 拒绝等均已落地。当前矩阵（Round 59）：core **59/0**、editor **29/29**、
+H1 `terrainPickerCheck` PASS、Runtime 1.0.25 smoke、Electron `TERRAIN SMOKE OK`；旧 H1
+density exact-island 与 Runtime rolling_hills 路径回归通过。
+
+**v1 交付结论（2026-12-23）**：用户确认的核心标准已交付并留有验收证据：可重编辑 Java
+`TerrainGenerator` + Param Flat 源码模板、三视图真实 2D 预览（含 spawn 元数据/画布
+marker）、`generatorlab/terrains/<id>/<hash>/` 版本库包 + 内嵌 datapack + ZIP 交换、
+Runtime/H1 新世界选择与 binding/snapshot、主世界替换（普通坐标、零 frame 守卫）、
+features/structures/mobs 默认关与确认、可选安全 spawn、install 锁/回滚/恢复与 junction
+拒绝；测试不发行 Backrooms 产品内容。剩余工作转为 **post-v1 硬化/验证 backlog**：
+图形 integrated client 实点（本机 native `0xC0000005`）、原生 Electron 文件对话框、
+`carvers` 未暴露、完整 M6 异常注入/性能/跨平台矩阵。它们不再阻塞本次 v1 交付宣告。
 
 - **M0.1 主世界 noise_settings override 生效**：从 26.3 jar 克隆
   `data/minecraft/worldgen/noise_settings/overworld.json`，只把 `default_block` 从
