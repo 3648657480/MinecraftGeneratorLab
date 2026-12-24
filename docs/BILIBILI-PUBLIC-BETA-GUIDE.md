@@ -29,7 +29,7 @@
 - **Beta 6** 更新：**安装到原版 Fabric 的独立 Runtime 模式**也在创建世界页面
   新增 **噪声 Noise** 页，选择已安装的 GeneratorLab 生成器生成主世界
   （写入 `config/generatorlab.properties` 的 `generator=<id>@<hash>`）。
-  H1 仍有自己的 Noise 页（列内置噪声 + `lab:` 生成器）。
+  H1 创建世界页只有原来的 **FarLands** 页；已移除多出来的重复 Noise/Terrain 栏目。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 
@@ -250,39 +250,31 @@ terrain=<id>@<64-hex full hash>
 
 ### H1 创建新世界
 
-新建世界 → FarLands 页 → 「自定义地形 / Terrain」下拉选：
+新建世界 → FarLands 页。页内原有：
+
+- **Noise** 下拉：5 种内置噪声（pre118 / post118 / mc263 / mc263_debug / cwg）
+  和已安装的 `lab:<id>@<hash>` 生成器；
+- **自定义地形 / Terrain** 下拉：已安装的 Terrain pack。
+
+选 Terrain pack：
 
 ```text
 Terrain <名字> @ <hash8>
 ```
 
-选择后 Noise 会自动用 `mc263`。创建世界页面还新增了独立的 **Terrain 地形** 页：
-
-- **原版地物 (features)**、**原版结构 (structures)**、**初始生物 (mobs)** 各有一个选择器；
-- 每个可选 `默认（跟随包）` / `开` / `关`；
-- 默认跟随地形包 manifest；开/关只覆盖这个新世界；
-- 选择结果写入新世界的 `generatorlab-export/terrain/runtime-switches.properties`，
-  不改地形包 hash，也不需要重建 ZIP；
-- `carvers` 仍然没有开关。
-
-### 主世界噪声选择：创建世界页的独立「噪声 Noise」页
-
-创建世界时打开 **噪声 Noise** 页，下拉可选：
-
-- 内置噪声：`pre118` / `post118` / `mc263` / `mc263_debug` / `cwg`；
-- 已安装的 GeneratorLab 生成器：`lab:<id>@<hash>`，显示生成器名称；
-- 选 GeneratorLab 生成器会写入 `noise=lab:<id>@<hash>` 并清空 `terrain`；
-- 选 Terrain 包时噪声固定自动为 `mc263`；
-- 选中后只影响这个新世界的主世界生成；已有世界不迁移。
+选择后 Noise 会自动用 `mc263`。选 `lab:` 生成器会写入 `noise=lab:<id>@<hash>`
+并清空 `terrain`；选 Terrain 包时噪声固定为 `mc263`；只影响新世界，已有世界不迁移。
+Terrain 的 features/structures/mobs 运行时开关仍可用游戏内
+`/generatorlab terrain` 命令（见 6.1），不改变包 hash。
 
 ### 安装到原版 Fabric（独立 Runtime 模式）
 
 用编辑器把独立 Runtime 安装到未打 H1 补丁的 Minecraft 26.3 + Fabric 0.19.5
-版本后，创建世界页面也会有一个独立的 **噪声 Noise** 页：
+版本后，创建世界页面只有一个 **噪声** 页：
 
 - 列出 `<versionDir>/generatorlab/packages/<id>/<hash>/` 下已安装的 GeneratorLab 生成器；
 - 选择后写 `config/generatorlab.properties` 的 `generator=<id>@<hash>`；
-- `自动（按配置 / 唯一包）` 会删除 `generator=`，回到唯一包自动或按配置；
+- `自动（唯一包）` 会删除 `generator=`；只有一个包时会直接显示该包；
 - 选择生成器会清空 `terrain=`（两种模式不会同时写）；
 - 只影响之后新建的世界；已有世界用自己的 binding/snapshot，不改写；
 - 原版 Fabric 模式没有 H1 的 pre118/post118/mc263/cwg 内置噪声选择，只列 GeneratorLab 生成器；

@@ -1,6 +1,7 @@
-# GeneratorLab Terrain Pack v1 公测 Beta 6（vanilla Runtime 修订）
+# GeneratorLab Terrain Pack v1 公测 Beta 6（vanilla Runtime 重写 + H1 清理）
 
-本次只重写**安装到原版 Fabric 的独立 Runtime** 的创建世界「噪声」页；H1 / G1.1 未改。
+本次重写**安装到原版 Fabric 的独立 Runtime** 的创建世界「噪声」页，
+并清掉 H1 / G1.1 创建世界页里后来的重复 Noise / Terrain 栏目。
 
 ## 下载（Beta 6 原地替换，不再发 Beta 7）
 
@@ -8,7 +9,7 @@
   https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.6/GeneratorLab-Terrain-Beta-6-Windows-x64.zip
 - GitHub 预发布页：
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.6
-- SHA-256：`3c6dd3c27a861c18999da8695e470767276361700c101d2084864cb2f6234eb3`
+- SHA-256：`8fdf00b12f9a0defa7bafcf02732d6651d4580b75fe73cc4fe3b962273e042dc`
 
 ## 这一版改了什么
 
@@ -29,7 +30,10 @@
 - 原版 Fabric 独立 Runtime **没有** H1 补丁客户端的 5 种内置噪声
   `pre118 / post118 / mc263 / mc263_debug / cwg`；这五种只在 H1 版可选。
 - 要同时选 5 种内置噪声和其他用户添加的生成器，请用 H1 的噪声页。
-- 本次没有修改 H1 / G1.1 的任何代码或 jar。
+- **H1 / G1.1 清理**：`CreateWorldScreenMixin` 只保留原来的 `FarLandsWorldTab`；
+  删除 `FarLandsNoiseTab` / `FarLandsTerrainTab`，H1 创建世界不再多出重复栏目。
+  H1 的噪声和 Terrain pack 选择仍在原来的 FarLands 页内；
+  features/structures/mobs 运行时开关仍可用 `/generatorlab terrain` 命令。
 
 ## 验证
 

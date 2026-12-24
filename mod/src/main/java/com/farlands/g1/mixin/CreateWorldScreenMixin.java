@@ -2,8 +2,6 @@ package com.farlands.g1.mixin;
 
 import com.farlands.g1.client.FarLandsI18n;
 import com.farlands.g1.client.FarLandsWorldTab;
-import com.farlands.g1.client.FarLandsTerrainTab;
-import com.farlands.g1.client.FarLandsNoiseTab;
 import com.farlands.g1.client.WorldDraft;
 import com.farlands.g1.client.H1TerrainCreation;
 import com.farlands.g1.worldgen.terrain.H1TerrainRuntime;
@@ -51,9 +49,7 @@ public class CreateWorldScreenMixin {
             target = "Lnet/minecraft/client/gui/components/tabs/MenuTabBar$Builder;addTabs([Lnet/minecraft/client/gui/components/tabs/Tab;)Lnet/minecraft/client/gui/components/tabs/MenuTabBar$Builder;"))
     private MenuTabBar.Builder farlands$addConfigTabs(MenuTabBar.Builder builder, Tab[] tabs) {
         return builder.addTabs(tabs)
-            .addTab(new FarLandsWorldTab())
-            .addTab(new FarLandsNoiseTab())
-            .addTab(new FarLandsTerrainTab());
+            .addTab(new FarLandsWorldTab());
     }
 
     @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
