@@ -1,10 +1,13 @@
 package com.farlands.g1.client;
 
 import com.farlands.g1.util.FarConfig;
+import com.generatorlab.core.terrain.TerrainWorldSwitches;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -29,6 +32,7 @@ public final class WorldDraft {
     };
 
     private static Properties draft;
+    private static Map<String, Boolean> terrainSwitches = Map.of();
 
     private WorldDraft() {
     }
@@ -54,6 +58,18 @@ public final class WorldDraft {
         boolean terrain = value.startsWith("terrain:");
         put("terrain", terrain ? value.substring("terrain:".length()) : "");
         if (terrain) put(FarConfig.NOISE, "mc263");
+    }
+
+    public static Boolean terrainSwitch(String key) {
+        return terrainSwitches.get(key);
+    }
+
+    /** value == null means "default": follow the selected terrain pack manifest. */
+    public static void setTerrainSwitch(String key, Boolean value) {
+        if (!TerrainWorldSwitches.KEYS.contains(key)) throw new IllegalArgumentException("unknown terrain switch: " + key);
+        Map<String, Boolean> next = new LinkedHashMap<>(terrainSwitches);
+        if (value == null) next.remove(key); else next.put(key, value);
+        terrainSwitches = Map.copyOf(next);
     }
 
     public static void put(String key, String value) {
@@ -85,6 +101,9 @@ public final class WorldDraft {
                 }
             }
             FarConfig.appendGenerationOptions(sb, p);
+            if (!p.getProperty("terrain", "").trim().isEmpty()) {
+                TerrainWorldSwitches.write(worldDir, terrainSwitches);
+            }
             Path file = worldDir.resolve("farlands.properties");
             Files.writeString(file, sb.toString());
             System.out.println("[FarLands-G1] wrote world config: " + file
@@ -96,6 +115,7 @@ public final class WorldDraft {
 
     public static void clear() {
         draft = null;
+        terrainSwitches = Map.of();
         FarConfig.setDraft(null);
     }
 }

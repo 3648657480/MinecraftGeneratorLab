@@ -819,6 +819,18 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
   trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
 
+### GL3.10 post-v1 Beta 4：创建世界 Terrain 页
+
+- H1 `CreateWorldScreenMixin` 在 FarLands 旁增加 `FarLandsTerrainTab`，页面内
+  features / structures / mobs 三态（默认跟随包 / 开 / 关）；`WorldDraft` 保存并
+  `writeTo` 写入新世界 `generatorlab-export/terrain/runtime-switches.properties`。
+- `terrainPickerCheck` 新增 draft→write→install→activate 断言：生效值
+  `features=true, structures=false`，写入后 draft 已清空；不改 pack hash。
+- `:mod:terrainPickerCheck` PASS；`:mod:build` 首次 frameCoordinateCheck 临时目录清理
+  flake 失败，重跑成功（日志 `m3-terrain-create-tab-build{,2}.log`）。
+- Beta 4 ZIP SHA256 `f3ebd7f6…d2eefb`，NAS 链接
+  `.../1.1.0-beta.4/GeneratorLab-Terrain-Beta-4-Windows-x64.zip`；Beta 3 游戏内命令保留。
+
 ### GL3.10 post-v1 Beta 3：游戏内 terrain 开关命令
 
 - 新增 core `TerrainWorldSwitches`：`<world>/generatorlab-export/terrain/runtime-switches.properties`

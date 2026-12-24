@@ -143,6 +143,20 @@ public final class TerrainPickerCheck {
             check(expected.getMessage().contains("cannot select both"), "unexpected conflict error");
             check(!Files.exists(conflict.resolve(TerrainWorldStore.BINDING)), "conflict binding");
         }
+        Path creationSwitches = Files.createDirectory(root.resolve("creation-terrain-switches"));
+        WorldDraft.selectTerrain(choice);
+        WorldDraft.setTerrainSwitch("features", true);
+        WorldDraft.setTerrainSwitch("structures", false);
+        WorldDraft.writeTo(creationSwitches);
+        check(com.generatorlab.core.terrain.TerrainWorldSwitches.read(creationSwitches)
+                        .equals(java.util.Map.of("features", true, "structures", false)),
+                "create-world terrain switch draft");
+        check(WorldDraft.terrainSwitch("features") == null, "create-world terrain switch draft cleared");
+        check(H1TerrainRuntime.installForCreation(creationSwitches), "create-world terrain install");
+        H1TerrainRuntime.activate(creationSwitches);
+        check(H1TerrainRuntime.runtimeSwitches().equals(java.util.Map.of("features", true, "structures", false)),
+                "create-world terrain switches applied at activation");
+        H1TerrainRuntime.deactivate();
         var commandDispatcher = new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
         TerrainCommands.registerInto(commandDispatcher);
         var terrainCommand = commandDispatcher.getRoot().getChild("generatorlab").getChild("terrain");

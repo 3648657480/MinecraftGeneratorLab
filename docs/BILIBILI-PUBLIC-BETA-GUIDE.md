@@ -20,15 +20,15 @@
 ### 下载
 
 - **NAS 主镜像（推荐）**：
-  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.3/GeneratorLab-Terrain-Beta-3-Windows-x64.zip
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.4/GeneratorLab-Terrain-Beta-4-Windows-x64.zip
 - GitHub 预发布页（备用）：
-  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.3
-- 文件：`GeneratorLab-Terrain-Beta-3-Windows-x64.zip`（约 185 MB）
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.4
+- 文件：`GeneratorLab-Terrain-Beta-4-Windows-x64.zip`（约 185 MB）
 - SHA-256 以发布页 / 包内 `SHA256SUMS.txt` 为准
 - 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
-- **Beta 3** 更新：新增游戏内 `/generatorlab terrain` 命令，可在已进入的世界切换
-  features / structures / mobs（不改 pack hash、持久化到世界运行时覆盖文件）；
-  H1 与 Runtime 都可用。Beta 2 起 H1 创建世界页面有独立 **Terrain / 自定义地形** 选择器。
+- **Beta 4** 更新：H1 创建世界页面新增独立的 **Terrain 地形** 页，可直接设置
+  features / structures / mobs（默认跟随包 / 开 / 关），保存到新世界的运行时覆盖文件；
+  Beta 3 的游戏内 `/generatorlab terrain` 命令仍保留。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 
@@ -249,11 +249,20 @@ terrain=<id>@<64-hex full hash>
 
 ### H1 创建新世界
 
-新建世界 → FarLands 页 → Noise 下拉选：
+新建世界 → FarLands 页 → 「自定义地形 / Terrain」下拉选：
 
 ```text
 Terrain <名字> @ <hash8>
 ```
+
+选择后 Noise 会自动用 `mc263`。创建世界页面还新增了独立的 **Terrain 地形** 页：
+
+- **原版地物 (features)**、**原版结构 (structures)**、**初始生物 (mobs)** 各有一个选择器；
+- 每个可选 `默认（跟随包）` / `开` / `关`；
+- 默认跟随地形包 manifest；开/关只覆盖这个新世界；
+- 选择结果写入新世界的 `generatorlab-export/terrain/runtime-switches.properties`，
+  不改地形包 hash，也不需要重建 ZIP；
+- `carvers` 仍然没有开关。
 
 如果界面中没有出现这个选项，或选择后没有生效，先改用：
 
