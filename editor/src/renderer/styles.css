@@ -312,6 +312,17 @@ input.invalid { border-color: var(--bad); box-shadow: 0 0 0 1px #7d3e43; }
 }
 .gnode:hover { border-color: #5d5d5d; }
 .gnode.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(242,160,68,0.25), 0 3px 10px rgba(0,0,0,0.45); }
+.gnode .gport {
+  position: absolute; width: 10px; height: 10px; border-radius: 50%;
+  background: #566c8d; border: 1px solid #a9bbd2; z-index: 3; cursor: crosshair;
+  box-sizing: border-box; transition: background 0.08s, border-color 0.08s;
+}
+.gnode .gport:hover { background: var(--accent); border-color: #fff; }
+.gnode .gport.in { left: -6px; top: 50%; transform: translateY(-50%); }
+.gnode .gport.out { right: -6px; top: 20px; }
+.gnode .gin { position: relative; }
+.gnode .gbody { padding-left: 3px; }
+.wiring-port, .wiring-port * { cursor: crosshair !important; }
 .gnode .ghead { display: flex; align-items: center; justify-content: space-between; gap: 4px; cursor: grab; padding: 4px 6px; background: #353535; border-radius: 3px 3px 0 0; color: #e4e4e4; font-family: ui-monospace, Consolas, monospace; }
 .gnode .ghead:active { cursor: grabbing; }
 .gnode .ghead .gid { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

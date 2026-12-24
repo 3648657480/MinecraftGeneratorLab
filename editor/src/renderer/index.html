@@ -12,9 +12,9 @@
     <nav class="tabs" aria-label="编辑层级">
       <button class="tab active" data-tab="tune"><b>①</b> 调参 <span>Tune</span></button>
       <button class="tab" data-tab="template"><b>②</b> 模板 <span>Template</span></button>
-      <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
-      <button class="tab" data-tab="world"><b>④</b> 世界 <span>World</span></button>
-      <button class="tab" data-tab="terrain"><b>⑤</b> 地形 <span>Terrain</span></button>
+        <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
+        <button class="tab" data-tab="world" hidden><b>④</b> 世界 <span>World</span></button>
+        <button class="tab" data-tab="terrain" hidden><b>⑤</b> 地形 <span>Terrain</span></button>
     </nav>
     <div id="status" class="status" role="status">就绪</div>
   </header>
@@ -227,7 +227,7 @@
             <span class="sub">添加节点</span>
             <span id="graph-palette"></span>
             <span class="spacer"></span>
-            <span class="sub">拖动空白平移 · 滚轮缩放 · 拖动节点标题移动 · 右侧检查器编辑输入</span>
+                <span class="sub">拖动空白平移 · 滚轮缩放 · 拖动节点标题移动 · 从圆点端口拖拽连线</span>
           </div>
           <div class="graph-layout">
             <div id="graph-viewport" class="graph-canvas-wrap">
@@ -243,7 +243,7 @@
                 <button id="graph-fit" class="hud-btn" title="适配全部节点">适配视图</button>
                 <button id="graph-reset-view" class="hud-btn" title="重置为 100%">100%</button>
               </div>
-              <div class="graph-view-hint">拖动空白平移 · 滚轮缩放</div>
+              <div class="graph-view-hint">拖动空白平移 · 滚轮缩放 · 拖动端口连线</div>
             </div>
             <div id="graph-inspector" class="inspector"></div>
           </div>

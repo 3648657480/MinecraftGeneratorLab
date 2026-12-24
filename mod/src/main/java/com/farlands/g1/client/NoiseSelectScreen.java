@@ -1,8 +1,6 @@
 package com.farlands.g1.client;
 
 import com.farlands.g1.worldgen.generatorlab.GeneratorLibrary;
-import com.generatorlab.core.terrain.TerrainPack;
-import com.generatorlab.core.terrain.TerrainLibrary;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -36,14 +34,6 @@ public class NoiseSelectScreen extends Screen {
         for (String[] builtin : BUILTIN) options.add(new Option(builtin[0], builtin[1]));
         for (GeneratorLibrary.ProviderOption provider : GeneratorLibrary.providerOptions()) {
             options.add(new Option(provider.value(), "[生成器] " + provider.label()));
-        }
-        try {
-            for (TerrainPack pack : TerrainLibrary.list(GeneratorLibrary.root())) {
-                options.add(new Option("terrain:" + pack.id() + "@" + pack.hash(),
-                        "[地形] " + pack.name() + " @ " + pack.hash().substring(0, 8)));
-            }
-        } catch (RuntimeException error) {
-            System.err.println("[GeneratorLab] cannot list terrain packs for selector: " + error);
         }
     }
 

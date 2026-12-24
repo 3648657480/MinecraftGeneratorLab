@@ -6,6 +6,10 @@
 
 ## GL3.10 Terrain Pack v1（v1 标准已交付；post-v1 硬化/验证 backlog 见下）
 
+- [ ] Terrain v2 最小方向（进行中）：Terrain Pack v1 推翻；编辑器只留三页；
+  H1 Noise 只列 5 种内置噪声 + lab 生成器；清理旧 Terrain 代码/协议；测试后另发。
+  已做：Beta6 下架、隐藏 ④⑤、移除 H1 Terrain 选择项与旧命令注册、端口拖拽修复。
+
 - [x] post-v1 Beta 3：游戏内 `/generatorlab terrain status` 与
   `switch <features|structures|mobs> on confirm|off|default`（H1+Runtime）；
   `TerrainWorldSwitches` 写世界 `runtime-switches.properties`，不改 manifest/hash，

@@ -1210,6 +1210,7 @@ function wireAuthorEvents(): void {
   });
   buildGraphPalette();
   wireGraphViewport();
+  wireGraphPorts();
 }
 
 function showJavaWarning(after: () => void): void {
@@ -1696,6 +1697,100 @@ function wireGraphViewport(): void {
   });
 }
 
+function graphPortCenter(port: Element): { x: number; y: number } {
+  const world = byId<HTMLElement>('graph-world').getBoundingClientRect();
+  const rect = port.getBoundingClientRect();
+  return {
+    x: (rect.left + rect.width / 2 - world.left) / graphView.zoom,
+    y: (rect.top + rect.height / 2 - world.top) / graphView.zoom,
+  };
+}
+
+function wireCurve(from: { x: number; y: number }, to: { x: number; y: number }): string {
+  const curve = Math.max(30, Math.abs(to.x - from.x) * 0.45);
+  return 'M ' + from.x + ' ' + from.y + ' C ' + (from.x + curve) + ' ' + from.y + ', '
+    + (to.x - curve) + ' ' + to.y + ', ' + to.x + ' ' + to.y;
+}
+
+function wireGraphPorts(): void {
+  const canvas = byId<HTMLElement>('graph-canvas');
+  canvas.addEventListener('mousedown', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('.gport') : null;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const startNodeId = target.dataset.node ?? '';
+    const startKind = target.dataset.kind ?? '';
+    const startInput = target.dataset.input ?? '';
+    if (!startNodeId || !startKind || !authorGraph) {
+      return;
+    }
+    const graph = authorGraph;
+    const source = graph.nodes.find((node) => node.id === startNodeId);
+    if (!source) {
+      return;
+    }
+    const start = graphPortCenter(target);
+    const svg = byId<SVGSVGElement>('graph-edges');
+    const temporary = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    temporary.setAttribute('fill', 'none');
+    temporary.setAttribute('stroke', '#e6a45c');
+    temporary.setAttribute('stroke-width', '2');
+    temporary.setAttribute('stroke-dasharray', '5 4');
+    temporary.setAttribute('d', wireCurve(start, start));
+    svg.appendChild(temporary);
+    document.body.classList.add('wiring-port');
+    const move = (moveEvent: MouseEvent): void => {
+      const world = byId<HTMLElement>('graph-world').getBoundingClientRect();
+      const pointer = {
+        x: (moveEvent.clientX - world.left) / graphView.zoom,
+        y: (moveEvent.clientY - world.top) / graphView.zoom,
+      };
+      temporary.setAttribute('d', startKind === 'out' ? wireCurve(start, pointer) : wireCurve(pointer, start));
+    };
+    const up = (upEvent: MouseEvent): void => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      temporary.remove();
+      document.body.classList.remove('wiring-port');
+      const drop = document.elementFromPoint(upEvent.clientX, upEvent.clientY);
+      const port = drop instanceof Element ? drop.closest('.gport') : null;
+      const dropNodeId = port instanceof HTMLElement ? port.dataset.node ?? '' : '';
+      const dropKind = port instanceof HTMLElement ? port.dataset.kind ?? '' : '';
+      const dropInput = port instanceof HTMLElement ? port.dataset.input ?? '' : '';
+      let changed = false;
+      if (startKind === 'out' && dropKind === 'in' && dropNodeId && dropNodeId !== startNodeId) {
+        const targetNode = graph.nodes.find((node) => node.id === dropNodeId);
+        if (targetNode) {
+          targetNode.inputs ??= {};
+          targetNode.inputs[dropInput] = startNodeId;
+          changed = true;
+        }
+      } else if (startKind === 'in' && dropKind === 'out' && dropNodeId && dropNodeId !== startNodeId) {
+        source.inputs ??= {};
+        source.inputs[startInput] = dropNodeId;
+        changed = true;
+      } else if (startKind === 'in' && !port) {
+        source.inputs ??= {};
+        if (source.inputs[startInput]) {
+          source.inputs[startInput] = '';
+          changed = true;
+        }
+      }
+      if (changed) {
+        renderGraph();
+        scheduleAuthorPreview(120);
+        setStatus('已连接 ' + startNodeId + (startKind === 'out' ? ' → ' : ' ← ')
+          + (dropNodeId || (startKind === 'in' ? '断开' : '—')), 'ok');
+      }
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+}
+
 function renderGraph(): void {
   if (!authorGraph) {
     return;
@@ -1745,14 +1840,28 @@ function renderGraph(): void {
     for (const inputName of spec.inputs) {
       const row = document.createElement('div');
       row.className = 'gin';
+      const inputPort = document.createElement('span');
+      inputPort.className = 'gport in';
+      inputPort.dataset.node = node.id;
+      inputPort.dataset.kind = 'in';
+      inputPort.dataset.input = inputName;
+      inputPort.title = '拖动到输出端口连线；拖到空白处断开';
       const name = document.createElement('span');
       name.textContent = inputName;
       const source = document.createElement('em');
       source.textContent = node.inputs?.[inputName] || '—';
-      row.append(name, source);
+      row.append(inputPort, name, source);
       gbody.appendChild(row);
     }
     div.append(head, gtype, gbody);
+    if (node.type !== 'output') {
+      const outputPort = document.createElement('span');
+      outputPort.className = 'gport out';
+      outputPort.dataset.node = node.id;
+      outputPort.dataset.kind = 'out';
+      outputPort.title = '拖动到输入端口连线';
+      div.appendChild(outputPort);
+    }
     div.addEventListener('click', (event) => {
       event.stopPropagation();
       if (selectedNodeId !== node.id) {
@@ -1806,6 +1915,7 @@ function drawGraphEdges(): void {
     return;
   }
   const svg = byId<SVGSVGElement>('graph-edges');
+  const canvas = byId<HTMLElement>('graph-canvas');
   while (svg.firstChild) {
     svg.removeChild(svg.firstChild);
   }
@@ -1814,19 +1924,21 @@ function drawGraphEdges(): void {
   const byIdMap = new Map(authorGraph.nodes.map((node) => [node.id, node]));
   for (const target of authorGraph.nodes) {
     const inputs = target.inputs ?? {};
-    for (const sourceId of Object.values(inputs)) {
+    for (const [inputName, sourceId] of Object.entries(inputs)) {
       const source = byIdMap.get(sourceId);
       if (!source || !sourceId) {
         continue;
       }
-      const x1 = (source.x ?? 0) + 172;
-      const y1 = (source.y ?? 0) + 17;
-      const x2 = target.x ?? 0;
-      const y2 = (target.y ?? 0) + 36;
+      const fromNode = byIdMap.get(sourceId);
+      const fromPort = canvas.querySelector('.gport[data-kind="out"][data-node="' + CSS.escape(sourceId) + '"]');
+      const toPort = canvas.querySelector('.gport[data-kind="in"][data-node="' + CSS.escape(target.id)
+        + '"][data-input="' + CSS.escape(inputName) + '"]');
+      const from = fromPort ? graphPortCenter(fromPort)
+        : { x: (fromNode?.x ?? 0) + 172, y: (fromNode?.y ?? 0) + 17 };
+      const to = toPort ? graphPortCenter(toPort)
+        : { x: target.x ?? 0, y: (target.y ?? 0) + 36 };
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const curve = Math.max(30, Math.abs(x2 - x1) * 0.45);
-      path.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + curve) + ' ' + y1 + ', '
-        + (x2 - curve) + ' ' + y2 + ', ' + x2 + ' ' + y2);
+      path.setAttribute('d', wireCurve(from, to));
       path.setAttribute('fill', 'none');
       const connected = sourceId === selectedNodeId || target.id === selectedNodeId;
       path.setAttribute('stroke', connected ? '#e6a45c' : '#566c8d');
@@ -1848,7 +1960,7 @@ function renderGraphInspector(): void {
   if (!node) {
     const empty = document.createElement('div');
     empty.className = 'empty-inspector';
-    empty.textContent = '点击一个节点查看并编辑它的输入和参数。点击节点标题拖动位置。';
+    empty.textContent = '点击节点可查看和编辑参数。拖动节点右侧圆点到目标的输入端口即可连线；把输入端口拖到空白处可断开。';
     host.appendChild(empty);
     return;
   }

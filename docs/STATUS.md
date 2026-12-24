@@ -819,6 +819,17 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
   trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
 
+### GL3.10 post-v1 Terrain v2 方向（进行中，未发布）
+
+- 用户确认：Terrain Pack v1 整体推翻重来，保留“写地形→预览→生成→游戏内选择”
+  目标，但从零做最小新版；当前 Beta 6 先从 NAS 和 GitHub 下架。
+- 已下架 NAS `generatorlab-terrain` 的 `1.1.0-beta.6`，删除 GitHub
+  `v1.1.0-terrain-beta.6` release/tag；未上传任何 v2 包。
+- 工作树最小方向：编辑器隐藏 ④ 世界 / ⑤ 地形，只保留 Tune/Template/Author；
+  H1 Noise 列表只保留 5 种内置噪声和 `lab:` 生成器；不再枚举/选择 Terrain pack，
+  不注册 `/generatorlab terrain`；详见 `docs/TERRAIN-V2.md`。
+- 节点图端口拖拽接线修复完成并过 Electron smoke（x → bx.b 连接验证）。
+
 ### GL3.10 post-v1 Beta 6：原版 Fabric Runtime 的创建世界 Noise 页
 
 - Beta 6 原地重写（仅 vanilla Runtime）：单标签「噪声」、单下拉、无重复说明；

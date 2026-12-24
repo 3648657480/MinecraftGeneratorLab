@@ -610,6 +610,25 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' viewport:document.getElementById("graph-viewport")?.clientWidth,'
       + ' meta:document.getElementById("author-preview-meta")?.textContent,'
       + ' inspector:document.getElementById("graph-inspector")?.textContent})');
+    const graphPortDrag = await js(
+      '(()=>{const out=document.querySelector("#graph-canvas .gport.out");'
+      + ' const inputs=[...document.querySelectorAll("#graph-canvas .gport.in")]'
+      + ' .filter(p=>p.dataset.node!==out?.dataset.node)'
+      + ' .filter(p=>p.parentElement?.querySelector("em")?.textContent!==out?.dataset.node);'
+      + ' if(!out||inputs.length===0) return {connected:false,reason:"no candidate port"};'
+      + ' const input=inputs[0]; const rs=e=>e.getBoundingClientRect(); const a=rs(out), b=rs(input);'
+      + ' const sourceId=out.dataset.node, targetId=input.dataset.node, inputName=input.dataset.input;'
+      + ' out.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,button:0,clientX:a.left+a.width/2,clientY:a.top+a.height/2}));'
+      + ' document.dispatchEvent(new MouseEvent("mousemove",{bubbles:true,clientX:b.left+b.width/2,clientY:b.top+b.height/2}));'
+      + ' document.dispatchEvent(new MouseEvent("mouseup",{bubbles:true,button:0,clientX:b.left+b.width/2,clientY:b.top+b.height/2}));'
+      + ' const port=document.querySelector(\'.gport.in[data-node="\'+targetId+\'"][data-input="\'+inputName+\'"]\');'
+      + ' const after=port?.parentElement?.querySelector("em")?.textContent;'
+      + ' return {connected:after===sourceId,sourceId,targetId,inputName,after};})()');
+    if (!graphPortDrag.connected) {
+      throw new Error('author port drag wiring smoke failed: ' + JSON.stringify(graphPortDrag));
+    }
+    graphInfo.portDrag = graphPortDrag;
+    await capture('editor-author-graph-wired.png');
     const graphZoomTest = await js(
       '(()=>{const before=document.getElementById("graph-zoom-label")?.textContent;'
       + ' document.getElementById("graph-zoom-in").click(); const after=document.getElementById("graph-zoom-label")?.textContent;'

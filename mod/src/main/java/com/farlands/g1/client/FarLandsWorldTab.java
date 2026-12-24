@@ -69,28 +69,10 @@ public class FarLandsWorldTab extends GridLayoutTab {
         for (var provider : providers) {
             noiseLabels.put(provider.value(), provider.label());
         }
-        java.util.List<com.generatorlab.core.terrain.TerrainPack> terrainPacks;
-        try {
-            terrainPacks = com.generatorlab.core.terrain.TerrainLibrary.list(
-                    com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.root());
-        } catch (RuntimeException e) {
-            System.err.println("[GeneratorLab] cannot list terrain packs under "
-                    + com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.root() + ": " + e);
-            terrainPacks = java.util.List.of();
-        }
-        java.util.Map<String, String> terrainLabels = new java.util.HashMap<>();
-        for (var pack : terrainPacks) {
-            String value = "terrain:" + pack.id() + "@" + pack.hash();
-            terrainLabels.put(value, "Terrain " + pack.name() + " @ " + pack.hash().substring(0, 8));
-        }
-        String terrainDraft = d.getProperty("terrain", "").trim();
-        String initialNoise = terrainDraft.isEmpty()
-                ? d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE) : "terrain:" + terrainDraft;
-        if (!terrainDraft.isEmpty() && !terrainLabels.containsKey(initialNoise)) {
-            terrainLabels.put(initialNoise, initialNoise + " (missing)");
-        }
-        String currentLabel = noiseLabels.containsKey(initialNoise)
-                ? noiseLabels.get(initialNoise) : terrainLabels.getOrDefault(initialNoise, initialNoise);
+        d.remove("terrain");
+        String initialNoise = d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE);
+        if (initialNoise.startsWith("terrain:")) initialNoise = FarConfig.DEFAULT_NOISE;
+        String currentLabel = noiseLabels.getOrDefault(initialNoise, initialNoise);
         Button noise = Button.builder(Component.literal(currentLabel), button -> {
                     Screen parent = Minecraft.getInstance().gui.screen();
                     if (parent != null) Minecraft.getInstance().gui.setScreen(new NoiseSelectScreen(parent));

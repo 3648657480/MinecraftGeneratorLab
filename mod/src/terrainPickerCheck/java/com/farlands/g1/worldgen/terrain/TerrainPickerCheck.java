@@ -157,11 +157,6 @@ public final class TerrainPickerCheck {
         check(H1TerrainRuntime.runtimeSwitches().equals(java.util.Map.of("features", true, "structures", false)),
                 "create-world terrain switches applied at activation");
         H1TerrainRuntime.deactivate();
-        var commandDispatcher = new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
-        TerrainCommands.registerInto(commandDispatcher);
-        var terrainCommand = commandDispatcher.getRoot().getChild("generatorlab").getChild("terrain");
-        check(terrainCommand.getChild("status") != null && terrainCommand.getChild("switch") != null,
-                "terrain command tree");
         System.out.println("terrain-picker-check-v1 PASS");
         System.out.flush();
     }
