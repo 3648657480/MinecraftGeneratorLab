@@ -838,8 +838,11 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
 - `StandaloneCreateWorldScreenMixin` 注册为 standalone mixin config 的 `client`；
   `:generatorlab-standalone:compileJava` / `:generatorlab-standalone:build` 成功，
   jar 内确认 StandaloneNoiseTab / StandaloneCreateWorldScreenMixin。
-- Beta 6 ZIP SHA256 `8fdf00b1…3e042dc` 的旧修订被本次 Beta 6 原地重写替换；
-  H1 Noise 页仍保留原样。5 种内置噪声仅 H1 支持，原版 Runtime 不能提供。
+- Beta 6 最终修订：H1 `GeneratorLibrary.root()` 改为从 Fabric Loader 的
+  `farlands-g1` mod origin (`mods/`) 解析版本库；Noise 按钮改为原版
+  `ObjectSelectionList` 可滚动列表（含 5 内置噪声、`lab:` 生成器、Terrain pack），
+  删除重复的 Noise/Terrain 标签页和独立 Terrain 按钮。真图形界面用户确认“可以了”。
+  最终 ZIP SHA256 `017c6b93…42e4f33`。5 种内置噪声仅 H1 支持，原版 Runtime 不能提供。
 
 ### GL3.10 post-v1 Beta 5：创建世界 Noise 页
 

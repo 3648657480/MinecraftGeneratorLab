@@ -34,12 +34,17 @@ public final class TerrainLibrary {
                 try (Stream<Path> hashes = Files.list(idDir)) {
                     for (Path hashDir : hashes.sorted(Comparator.comparing(Path::getFileName)).toList()) {
                         if (!Files.isDirectory(hashDir, LinkOption.NOFOLLOW_LINKS)) continue;
-                        TerrainPack pack = TerrainPack.read(hashDir);
-                        if (!idDir.getFileName().toString().equals(pack.id())
-                                || !hashDir.getFileName().toString().equals(pack.hash())) {
-                            throw new GeneratorLabException("terrain library path does not match pack id/hash: " + hashDir);
+                        try {
+                            TerrainPack pack = TerrainPack.read(hashDir);
+                            if (!idDir.getFileName().toString().equals(pack.id())
+                                    || !hashDir.getFileName().toString().equals(pack.hash())) {
+                                throw new GeneratorLabException("terrain library path does not match pack id/hash: " + hashDir);
+                            }
+                            result.add(pack);
+                        } catch (RuntimeException invalid) {
+                            // The picker must still list valid packs when one old/broken entry is present.
+                            System.err.println("[GeneratorLab] skipping invalid terrain pack " + hashDir + ": " + invalid);
                         }
-                        result.add(pack);
                     }
                 }
             }

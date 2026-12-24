@@ -24,6 +24,10 @@
   `StandaloneCreateWorldScreenMixin` 注册；standalone compile/build 成功。
 - [x] Beta 6 原地重写（只 vanilla Runtime）：简化 `StandaloneNoiseTab` 为单标签/
   单下拉；一个包自动选中、无包一行提示；H1/G1.1 客户端改动回退，不再改 H1。
+- [x] Beta 6 最终：H1 清掉重复 Noise/Terrain 标签；FarLands Noise 按钮改为带滚动条的
+  `ObjectSelectionList`（内置噪声 + `lab:` + Terrain pack），库根从 `farlands-g1` mod origin
+  解析；`GeneratorLibrary` 单坏包跳过；真图形界面用户确认可用；最终 ZIP SHA256
+  `017c6b93…42e4f33`。
 
 > 交付结论见 STATUS GL3.10 顶部。以下未勾选的 `[ ]` 项是 post-v1 硬化/验证 backlog，
 > 不是 v1 用户功能未实现；仍未验证的边界（图形 client、原生对话框、carvers、完整 M6 矩阵）

@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
@@ -44,12 +45,34 @@ public final class GeneratorLibrary {
             return Path.of(override.trim()).toAbsolutePath().normalize();
         }
         try {
+            var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("farlands-g1");
+            if (container.isPresent()) {
+                for (Path origin : container.get().getOrigin().getPaths()) {
+                    Path dir = Files.isRegularFile(origin) ? origin.getParent() : origin;
+                    if (dir != null && dir.getFileName() != null
+                            && dir.getFileName().toString().equals("mods") && dir.getParent() != null) {
+                        return dir.getParent().resolve("generatorlab");
+                    }
+                    if (dir != null && Files.isDirectory(dir.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS)) {
+                        return dir.resolve("generatorlab");
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // fall through to code-source/gameDir detection
+        }
+        try {
             // In a normal launcher installation the patched game jar and this mod
             // live under versions/<id>/; walk from Minecraft's own code source so
             // this does not depend on gameDir (and therefore not on isolation).
             var location = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
             Path path = Path.of(location.toURI()).toAbsolutePath().normalize();
             Path directory = Files.isRegularFile(path) ? path.getParent() : path;
+            if (directory != null
+                    && (Files.isDirectory(directory.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS)
+                    || Files.isDirectory(directory.resolve("mods"), LinkOption.NOFOLLOW_LINKS))) {
+                return directory.resolve("generatorlab");
+            }
             if (directory != null && directory.getParent() != null
                     && "versions".equals(directory.getParent().getFileName().toString())) {
                 return directory.resolve("generatorlab");

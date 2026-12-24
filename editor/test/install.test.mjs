@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -146,10 +147,18 @@ test('H1 install backs up the jar, applies a patched jar, installs mod/package/R
     await assert.rejects(installH1Version(request), /备份文件名/);
     await fs.writeFile(markerPath, goodMarker);
     await fs.writeFile(first.modJar, 'different-mod');
-    await assert.rejects(installH1Version(request), /Installed H1 mod does not match/);
-    await fs.writeFile(first.modJar, 'h1-mod-bytes');
+    const repaired = await installH1Version(request);
+    assert.equal(repaired.alreadyPatched, true);
+    assert.equal(await fs.readFile(first.modJar, 'utf8'), 'h1-mod-bytes');
+    const h1ModV2 = path.join(temp, 'farlands-g1-mod-test-v2.jar');
+    await fs.writeFile(h1ModV2, 'h1-mod-bytes-v2');
+    const upgraded = await installH1Version({ ...request, h1ModJar: h1ModV2 });
+    assert.equal(upgraded.alreadyPatched, true);
+    assert.equal(await fs.readFile(upgraded.modJar, 'utf8'), 'h1-mod-bytes-v2');
+    const upgradedMarker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+    assert.equal(upgradedMarker.h1ModSha256, createHash('sha256').update('h1-mod-bytes-v2').digest('hex'));
     await fs.writeFile(patcherJar, 'different-patcher');
-    await assert.rejects(installH1Version(request), /artifact SHA-256 mismatch/);
+    await assert.rejects(installH1Version({ ...request, h1ModJar: h1ModV2 }), /artifact SHA-256 mismatch/);
     await fs.writeFile(patcherJar, 'patcher-bytes');
     await fs.writeFile(backup, 'corrupt-backup');
     await assert.rejects(installH1Version(request), /backup SHA-256 mismatch/);

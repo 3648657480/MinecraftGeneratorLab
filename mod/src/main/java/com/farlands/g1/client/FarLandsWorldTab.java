@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -13,6 +14,7 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 import net.minecraft.client.gui.layouts.GridLayout;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -30,7 +32,7 @@ public class FarLandsWorldTab extends GridLayoutTab {
         super(FarLandsI18n.t("FarLands", "FarLands"));
         Font font = Minecraft.getInstance().font;
         Properties d = WorldDraft.get();
-        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(4).createRowHelper(4);
+        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(3).createRowHelper(4);
         List<AbstractWidget> inputs = new ArrayList<>();
 
         h.addChild(warn(font,
@@ -72,65 +74,31 @@ public class FarLandsWorldTab extends GridLayoutTab {
             terrainPacks = com.generatorlab.core.terrain.TerrainLibrary.list(
                     com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.root());
         } catch (RuntimeException e) {
+            System.err.println("[GeneratorLab] cannot list terrain packs under "
+                    + com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.root() + ": " + e);
             terrainPacks = java.util.List.of();
         }
         java.util.Map<String, String> terrainLabels = new java.util.HashMap<>();
-        java.util.List<String> terrainValues = new java.util.ArrayList<>();
         for (var pack : terrainPacks) {
             String value = "terrain:" + pack.id() + "@" + pack.hash();
             terrainLabels.put(value, "Terrain " + pack.name() + " @ " + pack.hash().substring(0, 8));
-            terrainValues.add(value);
         }
         String terrainDraft = d.getProperty("terrain", "").trim();
-        String terrainInitial = terrainDraft.isEmpty() ? "off" : "terrain:" + terrainDraft;
-        java.util.List<String> noiseValues = new java.util.ArrayList<>(
-                java.util.List.of("pre118", "post118", "mc263", "mc263_debug", "cwg"));
-        noiseValues.addAll(providers.stream()
-                .map(com.farlands.g1.worldgen.generatorlab.GeneratorLibrary.ProviderOption::value).toList());
-        if (!terrainDraft.isEmpty() && !terrainLabels.containsKey(terrainInitial)) {
-            terrainLabels.put(terrainInitial, terrainInitial + " (missing)");
-            terrainValues.add(terrainInitial);
+        String initialNoise = terrainDraft.isEmpty()
+                ? d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE) : "terrain:" + terrainDraft;
+        if (!terrainDraft.isEmpty() && !terrainLabels.containsKey(initialNoise)) {
+            terrainLabels.put(initialNoise, initialNoise + " (missing)");
         }
-        java.util.List<String> terrainOptions = new java.util.ArrayList<>();
-        terrainOptions.add("off");
-        terrainOptions.addAll(terrainValues);
-        CycleButton<String>[] noiseRef = new CycleButton[1];
-        CycleButton<String>[] terrainRef = new CycleButton[1];
-        CycleButton<String> noise = CycleButton.builder(
-                value -> Component.literal(noiseLabels.getOrDefault(value, value)),
-                d.getProperty(FarConfig.NOISE, FarConfig.DEFAULT_NOISE))
-            .withValues(noiseValues.toArray(String[]::new))
-            .create(0, 0, 116, 20, FarLandsI18n.t("噪声", "Noise"),
-                (btn, val) -> {
-                    WorldDraft.selectNoise(val);
-                    if (!val.equals("mc263") && terrainRef[0] != null) terrainRef[0].setValue("off");
-                });
-        noiseRef[0] = noise;
+        String currentLabel = noiseLabels.containsKey(initialNoise)
+                ? noiseLabels.get(initialNoise) : terrainLabels.getOrDefault(initialNoise, initialNoise);
+        Button noise = Button.builder(Component.literal(currentLabel), button -> {
+                    Screen parent = Minecraft.getInstance().gui.screen();
+                    if (parent != null) Minecraft.getInstance().gui.setScreen(new NoiseSelectScreen(parent));
+                })
+                .bounds(0, 0, 160, 20).build();
         inputs.add(noise);
-        pair(h, font, "噪声", "Noise",
-            "pre118 使用 1.12.2 的主世界基础地形与表层。post118 使用 26.2 折叠和采样。mc263_debug 需要 JVM 参数 "
-                + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true。",
-            "pre118 uses 1.12.2 overworld terrain and surfaces. post118 uses 26.2 folding and sampling. cwg uses CubicWorldGen overworld density. mc263_debug requires JVM arguments "
-                + "-DMC_DEBUG_ENABLED=true -DMC_DEBUG_ENABLE_FARLANDS=true.",
-            noise);
-
-        CycleButton<String> terrain = CycleButton.builder(
-                value -> value.equals("off")
-                        ? FarLandsI18n.t("原版地形（关）", "Vanilla terrain (off)")
-                        : Component.literal(terrainLabels.getOrDefault(value, value)),
-                terrainInitial)
-            .withValues(terrainOptions.toArray(String[]::new))
-            .create(0, 0, 116, 20, FarLandsI18n.t("自定义地形", "Terrain"),
-                (btn, val) -> {
-                    WorldDraft.selectTerrain(val);
-                    if (val.startsWith("terrain:") && noiseRef[0] != null) noiseRef[0].setValue("mc263");
-                });
-        terrainRef[0] = terrain;
-        inputs.add(terrain);
-        pair(h, font, "自定义地形", "Terrain",
-            "选择 GeneratorLab Terrain pack 替换主世界；off 为原版地形。",
-            "Select a GeneratorLab Terrain pack to replace the overworld; off returns to vanilla terrain.",
-            terrain);
+        h.addChild(new StringWidget(FarLandsI18n.t("噪声", "Noise"), font), 1);
+        h.addChild(noise, 1);
 
         pair(h, font, "\u6d41\u4f53 tick \u9650\u5236", "Fluid ticks",
             "fluid_tick_limit\uff1a\u6bcf tick \u6d41\u4f53 tick \u4e0a\u9650\uff080 = \u4e0d\u9650\uff09\u3002",

@@ -445,7 +445,7 @@ export async function installH1Version(options: {
         || !/^[0-9a-f]{64}$/.test(marker.h1ModSha256) || !/^[0-9a-f]{64}$/.test(marker.patcherSha256))) {
         throw new Error('Invalid H1 artifact hashes in install marker');
       }
-      for (const [key, candidate] of [['h1ModSha256', options.h1ModJar], ['patcherSha256', options.patcherJar]]) {
+      for (const [key, candidate] of [['patcherSha256', options.patcherJar]]) {
         if (marker[key] !== undefined && marker[key] !== await sha256File(candidate)) {
           throw new Error('H1 artifact SHA-256 mismatch: ' + candidate);
         }
@@ -454,8 +454,11 @@ export async function installH1Version(options: {
         await validatePatchedJar(version.jar, backupJar);
       }
       if (marker.schema === 'generatorlab.h1-install/2') {
-        if (farlandsMods.length !== 1 || path.basename(farlandsMods[0]) !== marker.h1ModJar
-          || await sha256File(farlandsMods[0]) !== marker.h1ModSha256) {
+        // Updating the H1 mod jar in an already patched version must not require
+        // re-patching the client JAR. The installed mod may be old, missing, or
+        // already manually replaced; installModFile() below replaces it atomically.
+        if (farlandsMods.length > 1
+          || (farlandsMods.length === 1 && path.basename(farlandsMods[0]) !== marker.h1ModJar)) {
           throw new Error('Installed H1 mod does not match the install marker');
         }
       }
@@ -542,6 +545,8 @@ export async function installH1Version(options: {
       documentHash: options.manifest.documentHash,
       bundleHash: options.manifest.bundleHash,
       h1ModJar: path.basename(modJar),
+      h1ModSha256: await sha256File(options.h1ModJar),
+      patcherSha256: await sha256File(options.patcherJar),
       updatedAt: new Date().toISOString(),
     }, null, 2) + '\n', rollback);
     return { mode: 'h1', versionDir, jar: version.jar, backupJar,

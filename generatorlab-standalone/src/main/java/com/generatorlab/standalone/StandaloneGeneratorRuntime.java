@@ -119,6 +119,24 @@ public final class StandaloneGeneratorRuntime {
             return Path.of(override.trim()).toAbsolutePath().normalize();
         }
         try {
+            var container = net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer("generatorlab_runtime");
+            if (container.isPresent()) {
+                for (Path origin : container.get().getOrigin().getPaths()) {
+                    Path dir = Files.isRegularFile(origin) ? origin.getParent() : origin;
+                    if (dir != null && dir.getFileName() != null
+                            && dir.getFileName().toString().equals("mods") && dir.getParent() != null) {
+                        return dir.getParent().resolve("generatorlab");
+                    }
+                    if (dir != null && Files.isDirectory(dir.resolve("generatorlab"), LinkOption.NOFOLLOW_LINKS)) {
+                        return dir.resolve("generatorlab");
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // fall through to code-source/gameDir detection
+        }
+        try {
             var location = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
             Path path = Path.of(location.toURI()).toAbsolutePath().normalize();
             Path directory = Files.isRegularFile(path) ? path.getParent() : path;

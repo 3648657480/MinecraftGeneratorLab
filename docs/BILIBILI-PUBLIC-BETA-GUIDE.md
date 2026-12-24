@@ -250,20 +250,21 @@ terrain=<id>@<64-hex full hash>
 
 ### H1 创建新世界
 
-新建世界 → FarLands 页。页内原有：
+新建世界 → FarLands 页。点击 **噪声** 按钮会打开可滚动选择列表，里面包括：
 
-- **Noise** 下拉：5 种内置噪声（pre118 / post118 / mc263 / mc263_debug / cwg）
-  和已安装的 `lab:<id>@<hash>` 生成器；
-- **自定义地形 / Terrain** 下拉：已安装的 Terrain pack。
+- 5 种内置噪声（pre118 / post118 / mc263 / mc263_debug / cwg）；
+- 已安装的 `lab:<id>@<hash>` 生成器；
+- 已安装的 Terrain pack（显示为 `Terrain <名字> @ <hash8>`）。
 
-选 Terrain pack：
+在列表中选 Terrain pack：
 
 ```text
 Terrain <名字> @ <hash8>
 ```
 
-选择后 Noise 会自动用 `mc263`。选 `lab:` 生成器会写入 `noise=lab:<id>@<hash>`
-并清空 `terrain`；选 Terrain 包时噪声固定为 `mc263`；只影响新世界，已有世界不迁移。
+选择后会自动写入 `noise=mc263` 和 `terrain=<id>@<hash>`。选 `lab:` 生成器会写入
+`noise=lab:<id>@<hash>` 并清空 `terrain`；只影响新世界，已有世界不迁移。
+FarLands 页没有额外的「自定义地形」按钮。
 Terrain 的 features/structures/mobs 运行时开关仍可用游戏内
 `/generatorlab terrain` 命令（见 6.1），不改变包 hash。
 
