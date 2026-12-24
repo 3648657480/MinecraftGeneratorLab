@@ -819,6 +819,19 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
   trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
 
+### GL3.10 post-v1 Beta 6：原版 Fabric Runtime 的创建世界 Noise 页
+
+- 定位：用户说的「安装到原版」是 editor 安装到未打 H1 补丁的 Minecraft 26.3 +
+  Fabric 0.19.5 的 standalone Runtime 模式；此前只有 H1 有 Noise tab，Runtime 没有。
+- 新增 `StandaloneNoiseTab`（vanilla 创建世界页）枚举
+  `<versionDir>/generatorlab/packages/<id>/<hash>`，选择写
+  `config/generatorlab.properties` 的 `generator=<id>@<hash>`；自动项删 generator；
+  写 generator 时移除 terrain；不改已有世界 binding/snapshot。
+- `StandaloneCreateWorldScreenMixin` 注册为 standalone mixin config 的 `client`；
+  `:generatorlab-standalone:compileJava` / `:generatorlab-standalone:build` 成功，
+  jar 内确认 StandaloneNoiseTab / StandaloneCreateWorldScreenMixin。
+- Beta 6 ZIP SHA256 `1d661772…0649e2a`，NAS 已发；H1 Noise 页仍保留。
+
 ### GL3.10 post-v1 Beta 5：创建世界 Noise 页
 
 - 新增 `FarLandsNoiseTab`，独立「噪声 Noise」tab：列出内置 5 个噪声 +

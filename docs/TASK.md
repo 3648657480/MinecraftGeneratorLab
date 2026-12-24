@@ -18,6 +18,10 @@
   `GeneratorLibrary.providerOptions()` 已安装的 `lab:<id>@<hash>` 生成器与内置
   pre118/post118/mc263/mc263_debug/cwg 一起列出；选择写 WorldDraft noise，
   选择 lab 会清空 terrain；`:mod:terrainPickerCheck` PASS、`:mod:build` 成功。
+- [x] post-v1 Beta 6：原版 Fabric 独立 Runtime 也新增创建世界 `噪声 Noise` 页；
+  `StandaloneNoiseTab` 列出 `generatorlab/packages/<id>/<hash>`，选中写
+  `config/generatorlab.properties` `generator=<id>@<hash>`，清空 terrain；
+  `StandaloneCreateWorldScreenMixin` 注册；standalone compile/build 成功。
 
 > 交付结论见 STATUS GL3.10 顶部。以下未勾选的 `[ ]` 项是 post-v1 硬化/验证 backlog，
 > 不是 v1 用户功能未实现；仍未验证的边界（图形 client、原生对话框、carvers、完整 M6 矩阵）

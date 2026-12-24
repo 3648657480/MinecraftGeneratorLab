@@ -16,5 +16,8 @@
     "StandaloneMobSwitchMixin",
     "StandalonePackRepositorySourcesAccessor"
   ],
+  "client": [
+    "StandaloneCreateWorldScreenMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }
