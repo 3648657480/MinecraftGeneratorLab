@@ -9,7 +9,7 @@
   https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.6/GeneratorLab-Terrain-Beta-6-Windows-x64.zip
 - GitHub 预发布页：
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.6
-- SHA-256：`1d661772326765e7119a29ec9b36ae150847366e425e5d3984f980d620649e2a`
+- SHA-256：`2df0a6ebe58a6cf00d095fc62a1af37e4bd0563c0204ded9ffc3f6be6274bc40`
 
 ## 关键修正
 
@@ -28,3 +28,13 @@
 - `:generatorlab-standalone:build` 成功
 - jar 内存在 StandaloneNoiseTab / StandaloneCreateWorldScreenMixin
 - core 60/0、editor 29/29
+
+## Beta 6 内置修订（不新增 Beta 7）
+
+- 修复创建世界页面文字超出边界：Independent Runtime 的 Noise 页和 H1 的
+  Noise/Terrain 页提示文字缩短，避免 StringWidget 横向溢出。
+- 明确边界：5 种内置噪声 `pre118 / post118 / mc263 / mc263_debug / cwg`
+  是 H1 补丁客户端的噪声模式，独立原版 Fabric Runtime 无法直接选择它们；
+  原版页面只列 `<versionDir>/generatorlab/packages` 中加入的 GeneratorLab
+  生成器及其他用户分发/加入的生成器包。要同时选 5 种内置 + 用户生成器请用 H1 版。
+- 未发现包时，原版 Noise 页会提示 `未发现生成器包（generatorlab/packages）`。

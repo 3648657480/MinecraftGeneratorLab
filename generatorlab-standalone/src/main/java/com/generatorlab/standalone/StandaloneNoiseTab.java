@@ -26,8 +26,7 @@ public class StandaloneNoiseTab extends GridLayoutTab {
         super(Component.literal("噪声 Noise"));
         Font font = Minecraft.getInstance().font;
         GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(6).createRowHelper(4);
-        h.addChild(new StringWidget(Component.literal(
-                "选择生成主世界的 GeneratorLab 噪声生成器；只影响之后新建的世界。"), font), 4);
+        h.addChild(new StringWidget(Component.literal("选择主世界生成器；只影响新世界。"), font), 4);
         Path packages = StandaloneGeneratorRuntime.libraryRoot().resolve("packages");
         List<String> values = new ArrayList<>();
         Map<String, String> labels = new HashMap<>();
@@ -57,7 +56,10 @@ public class StandaloneNoiseTab extends GridLayoutTab {
         h.addChild(new StringWidget(Component.literal("主世界噪声"), font), 1);
         h.addChild(noise, 3);
         h.addChild(new StringWidget(Component.literal(
-                "写入 config/generatorlab.properties 的 generator=<id>@<hash>；已有世界使用自己的 binding，不会被改写。"), font), 4);
+                "写入 config/generatorlab.properties；已有世界不改写。"), font), 4);
+        if (values.size() == 1) {
+            h.addChild(new StringWidget(Component.literal("未发现生成器包（generatorlab/packages）。"), font), 4);
+        }
     }
 
     private static String readSelection() {
