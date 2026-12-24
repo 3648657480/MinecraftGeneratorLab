@@ -14,6 +14,10 @@
   `WorldDraft` 三态 draft（默认/开/关）→ `WorldDraft.writeTo` 写新世界
   `runtime-switches.properties` → install/activate 后生效，不改 pack hash；
   `:mod:terrainPickerCheck` PASS，`:mod:build` 成功；NAS Beta 4 已发布。
+- [x] post-v1 Beta 5：创建世界画面新增独立 `噪声 Noise` tab；
+  `GeneratorLibrary.providerOptions()` 已安装的 `lab:<id>@<hash>` 生成器与内置
+  pre118/post118/mc263/mc263_debug/cwg 一起列出；选择写 WorldDraft noise，
+  选择 lab 会清空 terrain；`:mod:terrainPickerCheck` PASS、`:mod:build` 成功。
 
 > 交付结论见 STATUS GL3.10 顶部。以下未勾选的 `[ ]` 项是 post-v1 硬化/验证 backlog，
 > 不是 v1 用户功能未实现；仍未验证的边界（图形 client、原生对话框、carvers、完整 M6 矩阵）

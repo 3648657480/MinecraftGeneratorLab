@@ -819,6 +819,17 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
   trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
 
+### GL3.10 post-v1 Beta 5：创建世界 Noise 页
+
+- 新增 `FarLandsNoiseTab`，独立「噪声 Noise」tab：列出内置 5 个噪声 +
+  `GeneratorLibrary.providerOptions()` 的已安装 GeneratorLab `lab:<id>@<hash>`
+  生成器；CycleButton 宽度 300，调用 `WorldDraft.selectNoise`；选 lab 清空 terrain，
+  选 Terrain 包时 noise 自动 mc263。
+- CreateWorldScreenMixin 顺序：FarLands / Noise / Terrain；`:mod:terrainPickerCheck`
+  PASS、`:mod:build` 成功。Beta 5 ZIP SHA256 `b53d5298…451ca45`，NAS 已发。
+- 说明：这是对用户原意（主世界以哪个噪声生成）的修正；Beta 3/4 的运行时开关和
+  Terrain 页仍保留。
+
 ### GL3.10 post-v1 Beta 4：创建世界 Terrain 页
 
 - H1 `CreateWorldScreenMixin` 在 FarLands 旁增加 `FarLandsTerrainTab`，页面内

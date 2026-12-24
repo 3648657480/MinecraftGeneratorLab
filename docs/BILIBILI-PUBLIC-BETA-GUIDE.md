@@ -20,15 +20,15 @@
 ### 下载
 
 - **NAS 主镜像（推荐）**：
-  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.4/GeneratorLab-Terrain-Beta-4-Windows-x64.zip
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.5/GeneratorLab-Terrain-Beta-5-Windows-x64.zip
 - GitHub 预发布页（备用）：
-  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.4
-- 文件：`GeneratorLab-Terrain-Beta-4-Windows-x64.zip`（约 185 MB）
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.5
+- 文件：`GeneratorLab-Terrain-Beta-5-Windows-x64.zip`（约 185 MB）
 - SHA-256 以发布页 / 包内 `SHA256SUMS.txt` 为准
 - 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
-- **Beta 4** 更新：H1 创建世界页面新增独立的 **Terrain 地形** 页，可直接设置
-  features / structures / mobs（默认跟随包 / 开 / 关），保存到新世界的运行时覆盖文件；
-  Beta 3 的游戏内 `/generatorlab terrain` 命令仍保留。
+- **Beta 5** 更新：创建世界页面新增独立的 **噪声 Noise** 页，选择内置噪声
+  （pre118 / post118 / mc263 / mc263_debug / cwg）或已安装的 GeneratorLab
+  `lab:<id>@<hash>` 生成器来决定主世界生成。Beta 4 的 **Terrain 地形** 页仍保留。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 
@@ -263,6 +263,16 @@ Terrain <名字> @ <hash8>
 - 选择结果写入新世界的 `generatorlab-export/terrain/runtime-switches.properties`，
   不改地形包 hash，也不需要重建 ZIP；
 - `carvers` 仍然没有开关。
+
+### 主世界噪声选择：创建世界页的独立「噪声 Noise」页
+
+创建世界时打开 **噪声 Noise** 页，下拉可选：
+
+- 内置噪声：`pre118` / `post118` / `mc263` / `mc263_debug` / `cwg`；
+- 已安装的 GeneratorLab 生成器：`lab:<id>@<hash>`，显示生成器名称；
+- 选 GeneratorLab 生成器会写入 `noise=lab:<id>@<hash>` 并清空 `terrain`；
+- 选 Terrain 包时噪声固定自动为 `mc263`；
+- 选中后只影响这个新世界的主世界生成；已有世界不迁移。
 
 如果界面中没有出现这个选项，或选择后没有生效，先改用：
 
