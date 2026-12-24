@@ -9,6 +9,7 @@ import com.generatorlab.core.terrain.TerrainBuffer;
 import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
+import com.generatorlab.core.terrain.TerrainWorldSwitches;
 import com.farlands.g1.runtime.FarRandom;
 import com.farlands.g1.worldgen.generatorlab.GeneratorLibrary;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -50,6 +51,7 @@ public final class H1TerrainRuntime {
     private static volatile LoadedTerrainGenerator loaded;
     private static volatile Path boundWorld;
     private static volatile TerrainPack activePack;
+    private static volatile Map<String, Boolean> runtimeSwitches = Map.of();
 
     private H1TerrainRuntime() {
     }
@@ -81,6 +83,7 @@ public final class H1TerrainRuntime {
         loaded = null;
         activePack = null;
         boundWorld = null;
+        runtimeSwitches = Map.of();
     }
 
     public static synchronized void activate(Path worldDir) {
@@ -96,6 +99,7 @@ public final class H1TerrainRuntime {
             loaded = snapshot.bundle();
             activePack = snapshot;
             boundWorld = world;
+            runtimeSwitches = TerrainWorldSwitches.read(world);
             System.out.println("[GeneratorLab] " + VERSION + " bound-world id=" + binding.id()
                     + " terrainHash=" + binding.terrainHash() + " world=" + world);
             System.out.flush();
@@ -180,17 +184,53 @@ public final class H1TerrainRuntime {
 
     public static boolean allowsFeatures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return !isActiveFor(dimension) || (current != null && current.featuresEnabled());
+        return !isActiveFor(dimension)
+                || (current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "features"));
     }
 
     public static boolean allowsStructures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return !isActiveFor(dimension) || (current != null && current.structuresEnabled());
+        return !isActiveFor(dimension)
+                || (current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "structures"));
     }
 
     public static boolean mobsEnabled() {
         TerrainPack current = activePack;
-        return current != null && current.mobsEnabled();
+        return current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "mobs");
+    }
+
+    public static TerrainPack activePack() {
+        return activePack;
+    }
+
+    public static Path boundWorld() {
+        return boundWorld;
+    }
+
+    public static Map<String, Boolean> runtimeSwitches() {
+        return runtimeSwitches;
+    }
+
+    public static boolean manifestSwitch(TerrainPack pack, String key) {
+        return switch (key) {
+            case "features" -> pack.featuresEnabled();
+            case "structures" -> pack.structuresEnabled();
+            case "mobs" -> pack.mobsEnabled();
+            default -> throw new IllegalArgumentException("unknown terrain switch: " + key);
+        };
+    }
+
+    /** value == null removes the override and returns to the frozen manifest switch. */
+    public static synchronized boolean setRuntimeSwitch(String key, Boolean value) throws IOException {
+        TerrainPack current = activePack;
+        Path world = boundWorld;
+        if (current == null || world == null) throw new IllegalStateException("no active H1 terrain world");
+        if (!TerrainWorldSwitches.KEYS.contains(key)) throw new IllegalArgumentException("unknown terrain switch: " + key);
+        Map<String, Boolean> next = new java.util.LinkedHashMap<>(runtimeSwitches);
+        if (value == null) next.remove(key); else next.put(key, value);
+        TerrainWorldSwitches.write(world, next);
+        runtimeSwitches = Map.copyOf(next);
+        return TerrainWorldSwitches.effective(current, runtimeSwitches, key);
     }
 
     /** M5a: apply an optional generator-provided safe overworld spawn. */

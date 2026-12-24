@@ -143,6 +143,11 @@ public final class TerrainPickerCheck {
             check(expected.getMessage().contains("cannot select both"), "unexpected conflict error");
             check(!Files.exists(conflict.resolve(TerrainWorldStore.BINDING)), "conflict binding");
         }
+        var commandDispatcher = new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
+        TerrainCommands.registerInto(commandDispatcher);
+        var terrainCommand = commandDispatcher.getRoot().getChild("generatorlab").getChild("terrain");
+        check(terrainCommand.getChild("status") != null && terrainCommand.getChild("switch") != null,
+                "terrain command tree");
         System.out.println("terrain-picker-check-v1 PASS");
         System.out.flush();
     }

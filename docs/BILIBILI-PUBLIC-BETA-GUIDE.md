@@ -20,15 +20,15 @@
 ### 下载
 
 - **NAS 主镜像（推荐）**：
-  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.2/GeneratorLab-Terrain-Beta-2-Windows-x64.zip
+  https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.3/GeneratorLab-Terrain-Beta-3-Windows-x64.zip
 - GitHub 预发布页（备用）：
-  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.2
-- 文件：`GeneratorLab-Terrain-Beta-2-Windows-x64.zip`（约 185 MB）
+  https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.3
+- 文件：`GeneratorLab-Terrain-Beta-3-Windows-x64.zip`（约 185 MB）
 - SHA-256 以发布页 / 包内 `SHA256SUMS.txt` 为准
 - 解压后直接双击 `GeneratorLab.exe`；包内已带 Java 运行时，不需要自己 build。
-- **Beta 2** 更新：H1 创建世界页面新增独立的 **Terrain / 自定义地形** 选择器，
-  不再只藏在 Noise 下拉里；选中地形包时自动写 terrain 和 noise=mc263，
-  选择 Vanilla terrain (off) 清空 terrain。
+- **Beta 3** 更新：新增游戏内 `/generatorlab terrain` 命令，可在已进入的世界切换
+  features / structures / mobs（不改 pack hash、持久化到世界运行时覆盖文件）；
+  H1 与 Runtime 都可用。Beta 2 起 H1 创建世界页面有独立 **Terrain / 自定义地形** 选择器。
 
 版本不匹配时不要硬塞。地形包会绑定 Minecraft/Fabric 版本目录，换版本请重新构建。
 
@@ -220,6 +220,28 @@ terrain=<id>@<64-hex full hash>
 
 开启后 vanilla 的 features/structures/mobs 会和你的自定义地形一起工作，方块来源就不再只有
 你的生成器。请先在全新测试世界验证，再用于正式地图。
+
+### 6.1 游戏内切换开关（Beta 3+）
+
+进入已激活自定义地形的世界后，在开启作弊/OP 权限（需要权限等级 2）的聊天栏里可用：
+
+```text
+/generatorlab terrain status
+/generatorlab terrain switch features on confirm
+/generatorlab terrain switch structures on confirm
+/generatorlab terrain switch mobs on confirm
+/generatorlab terrain switch features off
+/generatorlab terrain switch features default
+```
+
+- `on` 必须带 `confirm` 才会生效（默认开启需要确认）；
+- `off` 强制关闭该阶段；
+- `default` 删除运行时覆盖，回到地形包 manifest 的默认值；
+- `status` 同时显示 manifest 值与 effective 值，`override` 表示当前被游戏内覆盖；
+- 覆盖只影响之后新生成的区块，不会重写已生成区块、不会改 pack hash；
+- 覆盖保存在 `<world>/generatorlab-export/terrain/runtime-switches.properties`，
+  重启世界后保持，`default` 可恢复；
+- 游戏内切换只有 `features` / `structures` / `mobs`；`carvers` 仍不可启用。
 
 ---
 

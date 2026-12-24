@@ -11,6 +11,7 @@
     "StandaloneServerMixin",
     "StandaloneTerrainBootstrapMixin",
     "StandaloneTerrainFeatureMixin",
+    "StandaloneTerrainCommandMixin",
     "StandaloneTerrainMixin",
     "StandaloneMobSwitchMixin",
     "StandalonePackRepositorySourcesAccessor"

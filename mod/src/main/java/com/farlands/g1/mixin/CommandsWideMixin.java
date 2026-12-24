@@ -2,6 +2,7 @@ package com.farlands.g1.mixin;
 
 import com.farlands.g1.ExactTeleportCommand;
 import com.farlands.g1.WideCommands;
+import com.farlands.g1.worldgen.terrain.TerrainCommands;
 import com.farlands.g1.window.ExactPosition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -24,7 +25,9 @@ public class CommandsWideMixin {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void farlands$registerWideCommands(CallbackInfo ci) {
-        WideCommands.registerInto(((Commands) (Object) this).getDispatcher());
+        var dispatcher = ((Commands) (Object) this).getDispatcher();
+        WideCommands.registerInto(dispatcher);
+        TerrainCommands.registerInto(dispatcher);
     }
 
     @WrapOperation(method = "performCommand", at = @At(value = "INVOKE",

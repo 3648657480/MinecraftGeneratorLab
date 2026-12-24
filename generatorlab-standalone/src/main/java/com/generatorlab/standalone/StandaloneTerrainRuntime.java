@@ -9,6 +9,7 @@ import com.generatorlab.core.terrain.TerrainBundle;
 import com.generatorlab.core.terrain.TerrainPack;
 import com.generatorlab.core.terrain.TerrainLibrary;
 import com.generatorlab.core.terrain.TerrainWorldStore;
+import com.generatorlab.core.terrain.TerrainWorldSwitches;
 import com.generatorlab.core.terrain.LoadedTerrainGenerator;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.io.IOException;
@@ -52,6 +53,7 @@ public final class StandaloneTerrainRuntime {
     private static volatile Path boundWorld;
     private static volatile TerrainWorldStore.Binding binding;
     private static volatile TerrainPack activePack;
+    private static volatile Map<String, Boolean> runtimeSwitches = Map.of();
 
     private StandaloneTerrainRuntime() {
     }
@@ -98,6 +100,7 @@ public final class StandaloneTerrainRuntime {
             activePack = snapshot;
             boundWorld = world;
             binding = bound;
+            runtimeSwitches = TerrainWorldSwitches.read(world);
             System.out.println("[GeneratorLab] " + VERSION + " bound-world id=" + bound.id()
                     + " terrainHash=" + bound.terrainHash() + " bundleHash=" + bound.bundleHash()
                     + " documentHash=" + bound.documentHash() + " snapshot="
@@ -120,17 +123,53 @@ public final class StandaloneTerrainRuntime {
 
     public static boolean allowsFeatures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return !isActiveFor(dimension) || (current != null && current.featuresEnabled());
+        return !isActiveFor(dimension)
+                || (current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "features"));
     }
 
     public static boolean allowsStructures(ResourceKey<Level> dimension) {
         TerrainPack current = activePack;
-        return !isActiveFor(dimension) || (current != null && current.structuresEnabled());
+        return !isActiveFor(dimension)
+                || (current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "structures"));
     }
 
     public static boolean mobsEnabled() {
         TerrainPack current = activePack;
-        return current != null && current.mobsEnabled();
+        return current != null && TerrainWorldSwitches.effective(current, runtimeSwitches, "mobs");
+    }
+
+    public static TerrainPack activePack() {
+        return activePack;
+    }
+
+    public static Path boundWorld() {
+        return boundWorld;
+    }
+
+    public static Map<String, Boolean> runtimeSwitches() {
+        return runtimeSwitches;
+    }
+
+    public static boolean manifestSwitch(TerrainPack pack, String key) {
+        return switch (key) {
+            case "features" -> pack.featuresEnabled();
+            case "structures" -> pack.structuresEnabled();
+            case "mobs" -> pack.mobsEnabled();
+            default -> throw new IllegalArgumentException("unknown terrain switch: " + key);
+        };
+    }
+
+    /** value == null removes the override and returns to the frozen manifest switch. */
+    public static synchronized boolean setRuntimeSwitch(String key, Boolean value) throws IOException {
+        TerrainPack current = activePack;
+        Path world = boundWorld;
+        if (current == null || world == null) throw new IllegalStateException("no active Runtime terrain world");
+        if (!TerrainWorldSwitches.KEYS.contains(key)) throw new IllegalArgumentException("unknown terrain switch: " + key);
+        Map<String, Boolean> next = new java.util.LinkedHashMap<>(runtimeSwitches);
+        if (value == null) next.remove(key); else next.put(key, value);
+        TerrainWorldSwitches.write(world, next);
+        runtimeSwitches = Map.copyOf(next);
+        return TerrainWorldSwitches.effective(current, runtimeSwitches, key);
     }
 
     /** M5a: optional terrain-generator-provided safe spawn for the overworld. */

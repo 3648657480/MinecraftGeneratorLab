@@ -24,6 +24,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.generatorlab.core.terrain.TerrainWorldStore;
+import com.generatorlab.core.terrain.TerrainWorldSwitches;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -354,6 +355,26 @@ class TerrainCoreTest {
         assertThrows(GeneratorLabException.class, () -> TerrainWorldStore.ensureManagedPack(world, valid));
         Files.writeString(snapshotManifest, snapshot, StandardCharsets.UTF_8);
         TerrainWorldStore.ensureManagedPack(world, valid);
+    }
+
+    @Test
+    void terrainRuntimeSwitchesOverrideManifestWithoutRewritingHash(@TempDir Path dir) throws Exception {
+        Path datapack = dir.resolve("datapack");
+        Files.createDirectories(datapack);
+        Files.writeString(datapack.resolve("pack.mcmeta"), "{}", StandardCharsets.UTF_8);
+        TerrainPack pack = TerrainPackBuilder.build(document(), datapack, dir.resolve("version"));
+        Path world = dir.resolve("world");
+        assertEquals(Map.of(), TerrainWorldSwitches.read(world));
+        TerrainWorldSwitches.write(world, Map.of("features", true, "mobs", true));
+        Map<String, Boolean> overrides = TerrainWorldSwitches.read(world);
+        assertEquals(true, TerrainWorldSwitches.effective(pack, overrides, "features"));
+        assertEquals(false, TerrainWorldSwitches.effective(pack, overrides, "structures"));
+        assertEquals(true, TerrainWorldSwitches.effective(pack, overrides, "mobs"));
+        assertEquals(pack.hash(), TerrainPack.read(pack.directory()).hash());
+        assertTrue(Files.isRegularFile(world.resolve(TerrainWorldSwitches.FILE)));
+        TerrainWorldSwitches.write(world, Map.of());
+        assertEquals(Map.of(), TerrainWorldSwitches.read(world));
+        org.junit.jupiter.api.Assertions.assertFalse(Files.exists(world.resolve(TerrainWorldSwitches.FILE)));
     }
 
     @Test
