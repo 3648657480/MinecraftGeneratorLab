@@ -10,6 +10,7 @@
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.3
 - Windows x64 便携编辑器：`GeneratorLab-Terrain-Beta-3-Windows-x64.zip`
 - 指南：`docs/BILIBILI-PUBLIC-BETA-GUIDE.md`
+- SHA-256：`9a92d0f5c15b7fd49466dc3c1809c0692be3b8dcb40651549462f5ca00d353f0`
 
 ## Beta 3 新增：游戏内开关命令
 

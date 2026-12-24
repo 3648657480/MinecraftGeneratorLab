@@ -819,6 +819,21 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   **边界**：`carvers` 仍未提供（generateCarvers 在 buildTerrain 内，无独立安全 pass）；
   trial 是特定 fresh world/chunk；没有图形客户端/其他生物群系/其他维度/非零 frame 证据。
 
+### GL3.10 post-v1 Beta 3：游戏内 terrain 开关命令
+
+- 新增 core `TerrainWorldSwitches`：`<world>/generatorlab-export/terrain/runtime-switches.properties`
+  保存每世界 `features/structures/mobs` 覆盖；不改冻结 pack/manifest/hash；支持 default 删除覆盖。
+- H1/Runtime 的 effective switch 读取覆盖；H1 `CommandsWideMixin` 与 standalone
+  `StandaloneTerrainCommandMixin` 注册 `/generatorlab terrain status|switch ...`，
+  `switch <name> on confirm` 才开启，`off` 强制关，`default` 回 manifest，
+  需要权限等级 2；只影响之后新生成区块，重启保持。
+- H1 RCON 实测 status/features on confirm/structures off/features default/
+  mobs on confirm → stop → restart 后仍 `mobs=true(override)` → default 清除；
+  Runtime RCON status/features on confirm/status/features default 通过。
+- core **60/0**、`:mod:terrainPickerCheck` PASS；Beta 3 便携包已发 NAS
+  `.../1.1.0-beta.3/GeneratorLab-Terrain-Beta-3-Windows-x64.zip`
+  SHA256 `9a92d0f5…d353f0`。
+
 ### GL3.10 M5a 起步：TerrainGenerator 可选 spawn 覆盖 Runtime 世界出生点（含单点安全校验）
 
 Runtime 1.0.19（`generatorlab-runtime-rig/build.gradle`）。`StandaloneServerMixin` 在

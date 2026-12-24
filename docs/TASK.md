@@ -6,6 +6,11 @@
 
 ## GL3.10 Terrain Pack v1（v1 标准已交付；post-v1 硬化/验证 backlog 见下）
 
+- [x] post-v1 Beta 3：游戏内 `/generatorlab terrain status` 与
+  `switch <features|structures|mobs> on confirm|off|default`（H1+Runtime）；
+  `TerrainWorldSwitches` 写世界 `runtime-switches.properties`，不改 manifest/hash，
+  新 chunk 生效，重启保持；core 60/0，picker check PASS，H1/Runtime RCON 实测通过。
+
 > 交付结论见 STATUS GL3.10 顶部。以下未勾选的 `[ ]` 项是 post-v1 硬化/验证 backlog，
 > 不是 v1 用户功能未实现；仍未验证的边界（图形 client、原生对话框、carvers、完整 M6 矩阵）
 > 继续诚实保留，不伪装为全部计划门已通过。
