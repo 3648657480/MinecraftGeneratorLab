@@ -1,40 +1,38 @@
-# GeneratorLab Terrain Pack v1 公测 Beta 6
+# GeneratorLab Terrain Pack v1 公测 Beta 6（vanilla Runtime 修订）
 
-修正安装到**原版 Minecraft Fabric**后的选择器缺失：独立 Runtime 现在也在创建世界页面
-提供独立的 **噪声 Noise** 页。
+本次只重写**安装到原版 Fabric 的独立 Runtime** 的创建世界「噪声」页；H1 / G1.1 未改。
 
-## 下载
+## 下载（Beta 6 原地替换，不再发 Beta 7）
 
 - NAS 主镜像：
   https://dl.lqtlab1145.com/generatorlab-terrain/1.1.0-beta.6/GeneratorLab-Terrain-Beta-6-Windows-x64.zip
 - GitHub 预发布页：
   https://github.com/3648657480/MinecraftGeneratorLab/releases/tag/v1.1.0-terrain-beta.6
-- SHA-256：`2df0a6ebe58a6cf00d095fc62a1af37e4bd0563c0204ded9ffc3f6be6274bc40`
+- SHA-256：`3c6dd3c27a861c18999da8695e470767276361700c101d2084864cb2f6234eb3`
 
-## 关键修正
+## 这一版改了什么
 
-- `StandaloneNoiseTab` 是 vanilla Fabric runtime 的创建世界页面：
-  - 列出 `<versionDir>/generatorlab/packages/<id>/<hash>/`；
-  - 选择后写入 `config/generatorlab.properties` 的 `generator=<id>@<hash>`；
-  - `自动（按配置 / 唯一包）` 删除 `generator=`；
-  - 写入 generator 时删除 `terrain=`，避免同时选两种运行时；
-  - 已有世界不迁移，已有世界 binding/snapshot 不受影响。
-- `StandaloneCreateWorldScreenMixin` 通过 Mixin 加到 vanilla 的 CreateWorldScreen。
-- H1 原来的 Noise 页（内置噪声 + `lab:` 生成器）仍保留。
+- 创建世界页只保留一个干净的 **噪声** 标签页：
+  - 一个下拉选择器；
+  - 不再重复「主世界噪声 / 主世界生成器 / 噪声 Noise」；
+  - 不再有超出边界的说明文字。
+- 下拉列出 `<versionDir>/generatorlab/packages/<id>/<hash>/` 中的
+  GeneratorLab 生成器（含其他用户加入的包）。
+- 如果只有一个生成器包且没有配置，默认直接显示该包（而不是“自动”）。
+- 选择后写入 `config/generatorlab.properties` 的 `generator=<id>@<hash>`；
+  选择 `自动（唯一包）` 会删除 `generator=`；写入时清理 `terrain=`。
+- 没有发现任何包时只显示一行提示：`未发现 generatorlab/packages 生成器包。`
+- 只影响之后新建的世界；已有世界使用自己的 binding/snapshot，不改写。
+
+## 边界
+
+- 原版 Fabric 独立 Runtime **没有** H1 补丁客户端的 5 种内置噪声
+  `pre118 / post118 / mc263 / mc263_debug / cwg`；这五种只在 H1 版可选。
+- 要同时选 5 种内置噪声和其他用户添加的生成器，请用 H1 的噪声页。
+- 本次没有修改 H1 / G1.1 的任何代码或 jar。
 
 ## 验证
 
-- `:generatorlab-standalone:compileJava` 成功
 - `:generatorlab-standalone:build` 成功
-- jar 内存在 StandaloneNoiseTab / StandaloneCreateWorldScreenMixin
+- `:mod:terrainPickerCheck` PASS（H1 文件已恢复到本次修订前）
 - core 60/0、editor 29/29
-
-## Beta 6 内置修订（不新增 Beta 7）
-
-- 修复创建世界页面文字超出边界：Independent Runtime 的 Noise 页和 H1 的
-  Noise/Terrain 页提示文字缩短，避免 StringWidget 横向溢出。
-- 明确边界：5 种内置噪声 `pre118 / post118 / mc263 / mc263_debug / cwg`
-  是 H1 补丁客户端的噪声模式，独立原版 Fabric Runtime 无法直接选择它们；
-  原版页面只列 `<versionDir>/generatorlab/packages` 中加入的 GeneratorLab
-  生成器及其他用户分发/加入的生成器包。要同时选 5 种内置 + 用户生成器请用 H1 版。
-- 未发现包时，原版 Noise 页会提示 `未发现生成器包（generatorlab/packages）`。

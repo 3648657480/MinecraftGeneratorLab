@@ -23,15 +23,14 @@ public class StandaloneNoiseTab extends GridLayoutTab {
     private static final String CONFIG = "generatorlab.properties";
 
     public StandaloneNoiseTab() {
-        super(Component.literal("噪声 Noise"));
+        super(Component.literal("噪声"));
         Font font = Minecraft.getInstance().font;
-        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(6).createRowHelper(4);
-        h.addChild(new StringWidget(Component.literal("选择主世界生成器；只影响新世界。"), font), 4);
+        GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(4).createRowHelper(4);
         Path packages = StandaloneGeneratorRuntime.libraryRoot().resolve("packages");
         List<String> values = new ArrayList<>();
         Map<String, String> labels = new HashMap<>();
         values.add("");
-        labels.put("", "自动（按配置 / 唯一包）");
+        labels.put("", "自动（唯一包）");
         try {
             for (Path directory : GeneratorPackageSelection.discover(packages)) {
                 String id = directory.getParent().getFileName().toString();
@@ -41,9 +40,10 @@ public class StandaloneNoiseTab extends GridLayoutTab {
                 labels.put(value, id + " @ " + hash.substring(0, Math.min(8, hash.length())));
             }
         } catch (IOException ignored) {
-            // UI still shows automatic mode if the library is unreadable; world load reports the error.
+            // The world loader reports an unreadable library; keep the page usable.
         }
         String initial = readSelection();
+        if (initial.isEmpty() && values.size() == 2) initial = values.get(1);
         if (!labels.containsKey(initial)) {
             labels.put(initial, initial + " (missing)");
             values.add(initial);
@@ -51,14 +51,12 @@ public class StandaloneNoiseTab extends GridLayoutTab {
         CycleButton<String> noise = CycleButton.builder(
                         value -> Component.literal(labels.getOrDefault(value, value)), initial)
                 .withValues(values.toArray(String[]::new))
-                .create(0, 0, 300, 20, Component.literal("主世界生成器"),
+                .create(0, 0, 260, 20, Component.empty(),
                         (btn, value) -> writeSelection(value));
-        h.addChild(new StringWidget(Component.literal("主世界噪声"), font), 1);
-        h.addChild(noise, 3);
-        h.addChild(new StringWidget(Component.literal(
-                "写入 config/generatorlab.properties；已有世界不改写。"), font), 4);
-        if (values.size() == 1) {
-            h.addChild(new StringWidget(Component.literal("未发现生成器包（generatorlab/packages）。"), font), 4);
+        h.addChild(noise, 4);
+        h.addChild(new StringWidget(Component.literal("只影响新世界 · config/generatorlab.properties"), font), 4);
+        if (values.size() <= 2 && labels.keySet().stream().allMatch(key -> key.isEmpty() || key.endsWith("(missing)"))) {
+            h.addChild(new StringWidget(Component.literal("未发现 generatorlab/packages 生成器包。"), font), 4);
         }
     }
 

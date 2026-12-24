@@ -17,8 +17,8 @@ public class FarLandsTerrainTab extends GridLayoutTab {
         Font font = Minecraft.getInstance().font;
         GridLayout.RowHelper h = this.layout.columnSpacing(8).rowSpacing(6).createRowHelper(4);
         h.addChild(new StringWidget(FarLandsI18n.t(
-                "仅对自定义地形世界生效；默认跟随包 manifest。",
-                "Only for custom Terrain worlds; default follows the pack manifest."), font), 4);
+                "仅对启用了自定义地形的世界生效。默认跟随地形包 manifest；开/关只覆盖这个新世界。",
+                "Only for worlds using a custom Terrain pack. Default follows the pack manifest; on/off overrides this new world."), font), 4);
         for (String key : KEYS) {
             String titleCn = switch (key) {
                 case "features" -> "原版地物 (features)";
@@ -41,8 +41,8 @@ public class FarLandsTerrainTab extends GridLayoutTab {
             h.addChild(button, 1);
         }
         h.addChild(new StringWidget(FarLandsI18n.t(
-                "覆盖存到世界 runtime-switches.properties；不改地形包 hash。",
-                "Saved in world runtime-switches.properties; terrain hash unchanged."), font), 4);
+                "运行时覆盖保存在世界目录的 generatorlab-export/terrain/runtime-switches.properties，不改变地形包 hash。",
+                "Overrides are saved in the world's generatorlab-export/terrain/runtime-switches.properties without changing the terrain hash."), font), 4);
     }
 
     private static Component label(String value) {

@@ -821,10 +821,10 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
 
 ### GL3.10 post-v1 Beta 6：原版 Fabric Runtime 的创建世界 Noise 页
 
-- Beta 6 原地修订：缩短 Runtime/H1 创建世界 Noise/Terrain 页的提示文字，
-  修复 StringWidget 横向溢出；原版页无包时提示 generatorlab/packages；
-  `:generatorlab-standalone:build` 与 `:mod:build` 重跑成功，
-  `:mod:terrainPickerCheck` PASS。5 种内置噪声仅 H1 支持，原版 Runtime 不能提供。
+- Beta 6 原地重写（仅 vanilla Runtime）：单标签「噪声」、单下拉、无重复说明；
+  仅有 1 个生成器包且未配置时直接选中该包；无包时一行提示。
+  已把 H1/G1.1 的客户端文案修改回退到本次修订前，未重新构建 H1 功能改动。
+  `:generatorlab-standalone:build` 成功，`:mod:terrainPickerCheck` PASS。
 
 - 定位：用户说的「安装到原版」是 editor 安装到未打 H1 补丁的 Minecraft 26.3 +
   Fabric 0.19.5 的 standalone Runtime 模式；此前只有 H1 有 Noise tab，Runtime 没有。
@@ -835,7 +835,8 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
 - `StandaloneCreateWorldScreenMixin` 注册为 standalone mixin config 的 `client`；
   `:generatorlab-standalone:compileJava` / `:generatorlab-standalone:build` 成功，
   jar 内确认 StandaloneNoiseTab / StandaloneCreateWorldScreenMixin。
-- Beta 6 ZIP SHA256 `2df0a6eb…6274bc40`（原地修订后）；H1 Noise 页仍保留。
+- Beta 6 ZIP SHA256 `3c6dd3c2…f6234eb3` 的旧修订被本次 Beta 6 原地重写替换；
+  H1 Noise 页仍保留原样。5 种内置噪声仅 H1 支持，原版 Runtime 不能提供。
 
 ### GL3.10 post-v1 Beta 5：创建世界 Noise 页
 
