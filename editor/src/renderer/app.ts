@@ -219,8 +219,6 @@ function findTemplate(instance: Instance): TemplateInfo | null {
 async function init(): Promise<void> {
   wireStaticEvents();
   wireAuthorEvents();
-  wireWorldEvents();
-  wireTerrainEvents();
   setupHover('xy');
   setupHover('xz');
   setupAuthorHover('xy');
@@ -288,14 +286,6 @@ function setActiveTab(tab: Tab, initial: boolean): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((button) => {
     button.classList.toggle('active', button.dataset.tab === tab);
   });
-  document.querySelector('.sidebar')?.classList.toggle('hidden', tab === 'world' || tab === 'terrain');
-  byId('world-panel').classList.toggle('hidden', tab !== 'world');
-  byId('terrain-panel').classList.toggle('hidden', tab !== 'terrain');
-  if (tab === 'world' || tab === 'terrain') {
-    for (const id of ['editor', 'empty', 'author-panel']) byId(id).classList.add('hidden');
-    setStatus(tab === 'world' ? '编辑世界配置' : '编辑地形');
-    return;
-  }
   renderSidebar();
   if (tab === 'author') {
     byId('editor').classList.add('hidden');
