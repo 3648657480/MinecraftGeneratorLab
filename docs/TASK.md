@@ -9,6 +9,8 @@
 - [ ] Terrain v2 最小方向（进行中）：Terrain Pack v1 推翻；编辑器只留三页；
   H1 Noise 只列 5 种内置噪声 + lab 生成器；清理旧 Terrain 代码/协议；测试后另发。
   已做：Beta6 下架、隐藏 ④⑤、移除 H1 Terrain 选择项与旧命令注册、端口拖拽修复。
+- [x] Terrain v2 编辑器预览原型：恢复 ④ World 俯视布局（自由/网格房间）与
+  ⑤ Terrain 高度场（5 preset）；纯函数测试 + Electron smoke；仅预览，未接运行时。
 
 - [x] post-v1 Beta 3：游戏内 `/generatorlab terrain status` 与
   `switch <features|structures|mobs> on confirm|off|default`（H1+Runtime）；

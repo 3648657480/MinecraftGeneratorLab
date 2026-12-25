@@ -1,33 +1,40 @@
 # Terrain v2 — 最小自定义地形方向
 
-状态：进行中，未发布。
+状态：编辑器预览原型已落地，未接入运行时，未发布。
 
 ## 决定
 
 - Terrain Pack v1（方块级 Java TerrainGenerator、Terrain 包协议、世界快照/绑定、
-  Terrain commands、④ 世界 / ⑤ 地形 两页）整体废弃，不再基于旧实现做补丁式修复。
-- 新版把“自定义地形”定义为 **GeneratorLab 噪声/密度生成器生成主世界**：
-  沿用已经成熟的 Tune / Template / Author 与 H1/Runtime 生成器安装链路。
-  不新建方块级地形协议。
-- 编辑器只保留可见的 ①调参 / ②模板 / ③编写 三页。
-  `④ 世界`、`⑤ 地形` 标签与页面已从编辑器 DOM/入口删除（底层 API 仍待清理）。
-- H1 创建世界的 Noise 列表只保留：
-  - 5 种内置噪声
-  - 已安装的 `lab:<id>@<bundleHash>` 生成器
-  不再列 Terrain pack，也不再注册 `/generatorlab terrain`。
-- 独立 Runtime 的 Noise 页仍只列已安装 GeneratorLab 生成器。
+  `/generatorlab terrain` 命令、旧 ④世界/⑤地形页面）整体废弃，不再基于旧实现修补。
+- 新版是同一条生成链上的两层：
+  - **④ 世界 World**：宏观布局/计划图。网格、区域主题、墙/门洞、房间/地标位置。
+  - **⑤ 地形 Terrain**：高度场/表现。Flat / Rolling / Ridge / Islands / Void 预设，
+    基准高度、起伏、变化尺度。
+  - ①–③ 继续负责密度/噪声生成器本身；⑤ 不复制一套噪声编辑 UI。
+- 不再发旧 Terrain Pack 包；游戏内 Noise 列表只保留 5 种内置噪声和 `lab:` 生成器。
 
-## 当前已落地（工作树）
+## 已实现（编辑器预览原型）
 
-- 编辑器物理删除 ④/⑤ 标签、`world-panel` / `terrain-panel` DOM、terrain-page 脚本入口；
-  对应 WORLD/TERRAIN smoke 段落已移除；Tune/Template/Author smoke 仍通过。
-- H1 FarLands 页不再枚举 Terrain pack，也不再将旧 `terrain=` 字段写入新世界草稿。
-- H1 Noise 选择列表移除 Terrain pack 项。
-- H1 不再注册旧的 `/generatorlab terrain` 命令。
-- 节点图从端口拖拽接线修复保留，Electron smoke 已验证。
+### ⑤ Terrain
+- 预设：Flat / Rolling / Ridge / Islands / Void；
+- 参数：seed、基准高度、起伏、变化尺度；
+- 512×512 高度俯视图，确定性 seed + 坐标；
+- 浏览器本地存储草稿；
+- 说明：仅输入场预览，不等于最终方块。
 
-## 发布状态
+### ④ World
+- 模式：自然地形·自由布局 / 网格房间·室内结构；
+- 参数：网格大小（区块）、区域大小（格）；
+- 自由模式：沿用 ⑤ 高度场俯视图；
+- 网格模式：16×16 格俯视图，区域主题色块、墙、门洞；
+- 相邻房间的门共用同一条边哈希，保证边界一致；
+- 纯函数单测覆盖确定性、预设差异、相邻门共享与状态归一化；
+- Electron smoke 检查两页可见、画布已绘制、网格模式元数据正确。
 
-- Beta 6 及旧 Beta 1–5 已全部从 NAS 和 GitHub 下架；`index.json` apps 为空，
-  GitHub 已无旧 Terrain release。
-- 没有新的 v2 包、版本号或上传；等功能测试与旧代码清理完成后再决定发布。
+### 当前边界
+
+- ④/⑤ 只是 **预览/草稿层**；尚未把 v2 文档编译成 H1/Runtime 生成器，
+  也没有游戏内生成接线。
+- 旧 Terrain v1 的底层 Java 类、mixins、editor IPC、preview worker 尚未全部物理删除；
+  它们不在 v2 入口使用，后续清理。
+- 旧 Beta 1–6 已全部从 NAS/GitHub 下架，当前没有任何公开版本。

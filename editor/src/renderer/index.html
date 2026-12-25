@@ -13,6 +13,8 @@
       <button class="tab active" data-tab="tune"><b>①</b> 调参 <span>Tune</span></button>
       <button class="tab" data-tab="template"><b>②</b> 模板 <span>Template</span></button>
         <button class="tab" data-tab="author"><b>③</b> 编写 <span>Author</span></button>
+        <button class="tab" data-tab="world"><b>④</b> 世界 <span>World</span></button>
+        <button class="tab" data-tab="terrain"><b>⑤</b> 地形 <span>Terrain</span></button>
     </nav>
     <div id="status" class="status" role="status">就绪</div>
   </header>
@@ -75,6 +77,80 @@
           </div>
         </div>
       </div>
+      <section id="terrain-v2-panel" class="tv2-panel hidden" aria-label="地形 Terrain">
+        <div class="editor-head">
+          <h1>⑤ 地形 Terrain</h1>
+          <span class="sub">形状预设 · 高度场 · 2D 预览</span>
+          <span class="spacer"></span>
+          <button id="tv2-reset" class="btn" type="button">恢复默认</button>
+        </div>
+        <div class="tv2-grid">
+          <div class="panel tv2-controls">
+            <p class="hint">阶段原型：这里只做地形预览，尚未接入游戏内生成。</p>
+            <label class="tv2-field">地形预设
+              <select id="tv2-preset">
+                <option value="flat">Flat · 平地</option>
+                <option value="rolling">Rolling · 起伏</option>
+                <option value="ridge">Ridge · 山脊</option>
+                <option value="islands">Islands · 岛群</option>
+                <option value="void">Void · 空</option>
+              </select>
+            </label>
+            <label class="tv2-field">Seed
+              <input id="tv2-seed" type="text" inputmode="numeric" value="1729">
+            </label>
+            <label class="tv2-field">基准高度
+              <input id="tv2-base" type="number" min="-64" max="200" step="1" value="0">
+            </label>
+            <label class="tv2-field">起伏
+              <input id="tv2-relief" type="number" min="0" max="96" step="1" value="0">
+            </label>
+            <label class="tv2-field">变化尺度
+              <input id="tv2-scale" type="number" min="8" max="512" step="1" value="96">
+            </label>
+            <p class="hint">地形只决定高度场。墙、门、房间和地标在 ④ 世界 里。</p>
+          </div>
+          <div class="panel tv2-preview">
+            <div class="panel-head">高度俯视图 <span id="tv2-meta" class="sub"></span></div>
+            <canvas id="tv2-canvas" width="512" height="512"></canvas>
+            <div class="readout">种子、范围、参数相同则预览相同；高度图不是最终方块。</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="world-v2-panel" class="tv2-panel hidden" aria-label="世界 World">
+        <div class="editor-head">
+          <h1>④ 世界 World</h1>
+          <span class="sub">宏观布局 · 区域 · 网格 · 俯视计划图</span>
+          <span class="spacer"></span>
+          <button id="wv2-reset" class="btn" type="button">恢复默认</button>
+        </div>
+        <div class="tv2-grid">
+          <div class="panel tv2-controls">
+            <p class="hint">阶段原型：这里只做布局预览，尚未接入游戏内生成。</p>
+            <label class="tv2-field">布局模式
+              <select id="wv2-mode">
+                <option value="free">自然地形 · 自由布局</option>
+                <option value="grid">网格房间 · 室内结构</option>
+              </select>
+            </label>
+            <label class="tv2-field">网格大小（区块）
+              <input id="wv2-cell" type="number" min="1" max="8" step="1" value="2">
+            </label>
+            <label class="tv2-field">区域大小（格）
+              <input id="wv2-region" type="number" min="1" max="16" step="1" value="4">
+            </label>
+            <p class="hint">网格模式按 seed + 格子坐标确定性生成；房间边界使用同一种门洞规则。</p>
+            <p id="wv2-legend" class="hint"></p>
+          </div>
+          <div class="panel tv2-preview">
+            <div class="panel-head">世界布局计划图 <span id="wv2-meta" class="sub"></span></div>
+            <canvas id="wv2-canvas" width="512" height="512"></canvas>
+            <div class="readout">俯视图：底色是地形高度，区域色块是主题，网格模式叠墙与门洞。</div>
+          </div>
+        </div>
+      </section>
+
       <div id="author-panel" class="author hidden">
         <div class="author-head">
           <div class="seg-toggle">
@@ -177,6 +253,7 @@
       </div>
     </div>
   </div>
+  <script src="terrain2-page.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -219,6 +219,7 @@ function findTemplate(instance: Instance): TemplateInfo | null {
 async function init(): Promise<void> {
   wireStaticEvents();
   wireAuthorEvents();
+  wireTerrainV2Events();
   setupHover('xy');
   setupHover('xz');
   setupAuthorHover('xy');
@@ -287,6 +288,18 @@ function setActiveTab(tab: Tab, initial: boolean): void {
     button.classList.toggle('active', button.dataset.tab === tab);
   });
   renderSidebar();
+  const tv2 = tab === 'world' || tab === 'terrain';
+  byId('terrain-v2-panel').classList.toggle('hidden', tab !== 'terrain');
+  byId('world-v2-panel').classList.toggle('hidden', tab !== 'world');
+  document.querySelector('.sidebar')?.classList.toggle('hidden', tv2);
+  if (tv2) {
+    byId('editor').classList.add('hidden');
+    byId('empty').classList.add('hidden');
+    byId('author-panel').classList.add('hidden');
+    renderTerrainV2Pages();
+    setStatus(tab === 'world' ? '世界布局计划图' : '地形高度预览');
+    return;
+  }
   if (tab === 'author') {
     byId('editor').classList.add('hidden');
     byId('empty').classList.add('hidden');

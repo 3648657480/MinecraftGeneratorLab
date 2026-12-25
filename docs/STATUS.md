@@ -825,9 +825,11 @@ TerrainGenerator/TerrainBuffer/TerrainWorldStore/TerrainPack 和与 Runtime 相�
   目标，但从零做最小新版；当前 Beta 6 先从 NAS 和 GitHub 下架。
 - 已下架 NAS `generatorlab-terrain` 的 `1.1.0-beta.6`，删除 GitHub
   `v1.1.0-terrain-beta.6` release/tag；未上传任何 v2 包。
-- 工作树最小方向：编辑器隐藏 ④ 世界 / ⑤ 地形，只保留 Tune/Template/Author；
-  H1 Noise 列表只保留 5 种内置噪声和 `lab:` 生成器；不再枚举/选择 Terrain pack，
-  不注册 `/generatorlab terrain`；详见 `docs/TERRAIN-V2.md`。
+- 旧 Terrain Pack 页面与旧 smoke 已物理移除；H1 Noise 列表只保留 5 种内置噪声和
+  `lab:` 生成器；不注册 `/generatorlab terrain`；旧 Terrain 底层类/IPC 待清。
+- Terrain v2 编辑器预览原型：④ World 俯视布局图（自由/网格房间，区域色 + 墙/门）
+  与 ⑤ Terrain 高度场（Flat/Rolling/Ridge/Islands/Void）；纯函数 3 项测试、
+  Electron smoke 两页画布断言通过；**尚未接入运行时、未构建、未发布**。
 - 节点图端口拖拽接线修复完成并过 Electron smoke（x → bx.b 连接验证）。
 
 ### GL3.10 post-v1 Beta 6：原版 Fabric Runtime 的创建世界 Noise 页

@@ -644,7 +644,34 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       + ' meta:document.getElementById("author-preview-meta")?.textContent})');
     await fs.writeFile(path.join(outDir, 'editor-author-java.json'),
       JSON.stringify(javaInfo, null, 2) + '\n', 'utf8');
-    const summary = { tune: info, graph: graphInfo, warning: warningInfo, java: javaInfo };
+    await js('document.querySelector(\'.tab[data-tab="terrain"]\').click()');
+    await sleep(250);
+    const terrainV2Info = await js(
+      '(()=>{const panel=document.getElementById("terrain-v2-panel");'
+      + ' const c=document.getElementById("tv2-canvas"); const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;'
+      + ' let colored=0; for(let i=0;i<d.length;i+=4*97) if(d[i]+d[i+1]+d[i+2]>40) colored++;'
+      + ' return {visible:!panel.classList.contains("hidden"), ready:c.dataset.ready, meta:document.getElementById("tv2-meta")?.textContent, colored};})()');
+    if (!terrainV2Info.visible || terrainV2Info.ready !== 'true' || terrainV2Info.colored < 100) {
+      throw new Error('Terrain v2 page smoke failed: ' + JSON.stringify(terrainV2Info));
+    }
+    await capture('editor-terrain-v2.png');
+    await js('document.querySelector(\'.tab[data-tab="world"]\').click()');
+    await sleep(200);
+    await js('(()=>{const m=document.getElementById("wv2-mode"); m.value="grid"; m.dispatchEvent(new Event("change",{bubbles:true})); return true;})()');
+    await sleep(200);
+    const worldV2Info = await js(
+      '(()=>{const panel=document.getElementById("world-v2-panel");'
+      + ' const c=document.getElementById("wv2-canvas"); const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;'
+      + ' let colored=0; for(let i=0;i<d.length;i+=4*97) if(d[i]+d[i+1]+d[i+2]>40) colored++;'
+      + ' return {visible:!panel.classList.contains("hidden"), ready:c.dataset.ready, meta:document.getElementById("wv2-meta")?.textContent, colored};})()');
+    if (!worldV2Info.visible || worldV2Info.ready !== 'true' || worldV2Info.colored < 100
+      || !String(worldV2Info.meta).includes('网格')) {
+      throw new Error('World v2 page smoke failed: ' + JSON.stringify(worldV2Info));
+    }
+    await capture('editor-world-v2.png');
+    const summary: Record<string, unknown> = { tune: info, graph: graphInfo, warning: warningInfo, java: javaInfo };
+    summary.terrainV2 = terrainV2Info;
+    summary.worldV2 = worldV2Info;
     await fs.writeFile(path.join(outDir, 'editor-author-smoke.json'),
       JSON.stringify(summary, null, 2) + '\n', 'utf8');
     console.log('TERRAIN SMOKE OK');
